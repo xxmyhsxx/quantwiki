@@ -2,6 +2,14 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+
+## 2026-10-20 · DeepInfer Decoder 张量路径与算子分工
+
+- 扩写[模型实现页](implementation/deepseek-v41-model-implementation.md)的单层解释，固定 NVIDIA/Decode/CP=1 的所选 source 层，逐步区分上一子层输出、mHC 主干/lazy 系数、BF16/FP8 双表示及跨生成轮次的 KV。补首次/分段/Mega mHC、shifted 系数时序及 MoE 输出到下一层才回写主干的关系。
+- 沿主 query、SWA、压缩/index 与输出投影登记张量形状，说明 FlashMLA 融合时 query norm/RoPE 的延后；沿 BF16 gate、显式 DeepEP/两次 grouped GEMM 与 Mega MoE 标出 PyTorch 和专用算子的分工，以及 FFN norm 直接写入 sym_buffer 的消费契约。mHC 等式对照父仓库 pin 的 DeepGEMM `1fc9c66975ee322d628b3288534ca0e9ce12a64d` 测试 reference，未将 reference 当作生产路径或逐位等价证明。
+- 移除与新逐步讲解重复的全局算子分工表，保留线性层和融合缓存核两个深入例子；READING 与 SELF 同步实际增量及剩余范围。
+- 验证：回查所列入口、shape/布局和融合条件；受影响 Wiki 页的链接、来源登记及差异检查通过。没有导入上游、编译或运行模型/设备测试；外部 TileKernels 未取得的设备体、完整 MoE 融合体及非选中路径仍不由调用端核读推定。
+
 ## 2026-10-20 · DeepInfer 模型实现与推理执行 ingest
 
 - 新增[DeepSeek-V4.1 模型实现](implementation/deepseek-v41-model-implementation.md)，以固定 `8b16149741a4935e1dec8cea27853f273b374c5b` 讲清 PyTorch 模块/参数容器、HF 配置及权重加载、主干和 decoder 的职责；保留 mHC、Engram、压缩/稀疏 attention、MoE 与共享配置的边界。用线性层和一个 NVIDIA TileLang 融合变换内核贯通模块调用到设备归约、量化与缓存 slot 写入；区分普通 PyTorch、专用库和融合内核，未声称全模型算子均已核读。
