@@ -196,6 +196,8 @@ Engram 干预也有具体数据来源：主干根据 token n-gram 哈希提前�
 2. **Decode。** 将最新输出作为输入，计算它的 query 和新状态，读取之前已保存的历史，再得到下一个 token。缓存节省旧位置的重算，但每一步仍需要经过模型层。
 3. **提交与重复。** 将采样输出及有效缓存进度提交到请求，直到 EOS、长度限制或其他停止条件。推测解码时，一次可验证并提交多个位置，失败候选则不能成为有效历史。
 
+启用 DSpark 时，DFlash 先成块生成候选隐藏状态并逐步做 Markov 校正/抽样，主模型一次处理 anchor 加候选。只提交连续接受前缀和一个最终样本，按实际接受数修正缓存进度；所选完整词表的源码、带 penalty 修正和数值过程见[DSpark 推测解码](deepinfer-dspark-speculative-decoding.md)。
+
 历史缓存和参数权重是两类状态：权重在推理中保持固定，缓存随各请求的生成进度改变。推理是在用固定权重计算，不是在每生成一个 token 后继续训练；`inference_mode` 和冻结参数关闭了相应的梯度工作。
 
 还要区分“首次用 Python 提交前向”和“之后重放已捕获的设备任务”。当前 NVIDIA Decode 路径可用 `torch.cuda.CUDAGraph`：预热并捕获若干 token 工作量的图，运行时选择足够大的图、填好输入和元数据，再 `graph.replay()`。这样可减少逐算子 Python/CPU 发射开销；Prefill 或未使用图时仍走普通前向。这里核对的是显式 CUDA Graph 路径，不把它等同于 `torch.compile` 自动生成整套模型算子。（`worker/model_runner.py:_prepare_input_driver/execute_main_model`；`worker/cuda_graph_runner.py:capture/select/replay`。）
@@ -204,4 +206,4 @@ Engram 干预也有具体数据来源：主干根据 token n-gram 哈希提前�
 
 ## 来源身份
 
-- DeepSeek-AI / DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-20 核对模型注册、构建/加载、主干及 decoder；加深 `decoder_layer.py:97–175`、mHC lazy post/pre 与双表示、所选 source 层 Decode attention 形状/融合、两条 MoE 路径及消费缓冲契约。mHC 轴语义另对照父树指定 DeepGEMM `1fc9c66975ee322d628b3288534ca0e9ce12a64d` 的 `tests/test_mega_mhc.py:mhc_reference`；该文件中的 PyTorch reference 不当作生产执行。既有线性层、融合变换 NVIDIA TileLang 主线、采样与 CUDA Graph 范围保留。未运行模型，未完整核查所有模型分支、DSpark 接受规则、专用库内部和 Ascend 设备实现。
+- DeepSeek-AI / DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-20 核对模型注册、构建/加载、主干及 decoder；加深 `decoder_layer.py:97–175`、mHC lazy post/pre 与双表示、所选 source 层 Decode attention 形状/融合、两条 MoE 路径及消费缓冲契约。mHC 轴语义另对照父树指定 DeepGEMM `1fc9c66975ee322d628b3288534ca0e9ce12a64d` 的 `tests/test_mega_mhc.py:mhc_reference`；该文件中的 PyTorch reference 不当作生产执行。既有线性层、融合变换 NVIDIA TileLang 主线、采样与 CUDA Graph 范围保留。未运行模型，未完整核查所有模型分支、DSpark 的其余采样组合/完整设备边界、专用库内部和 Ascend 设备实现。

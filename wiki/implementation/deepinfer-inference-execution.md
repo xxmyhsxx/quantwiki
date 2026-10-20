@@ -91,7 +91,7 @@ Decode 从已准备好的请求中接纳工作，预留未来写入空间；空�
 
 ## 4. 推测解码同时改变计算量和状态提交
 
-推测解码先生成候选，再让主模型验证。接受多个候选时，一轮可推进多个输出位置；候选被拒绝时，为它们预留和计算过的位置不能直接成为下一轮有效历史。该版本将 DSpark 接入 `DFlash`/MTP 相关模型与采样接口，本节只核对候选预算和状态衔接，未展开其完整候选生成及接受算法。
+推测解码先生成候选，再让主模型验证。接受多个候选时，一轮可推进多个输出位置；候选被拒绝时，为它们预留和计算过的位置不能直接成为下一轮有效历史。该版本将 DSpark 接入 `DFlash`/MTP 相关模型与采样接口。已核所选完整词表路径的成块 draft、Markov 校正、proposal pool、P/Q 比值接受、带 penalty 的拒绝修正及连续前缀；具体公式、三候选算例和主模型/DFlash 缓存修正见[DSpark 推测解码](deepinfer-dspark-speculative-decoding.md)。本节继续承接预算与异步调度，不把所选路径推广到全部采样组合。
 
 `MTPVarlen.schedule` 不只按固定 draft 长度运行。存在 Decode 性能曲线时，它枚举验证 token 数量，比较“预计可推进的 token 数／预计本轮耗时”。预计耗时包含启动测得的 graph 曲线、后续前向时间修正和采样时间估计；预计收益由基础位置与候选置信估计组成。因此，多验证一个候选只有在预计收益能抵偿更大计算批次时才值得。（`csrc/engine/mtp_varlen.hpp:MTPVarlen::schedule/update_runtime`。）
 
@@ -138,8 +138,8 @@ attention 则经 `V4Attention` 和 `attention_backend.py` 接到 FlashMLA，按 
 
 README 的性能图分别使用同一 scale-up 域内 4 张 SM100 测 Prefill、64 张测 Decode。`examples/README` 进一步说明 benchmark 将两个阶段分开，Decode 复用 Prefill 产生的共享前缀。两个阶段的结果不能拼成完整在线请求的端到端收益，更不能与其他硬件或不同 batch 的单个算子数字直接排名。测量协议的共同要求见[服务性能评测](serving-performance-evaluation.md)。
 
-本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。尚未完整核读 DSpark 生成与接受算法、EPLB 专家搬迁、全部 attention/压缩/YoCo 设备实现、视觉编码器、结构化输出和 Ascend 路径；没有质量、性能或兼容性实测。后续可沿“已验证 token 如何决定 KV 有效范围”继续进入 DSpark 与缓存回退，这能直接接上本文的进度和状态解释。
+本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。DSpark 的 force-topk/SO/动态预算等组合未全核；EPLB 专家搬迁、完整 attention/压缩/YoCo 设备实现、视觉编码器、结构化输出和 Ascend 路径仍未完整核读；没有质量、性能或兼容性实测。所选 DSpark 的接受前缀与 KV 有效范围已有续页承接；后续可按需要核对动态候选预算、采样约束和停止条件的组合边界。
 
 ## 来源身份
 
-- DeepSeek-AI / DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-20 静态核读根 README、离线入口、引擎与 C++ 调度主线、worker/ZOS 输入、所选缓存格式、模型及 MoE/attention 调用端。2026-10-21 的 MoE、模型末尾与普通采样/下一轮输入续读范围由相应实现页登记。子模块版本和完整性由来源条目登记；本次没有借旧版本实现补猜当前设备行为。
+- DeepSeek-AI / DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-20 静态核读根 README、离线入口、引擎与 C++ 调度主线、worker/ZOS 输入、所选缓存格式、模型及 MoE/attention 调用端。2026-10-21 的 MoE、模型末尾与普通采样/下一轮输入，以及所选 DSpark 成块候选/接受修正与 KV 回退的续读范围由相应实现页登记。子模块版本和完整性由来源条目登记；本次没有借旧版本实现补猜当前设备行为。

@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer DSpark 候选、概率验证与 KV 修正
+
+- 新增[DSpark 推测解码](implementation/deepinfer-dspark-speculative-decoding.md)，沿目标层 mHC 均值特征、DFlash main/draft key、seed/noise block、Markov/confidence 与 proposal pool，解释 N+1 行错位验证、P/Q 接受、只保留接受前缀、拒绝修正/全接受 bonus、逐深度统计和 A+1 输出提交；明确 confidence、条件接受率和整体重叠估计的区别。
+- 核对 `DRAFT_PROB_PENALTY=5e-5` 与 CUDA 接受/修正/零质量回退主线，保留其与理想 `(P-Q)+` 的差异，不称严格无损；脚本对六词单步分布穷举得到约 1.37488e-5 的最大绝对差，仅作该例算术，不作为模型质量或部署误差界。
+- 请求算例续用上一例的 ID 2、提交长度 7/cache 进度 6，给定 draft/target 边界分布，生成 [3,1,4]；中途拒绝提交 [3,0]，曾计算长度 10、有效 cache 8、提交长度 9。补首拒绝/全接受、pool 行、Markov 条件、ZOS 修正、SWA/C2 回退余量及 DFlash 无效尾覆盖；没有运行真实网络、设备 RNG/定点、KV packing 或 scheduler。
+- 模型/普通采样/推理页接入新解释并移除已补范围的旧待办，READING/SELF 更新覆盖和剩余组合边界。教学断言、受影响链接/元数据/来源与依赖、差异检查通过；静态回查所列调用、reference 和设备局部。完整动态预算/force-topk/SO/EOS 组合、EPLB 搬迁、外部 TileKernels 和设备/性能验证仍未覆盖。
+
 ## 2026-10-21 · DeepInfer 最终输出、采样与下一轮 Decode
 
 - 新增[最终输出与采样](implementation/deepinfer-output-and-sampling.md)，连接末尾 mHC post、nonshifted head/shifted pre、输出 RMSNorm、有效预测行 gather、由 sampler 使用输出矩阵的 BF16→FP32 GEMM、普通 Decode 过滤/抽样、请求提交及下一轮 embedding。区分 RoPE 位置、采样随机位置、batch 行与请求 remap，以及已输出 ID 和逻辑 KV 进度。

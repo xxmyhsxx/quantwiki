@@ -176,6 +176,8 @@ sampler 随后取得所选 token 的 logprob，包装成 `SampledInfo/SamplerOut
 
 是否继续由 EOS、max_tokens、结构化输出等停止条件决定。已终止请求或在途被抢占后复位的请求不能盲目继续提交旧结果；引擎退出时仍需 flush 最后一轮延后状态。这部分完整调度解释由[DeepInfer 推理执行](deepinfer-inference-execution.md)承接。
 
+当下一轮带多个候选时，接受/拒绝会改变一次提交数与有效 KV 前缀。继续沿[DSpark 推测解码](deepinfer-dspark-speculative-decoding.md)查看同一请求的候选生成、概率比值验证、拒绝修正和缓存回退；该页的 proposal/target 分布为教学给定，不是从本页人为输出矩阵运行得到。
+
 ## 8. 执行者和核验边界
 
 | 操作 | 本页固定路径的执行者 |
@@ -190,7 +192,7 @@ sampler 随后取得所选 token 的 logprob，包装成 `SampledInfo/SamplerOut
 | 请求提交、停止与缓存进度记账 | C++ scheduler 与 Python 引擎/worker；不是模型张量算子 |
 | Decode CUDA Graph replay | PyTorch CUDA Graph，重放已捕获的设备工作 |
 
-[配套脚本](../assets/deepinfer-output-and-sampling/small-tensor-example.py)复用上一 MoE 算例和其 Attention 依赖，以 CPU FP64 核算最后 post、给定 head 系数后的混合、norm、选行、六词 logits、top-p/top-k/CDF 和 remap/逻辑缓存进度；另查 top-k 生效和并列顺序。没有导入上游、运行真实随机内核、tokenizer、GPU、模型或完整下一轮前向。六词表也不满足所读 fused CUDA sampler 的 `vocab_size>=32` 约束。未核 head 系数设备表达式、完整采样内核边界、DSpark 接受算法与设备性能分别保留，不能由教学算术通过推定已验证。
+[配套脚本](../assets/deepinfer-output-and-sampling/small-tensor-example.py)复用上一 MoE 算例和其 Attention 依赖，以 CPU FP64 核算最后 post、给定 head 系数后的混合、norm、选行、六词 logits、top-p/top-k/CDF 和 remap/逻辑缓存进度；另查 top-k 生效和并列顺序。没有导入上游、运行真实随机内核、tokenizer、GPU、模型或完整下一轮前向。六词表也不满足所读 fused CUDA sampler 的 `vocab_size>=32` 约束。未核 head 系数设备表达式、完整采样内核边界与设备性能分别保留，不能由教学算术通过推定已验证。
 
 ## 来源身份
 
