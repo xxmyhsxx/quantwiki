@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-20 · mHC 系数、两路例子与延后回写
+
+- 新增[mHC 多路残差](fundamentals/operators/mhc-residual-mixing.md)，按固定源码说明多路保留/单路计算的作用与成本、有效 fn/scale/base 生成 pre/post/残差矩阵的公式、有限次 Sinkhorn 与两次 RMS 的区别；结构动机和理想矩阵性质标为整理者解释/推导，未引入未读论文的训练结论。
+- 两路两维例子从完整 8×4 参数投影算得 a=[0.25,0.75]、b=[0.8,0.2]、C，再计算归一化输入与回写后的 [[2.4,-0.6],[0.6,0.6]]。附 CPU FP64 教学脚本，核对立即/延后日程对下一 pre 的结果一致，并用非对称三路置换补查轴方向；子层输出为教学给定值，未模拟 Attention/MoE 或实际低精度内核。
+- 静态核查父 pin DeepGEMM `1fc9c66975ee322d628b3288534ca0e9ce12a64d` 的 SM100 Post/TMEM/store 与 normal epilogue 局部：说明融合仍保存新残差、非 shifted norm 仍再读，避免把延后回写误解成完全消除设备存储。模型实现页复用概念解释并保留实际调用分支；READING 与 SELF 同步范围。
+- 验证：教学脚本的数值和日程检查通过；受影响 Wiki 页的链接、元数据/来源登记、脚本引用和差异检查通过。没有导入上游、编译/GPU/模型/性能实测；完整设备流水、同步协议及其余分支未因局部阅读视为已核。
+
 ## 2026-10-20 · DeepInfer Decoder 张量路径与算子分工
 
 - 扩写[模型实现页](implementation/deepseek-v41-model-implementation.md)的单层解释，固定 NVIDIA/Decode/CP=1 的所选 source 层，逐步区分上一子层输出、mHC 主干/lazy 系数、BF16/FP8 双表示及跨生成轮次的 KV。补首次/分段/Mega mHC、shifted 系数时序及 MoE 输出到下一层才回写主干的关系。

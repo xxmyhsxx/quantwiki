@@ -84,17 +84,9 @@ hidden_states, hidden_states_bf16, residual = self.attn_norm_forward(
 )
 ```
 
-先按 `hc_shifted=False` 的值语义解释。设待合并的上一子层输出是 $U_t\in\mathbb R^D$，其保存的主干是 $R_{t,i}\in\mathbb R^D$，post 权重是 $b_{t,j}$，残差混合矩阵是 $C_{t,i,j}$。边界处先更新主干：
+该边界先将上一子层输出按保存的 post/残差混合系数接回多路主干，再从更新后的主干提取单路 Attention 输入并归一化。它同时算出本次 Attention 结束后要用的 post 系数，保存到新的 lazy 数据中；系数不是根据尚未产生的 Attention 输出预测的。
 
-$$R'_{t,j}=b_{t,j}U_t+\sum_{i=1}^{m}C_{t,i,j}R_{t,i}.$$
-
-$C$ 的第一个残差轴是输入路，第二个是输出路；不能把它当作普通 residual 的一次逐元素相加。再从更新后的 $R'$ 计算本子层的混合系数，并抽取一个输入向量：
-
-$$Z_t=\sum_{j=1}^{m}a_{t,j}R'_{t,j},\qquad X^A_t=\operatorname{RMSNorm}(Z_t).$$
-
-混合系数是随当前 token 状态变化的：`fn` 将展平的 `[M,mD]` 映射到 `[M,m²+2m]`，配合主干 RMS 统计、学习到的 scale/base，生成 pre、post 和残差混合参数。pre/post 经 sigmoid 等变换，残差混合部分经有限次 Sinkhorn 行列归一化；本轮只按源码说明这一计算过程，不把有限次归一化表述为精确满足全部矩阵约束。新 post 系数和混合矩阵保存起来，等 Attention 返回后使用。
-
-上述等式按父仓库指定的 DeepGEMM `1fc9c66975ee322d628b3288534ca0e9ce12a64d` 的 `tests/test_mega_mhc.py:mhc_reference` 展开。reference 以 `torch.einsum('tij,tih->tjh', ...)` 表达残差回写，用来核对轴的含义；生产路径不因此变成 PyTorch einsum。reference 还显式将若干中间值转回 BF16，等式省略了这些舍入，不能据此声称任意实现逐位等价。
+pre/post/残差混合矩阵的完整计算、两次 RMS 的区别，以及一个两路两维的数值过程，见[mHC 多路残差](../fundamentals/operators/mhc-residual-mixing.md)。下面继续核对这些数学操作由哪些固定调用完成。
 
 生产调用根据条件选择：
 
@@ -106,7 +98,7 @@ $$Z_t=\sum_{j=1}^{m}a_{t,j}R'_{t,j},\qquad X^A_t=\operatorname{RMSNorm}(Z_t).$$
 
 `mhc_pre_big_fuse` 本身也不是一个普通 PyTorch 表达式：先由 DeepGEMM `tf32_hc_prenorm_gemm` 生成投影和平方和的分片，再由 TileKernels epilogue 归约、生成混合系数、应用 pre-mix。`RMSNorm.forward` 最终调用本仓库 `tilelang_ops.norm`。Mega 路径还要求 NVIDIA、`m=4`、fn 宽度满足对齐，并已有二维子层输出和完整 lazy post 数据；Engram 干预不能插入该融合核，因此会走分段路径。（`hc.py:_hc_fused_post_pre/_mega_mhc/_hc_pre`；`mhc_modeling.py:mhc_pre_big_fuse`；`mhc_ops.py`；`layers/layernorm.py`。）
 
-若 `hc_shifted=True`，post 回写仍按保存的系数完成，但本次输入使用**上一子层生成的 pre 系数**；本次新算的 pre 系数留给下一子层。首层用 one-hot pre 初始化。因此上式中的 $a$ 不能在 shifted 路径解释成“本次现算现用”。这是配置分支，不把非 shifted 讲解当作实际 checkpoint 的默认值。
+若 `hc_shifted=True`，post 回写仍按保存的系数完成，但本次输入使用**上一子层生成的 pre 系数**；本次新算的 pre 系数留给下一子层。首层用 one-hot pre 初始化。因此 pre 系数不能在 shifted 路径解释成“本次现算现用”。这是配置分支，不把非 shifted 讲解当作实际 checkpoint 的默认值。
 
 返回的两个输入表示各有消费者：`hidden_states_bf16` 是 BF16 `[M,D]`；`hidden_states` 在开启 FP8 时为 `(X_fp8, scale)`，数值张量逻辑上仍是 `[M,D]`。gate 和部分 KV 投影使用 BF16，低精度 GEMM 使用 FP8 tuple；开启 FP8 时，两者不是同一块存储的两种任意视图。scale 的物理 shape 取决于 packed UE8M0、列主序或 Mega MoE 布局，不能一律写成一个连续 `[M,D/32]` 浮点矩阵。
 
