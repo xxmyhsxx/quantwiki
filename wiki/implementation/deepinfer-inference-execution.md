@@ -85,6 +85,8 @@ Decode 从已准备好的请求中接纳工作，预留未来写入空间；空�
 
 `csrc/engine/zos.cpp:prepare_zos_inputs` 生成映射和 pinned CPU 长度，`Worker._correct_seqlens_qk` 提交设备修正，`input_metadata/prepare_tensor_input_zos.py` 使用 `gather_input_ids_zos` 从上一轮设备结果构造输入。有交集的旧请求与新加入请求分别处理；不能用“批次位置没变”的假设代替映射。
 
+普通单 token Decode 的模型末尾、有效采样行、过滤与选择，以及输出已提交但自身 KV 要到下一轮才生成的数值过程，见[最终输出与采样](deepinfer-output-and-sampling.md)。该页还区分逻辑依赖和 ZOS 下 CPU 提交可延后的执行日程。
+
 这套重叠也改变了资源释放时间。`SequenceMetadata` 和采样状态需要活到下一轮后处理；输出池对象不能在调用者读取前回收。`LLM._run_engine` 会克隆输出，`DeferredRelease` 延后一轮归还相关资源。即使调度器已无未完成请求，离线循环仍调用 `flush_inflight_reqs` 收尾，否则最后一轮可能仍在设备或延后状态中。（`worker/zos_status.py:WorkerStepState`；`engine/llm_engine.py:DeferredRelease/flush_inflight_reqs`；`entrypoints/llm.py:_run_engine`。）
 
 ## 4. 推测解码同时改变计算量和状态提交
@@ -140,4 +142,4 @@ README 的性能图分别使用同一 scale-up 域内 4 张 SM100 测 Prefill、
 
 ## 来源身份
 
-- DeepSeek-AI / DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-20 静态核读根 README、离线入口、引擎与 C++ 调度主线、worker/ZOS 输入、所选缓存格式、模型及 MoE/attention 调用端。2026-10-21 的 MoE 续读范围由相应实现页登记。子模块版本和完整性由来源条目登记；本次没有借旧版本实现补猜当前设备行为。
+- DeepSeek-AI / DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-20 静态核读根 README、离线入口、引擎与 C++ 调度主线、worker/ZOS 输入、所选缓存格式、模型及 MoE/attention 调用端。2026-10-21 的 MoE、模型末尾与普通采样/下一轮输入续读范围由相应实现页登记。子模块版本和完整性由来源条目登记；本次没有借旧版本实现补猜当前设备行为。

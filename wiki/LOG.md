@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer 最终输出、采样与下一轮 Decode
+
+- 新增[最终输出与采样](implementation/deepinfer-output-and-sampling.md)，连接末尾 mHC post、nonshifted head/shifted pre、输出 RMSNorm、有效预测行 gather、由 sampler 使用输出矩阵的 BF16→FP32 GEMM、普通 Decode 过滤/抽样、请求提交及下一轮 embedding。区分 RoPE 位置、采样随机位置、batch 行与请求 remap，以及已输出 ID 和逻辑 KV 进度。
+- CPU FP64 教学脚本续接上一 MoE/Attention 算例，显式给定本轮 post/head 系数和随机数，核对四路收尾、输出向量、六词 logits、top-p/top-k、CDF 选择非 argmax ID、批次重排回接和 C2 未满组。未模拟 head 系数生成设备体、真实 RNG/定点边界、低精度、tokenizer 或完整下一轮前向。
+- 补读模型末尾/HCHead 调用、norm/get_logits/采样 wrapper/reference/所列 CUDA LSE/阈值/定点扫描主线、prepare_sample、scheduler/KvCacheState 与 ZOS 输入组装。现有材料没有外部 head_compute_mix 设备体，保留该边界，不由类名补公式。模型、MoE 与推理入口接入新解释，READING/SELF 更新覆盖和 DSpark 下一缺口，来源记录数不变。
+- 验证：教学算术及选行、过滤、回接/进度断言通过；回查所列源码定位、dtype 与提交时序；受影响链接、元数据/来源、脚本依赖和差异检查通过。没有导入上游、运行真实模型/GPU/collective 或性能测试，DSpark 接受规则和完整设备实现仍未核。
+
 ## 2026-10-21 · DeepInfer MoE 路由、专家分发与回源合并
 
 - 新增[MoE 执行](implementation/deepinfer-moe-execution.md)，沿 FFN 前 mHC、BF16 Mega gate、sqrtsoftplus/correction bias 选集、原分数归一化及 routed scaling，说明逻辑/物理专家、DeepEP 展开/对齐/handle、两次 grouped GEMM、SwiGLU 不对称 clamp/一次加权/量化、shared 分支与回源归约，并保留 Mega MoE 的条件和融合位置。
