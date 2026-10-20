@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer MoE 路由、专家分发与回源合并
+
+- 新增[MoE 执行](implementation/deepinfer-moe-execution.md)，沿 FFN 前 mHC、BF16 Mega gate、sqrtsoftplus/correction bias 选集、原分数归一化及 routed scaling，说明逻辑/物理专家、DeepEP 展开/对齐/handle、两次 grouped GEMM、SwiGLU 不对称 clamp/一次加权/量化、shared 分支与回源归约，并保留 Mega MoE 的条件和融合位置。
+- CPU FP64 脚本复用前一 Attention 算例的全精度输出，补一组明确的 mHC 与专家教学参数，得到 4 选 2、两 rank 分发、专家结果及 shared 合成；检查 bias 不进入输出权重、权重和为 routed scaling、乱序回源、不能提前缩放输入或重复加权。没有模拟量化/packing、真实通信和设备内核。
+- 补读父 pin DeepGEMM 生产 Mega gate、随附 SwiGLU baseline/所选 SM100 Mega MoE epilogue，以及所锁 DeepEP EPBuffer/handle；不将 baseline 当作外部 TileKernels 生产体或完整融合流水已核。模型页复用新解释，推理页更新已有核读边界，READING 与 SELF 同步范围和下一缺口，来源记录数不变。
+- 验证：教学算术与上述断言通过；回查所列公式、dtype、参数传递、限幅和加权顺序；受影响链接、元数据/来源、脚本依赖和差异检查通过。没有模型、GPU、collective 或性能实测；完整 EPLB 搬迁与通信设备流水等继续保留未核范围。
+
 ## 2026-10-21 · DeepInfer Attention 公式、缓存与小张量例子
 
 - 新增[Attention 执行](implementation/deepinfer-attention-execution.md)，固定原 DeepInfer 版本的 source Decode 路径，连接 mHC 双表示、两级 query/SWA 投影、C2 逐通道 softmax 与 state、组末/组起点 metadata、index-K 从 norm 后 RoPE 前分流、ReLU 头加权与 top-k 物理地址转换。区分索引打分和主 Attention 的共同归一化，补 attention sink、输出逆 RoPE、分组 Wv、FP8/FP4 消费者及普通 PyTorch/专用库分工。

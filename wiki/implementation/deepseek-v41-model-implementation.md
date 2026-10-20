@@ -120,20 +120,11 @@ MoE 还会反过来约束这一步的输出位置：`ffn_norm_forward` 先问 `s
 
 ### 3.5 MoE：BF16 路由，低精度专家计算，再还原 token 行
 
-第 169–173 行 `self.mlp(hidden_states, hidden_states_bf16, input_metadata)` 再次传入两种表示。gate 读取 BF16 `[M,D]`，输出选中专家 ID 与权重 `[M,K]`，$K$ 为每 token 的 routed top-k；expert GEMM 可消费 FP8 tuple 和 FP4/FP8 权重。当前路由配置断言为 `sqrtsoftplus`、`noaux_tc` 且归一化选中权重，不能套用其他模型的 softmax/sigmoid 路由公式。
+第 169–173 行将两种 FFN 输入交给 `self.mlp`。gate 读取 BF16 `[M,D]`，用 sqrtsoftplus 分数加 correction bias 选择 routed 专家；输出权重则取未加 bias 的分数，在选集中归一化并乘 routed scaling。NVIDIA 的 DeepGEMM Mega gate 还将逻辑专家映射到物理槽；不能套用其他模型的 softmax/sigmoid 路由公式。
 
-NVIDIA 的 `use_mega_gate` 路径直接调用 `deep_gemm.bf16_mega_gate`，融合 gate 投影与路由；否则才 `self.gate(X_bf16)` 后交给 TileKernels 的 `moe_topk_gate`。EPLB 的逻辑到物理映射也作为路由参数传入。`TopKGate` 参数容器里出现 `nn.Linear` 类结构，并不表示运行时就在这里调用 PyTorch 标准 Linear。（`mlp.py:gate_forward`；`v4_modules/moe.py:TopKGate`。）
+分段路径通过 DeepEP 分发输入、scale 和权重，两次 DeepGEMM grouped GEMM 之间执行 SwiGLU/加权/量化；combine 根据 handle 回到原 token 行，合成 shared 输出。路由权重已在专家中应用，combine 不再重复乘 gate。满足 NVL 域等条件时，改由 DeepGEMM Mega MoE 在融合入口内组织通信与专家计算，不能把显式分段路径当作唯一执行路线。
 
-**显式分段路径**为 `gate → dispatch → routed_experts_forward → combine`：
-
-- DeepEP `EPBuffer.dispatch` 按专家位置分发输入，返回展开行、相应 gate 权重以及返程 handle。令接收侧展开并对齐后的容量为 $N$，它不是请求数，也不必等于本 rank 的 $M\times K$。
-- 第一 grouped GEMM 将 `[N,D]` 变为 BF16 `[N,2F]`，$F$ 是 routed expert 中间宽度。分组前缀确定每段行使用哪个本地专家参数。
-- `swiglu_forward_and_per_token_cast` 将两半投影做 gated activation，产生 `[N,F]` 及可选 FP8 scale；调用还传入 clamp 值和 dispatched top-k 权重。本轮确认其参数传递，未将外部 TileKernels 中未读取的精确加权/舍入顺序补猜成公式。
-- 第二 grouped GEMM 将专家中间结果变成 BF16 `[N,D]`。DeepEP combine 按 handle 回到原 token 行，合成 shared 分支，最终交付本 rank 的 `[M,D]`。
-
-两次矩阵乘法分别调用 `deep_gemm.m_grouped_fp8_fp4_gemm_nt_contiguous` 或 BF16 分组入口；`torch.empty` 只负责给输出分配存储。事件 handle 的 `current_stream_wait` 是等待通信结果对当前计算流可用，不应直接改写成 CPU 同步等待或 `.cpu()`。（`mlp.py:_grouped_gemm/routed_experts_forward/dispatch/combine/forward`。）
-
-**Mega MoE 路径**在允许的 EP 互联域及乘法类型等条件满足时执行：gate 将 `[M,K]` 结果写入对称缓冲，代码核对 FP8 输入/scale 的指针确实是预定的 `sym_buffer`，再调用 `deep_gemm.fp8_fp4_mega_moe` 或 `bf16_mega_moe` 直接写出 `[M,D]`。shared 专家可融合或另算后累加。因此不能把显式 dispatch/GEMM/combine 当作当前 NVIDIA 层唯一执行路线，也不能由融合调用推定其内部等于逐个执行 Python 分段代码。（`mlp.py:__init__/mega_moe_forward`；完整设备体未在本节核验。）
+完整路由公式、correction bias 与输出权重的区别、rank/local 参数位置、clamp 的不对称规则、加权位置、shared 分支和同一 token 的数值过程，见[DeepInfer MoE 执行](deepinfer-moe-execution.md)。该页区分生产调用、所锁子模块的设备局部与 baseline、CPU 教学算术及未读的外部 TileKernels 设备体，保留低精度舍入和完整通信流水的核验边界。（`mlp.py:gate_forward/routed_experts_forward/dispatch/combine/mega_moe_forward`。）
 
 ### 3.6 层末返回什么，下一层接着做什么
 

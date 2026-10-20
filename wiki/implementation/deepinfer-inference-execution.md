@@ -9,7 +9,7 @@ tags:
   - fp8
 sources:
   - raw/repositories/2026-10-20/deepinfer
-updated: 2026-10-20
+updated: 2026-10-21
 ---
 
 # DeepInfer 推理执行：请求调度、异步解码与低精度状态
@@ -124,11 +124,11 @@ MoE gate 先选择模型中的逻辑专家，EPLB（专家负载均衡）的映�
 | MoE 路径 | 调用端的工作方式 | 本轮核读边界 |
 | --- | --- | --- |
 | 显式分段 | gate → DeepEP dispatch → 两次 DeepGEMM grouped GEMM 与 SwiGLU → DeepEP combine，另处理 shared 分支 | 核对 `dispatch/routed_experts_forward/combine/forward`，包括数据与 scale、gate 和 handle 的传递 |
-| Mega MoE | 调用 `deep_gemm.fp8_fp4_mega_moe` 或 `bf16_mega_moe`，使用对称缓冲区，按配置融合 shared 分支 | 核对分支条件和调用，未展开融合设备实现 |
+| Mega MoE | 调用 `deep_gemm.fp8_fp4_mega_moe` 或 `bf16_mega_moe`，使用对称缓冲区，按配置融合 shared 分支 | 核对分支条件/调用，续读路由及激活加权的设备局部；完整融合通信流水未核 |
 
 Mega MoE 的选择依赖平台、支持的乘法类型和 EP 组是否位于允许的互联域；不能把显式分段路径写成该版本唯一默认路径。当前代码允许的乘法类型是 `fp8xfp4`、`fp8xfp8` 和 `bf16xbf16`，选取由模型配置与权重决定，并不表示整个模型统一使用一个 W/A 位宽。（`mlp.py:__init__/_grouped_gemm/mega_moe_forward`。）
 
-attention 则经 `V4Attention` 和 `attention_backend.py` 接到 FlashMLA，按 Prefill/Decode、稀疏索引、窗口及压缩缓存构造输入；DeepGEMM 负责相关矩阵计算，DeepSelect 等工具服务所选索引路径。已有[MoE 专家并行页](moe-expert-parallel-execution.md)解释映射、分发和汇总的共同问题，但其中 SGLang/vLLM 的旧固定 DeepEP 版本与当前 `EPBuffer` 接口不能混用。本页只确认当前框架调用端，未声称全部库内部和设备组合均已核验。
+attention 则经 `V4Attention` 和 `attention_backend.py` 接到 FlashMLA，按 Prefill/Decode、稀疏索引、窗口及压缩缓存构造输入；DeepGEMM 负责相关矩阵计算，DeepSelect 等工具服务所选索引路径。已有[MoE 专家并行页](moe-expert-parallel-execution.md)解释映射、分发和汇总的共同问题，但其中 SGLang/vLLM 的旧固定 DeepEP 版本与当前 `EPBuffer` 接口不能混用。当前版本的具体路由公式、分发/回源、SwiGLU 加权位置及同一 token 算例由[DeepInfer MoE 执行](deepinfer-moe-execution.md)承接；该页补读路由与激活设备局部，未声称全部库内部和设备组合均已核验。
 
 ## 7. 部署与性能结论保留哪些条件
 
@@ -140,4 +140,4 @@ README 的性能图分别使用同一 scale-up 域内 4 张 SM100 测 Prefill、
 
 ## 来源身份
 
-- DeepSeek-AI / DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-20 静态核读根 README、离线入口、引擎与 C++ 调度主线、worker/ZOS 输入、所选缓存格式、模型及 MoE/attention 调用端。子模块版本和完整性由来源条目登记；本次没有借旧版本实现补猜当前设备行为。
+- DeepSeek-AI / DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-20 静态核读根 README、离线入口、引擎与 C++ 调度主线、worker/ZOS 输入、所选缓存格式、模型及 MoE/attention 调用端。2026-10-21 的 MoE 续读范围由相应实现页登记。子模块版本和完整性由来源条目登记；本次没有借旧版本实现补猜当前设备行为。
