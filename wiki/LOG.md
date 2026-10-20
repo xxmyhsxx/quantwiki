@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer Attention 公式、缓存与小张量例子
+
+- 新增[Attention 执行](implementation/deepinfer-attention-execution.md)，固定原 DeepInfer 版本的 source Decode 路径，连接 mHC 双表示、两级 query/SWA 投影、C2 逐通道 softmax 与 state、组末/组起点 metadata、index-K 从 norm 后 RoPE 前分流、ReLU 头加权与 top-k 物理地址转换。区分索引打分和主 Attention 的共同归一化，补 attention sink、输出逆 RoPE、分组 Wv、FP8/FP4 消费者及普通 PyTorch/专用库分工。
+- 附两头两维 CPU FP64 教学例子，从四维输入算至四维输出；核对 C2 非平均、因果有效范围、逻辑到物理 slot、sink 和旋转逆变换。例子使用给定教学权重/旧状态，不模拟低精度舍入、真实缓存 packing 或内核尺寸，不作为模型或设备测试。
+- 将模型页的 Attention 细节交给新页，保留 Decoder 衔接；READING 同一来源增补范围，记录数量不变；SELF 更新已补缺口，并建议下一步接 MoE 的数值与分发/合并。保留 YOCO/共享/candidate 等其余分支和完整专用库设备实现的未核范围。
+- 验证：回查所列主线及父 pin DeepGEMM MQA、FlashMLA sparse reference/融合接口；教学算术通过，受影响链接、元数据/来源、配套材料和差异检查通过。没有导入上游、编译或运行 GPU/模型/性能测试。
+
 ## 2026-10-20 · mHC 系数、两路例子与延后回写
 
 - 新增[mHC 多路残差](fundamentals/operators/mhc-residual-mixing.md)，按固定源码说明多路保留/单路计算的作用与成本、有效 fn/scale/base 生成 pre/post/残差矩阵的公式、有限次 Sinkhorn 与两次 RMS 的区别；结构动机和理想矩阵性质标为整理者解释/推导，未引入未读论文的训练结论。

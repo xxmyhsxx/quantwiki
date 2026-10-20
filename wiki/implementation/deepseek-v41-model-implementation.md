@@ -9,7 +9,7 @@ tags:
   - fp8
 sources:
   - raw/repositories/2026-10-20/deepinfer
-updated: 2026-10-20
+updated: 2026-10-21
 ---
 
 # DeepSeek-V4.1 模型实现：PyTorch 模块、权重与专用算子
@@ -104,27 +104,11 @@ pre/post/残差混合矩阵的完整计算、两次 RMS 的区别，以及一个
 
 ### 3.3 Attention：投影、更新历史、读历史、投影回隐藏宽度
 
-第 155–161 行把上述两种输入、cache 和 metadata 交给 `V4Attention.forward`。主干及混合系数仍保存在新的 lazy 数据中，Attention 此时只处理单路输入。令 $r_q$ 为 query 瓶颈宽度、$H$ 为 attention 头数、$d$ 为每头宽度。
+第 155–161 行把两种 mHC 输入、cache 和 metadata 交给 `V4Attention.forward`。主干及混合系数仍保存在 lazy 数据中，Attention 处理单路输入：FP8 tuple 供 query/窗口投影，BF16 供压缩输入与索引权重投影；主要矩阵乘法进入 DeepGEMM，拆分与视图由 PyTorch 组织。
 
-| 顺序 | 当前路径的张量与操作 | 执行者 |
-| --- | --- | --- |
-| 准备压缩 KV 和索引权重 | `current_hidden_proj(X_bf16)` 后按投影布局 `.split()`；C2 路径可输出 FP32 score/latent，不能把所有中间值都标为 FP8 | 投影进入 DeepGEMM；拆分、字典整理及 `.bfloat16()` 是 PyTorch 操作 |
-| 生成 query 瓶颈和 SWA KV | `q_a_kv_swa_proj(X)` 产生 `[M,r_q+d]`，拆为 `q_a[M,r_q]` 与 `kv_swa[M,d]` | `ReplicatedLinear` 进入 DeepGEMM；`.split()` 是 PyTorch 视图操作 |
-| 更新近期窗口 | 对 `kv_swa` 做 norm/RoPE/FP8 cast，按 `slot_mapping_store_swa` 写入窗口缓存 | 本仓库融合 TileLang 算子；Decode 不返回一份新的 BF16 KV 给后续使用 |
-| 展开 query | `q_b_proj(q_a_norm(q_a))`，本地 indexer 存在时再拆出 index-query；主 query unflatten 为 `[M,H,d]` | norm 和投影进入专用内核；split/unflatten 由 PyTorch 组织视图 |
-| 更新压缩历史与索引 | `Compressor` 更新主 KV 与必要状态，`MQA` 更新/读取 index-K 并选历史位置 | 压缩、融合写缓存、索引打分和 DeepSelect top-k 等专用调用 |
-| 读取历史 | `_decode_attention` 将 SWA、压缩缓存及各自索引交给 `decode_mla_mqa_sparse` | `attention_backend.py` 包装后调用 FlashMLA |
-| 投影回主干宽度 | `_wv_and_o_proj(context)`，最终返回 BF16 `[M,D]` | DeepGEMM grouped einsum 与输出投影；另有 PyTorch 分配、flatten 和可选 clamp |
+所选 source Decode 路径将近期条目写入 SWA，C2 按通道汇总两 token 并保存未完成组状态，索引器对压缩历史打分选地址；FlashMLA 对窗口和选中压缩条目共同计算 Attention，再由分组 Wv 与输出投影返回 BF16 `[M,D]`。query norm/RoPE 及 context 反向 RoPE/量化可融合进 FlashMLA，函数返回点不一定代表这些变换已经执行。
 
-这些是数据依赖顺序；实际 `V4Attention.forward` 将部分准备工作交错安排，不意味着每一行一定对应单独一次 kernel 发射。（`attn.py:_project_current_hidden_inputs/_project_q_and_swa/_prepare_swa_kv/_project_q_b/_compute_kv_ca_index/forward`。）
-
-query 的 norm/RoPE 有一个重要融合条件：`_q_b_norm_rope` 在 `use_fused_norm_rope_attn_rope_cast=True` 时直接返回尚未执行这些变换的 query；随后 FlashMLA 的融合入口接收 norm、位置和 sin/cos 参数，完成 query 处理、attention 及输出相关变换/量化。否则才先由本仓库融合变换内核处理 query，再调用非该融合入口。不能根据 `_project_q_b` 已返回，就断言 query 已完成 RoPE。非融合输出路径还会对 context 的位置分支施加 conjugate RoPE。（`attn.py:_q_b_norm_rope/_fused_norm_rope_cast_kwargs/_wv_and_o_proj`；`attention_backend.py:decode_mla_mqa_sparse`。）
-
-FlashMLA 的 context 逻辑上是 `[M,H,d]`；融合接口也可直接交付 FP8 数值及 scale。`_wv_and_o_proj` 按 $G$ 个组组织 context，每组输入宽度为 $(H/G)d$，调用 `deep_gemm.fp8_einsum('bhr,hdr->bhd', ...)` 得到 `[M,G,r_o]`，其中 $r_o$ 是 `o_lora_rank`；flatten 成 `[M,Gr_o]` 后再经 `out_proj` 得到 `[M,D]`。这里虽然函数名含 einsum，真正调用的是 DeepGEMM，而非 `torch.einsum`。context 若尚为 BF16，会先由 TileKernels 做分组量化。
-
-KV 的几种压缩仍需区分：query 低秩投影改变投影结构；C1/C2 改变历史记录的组织；FP8/FP4 改变每条记录的表示。当前 `Compressor` 只接受 ratio=1/2，C2 将 score 与 latent 交给带状态的压缩内核，并非任意两向量求平均。主 KV、index-K 及 top-k 又有独立跨层共享映射；consumer 会跳过对应 source 工作或复用其结果。本节选择 source 层来贯通这些计算，不代表每层都重新计算所有历史。（`compress.py:Compressor`；`cross_layer.py:SharedLayerTopology`。）
-
-Prefill 则可先准备包含历史 SWA、当前 SWA 和压缩历史的工作张量，再进入 `_prefill_attention`，不能把本节的 Decode 直接读缓存路径照搬过去。（`attn.py:forward/_prepare_prefill_kv`。）基础注意力和潜变量缓存的含义见[MLA 对象](../fundamentals/model/multi-head-latent-attention.md)，其 V2 来源与本页 V4.1 实现分别保留条件。
+完整公式、BF16/FP8/FP4 的消费者、组末因果范围、索引地址转换、attention sink、PyTorch/专用算子分工及从输入算到输出的例子，见[DeepInfer Attention 执行](deepinfer-attention-execution.md)。该页还区分 Prefill 的窗口先读后写、共享层跳步和未核设备分支；本节选择 source 层不代表每层都重新计算 KV 与 top-k。基础潜变量缓存的含义见[MLA 对象](../fundamentals/model/multi-head-latent-attention.md)，V2 来源与本页 V4.1 实现分别保留条件。
 
 ### 3.4 第二次 mHC：接回 Attention 输出，生成 MoE 输入
 
