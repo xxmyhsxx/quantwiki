@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer 动态候选预算与 ZOS 修正
+
+- 新增[动态候选预算](implementation/deepinfer-dynamic-draft-budget.md)，解释 confidence 融合点积/sigmoid、累计前缀收益、生成数/验证数/接受数/提交数的区别；核 CPU 两代队列、graph 成本与运行时中位数估时、计数配对，以及较旧总额避免后位置影响前候选验证的设计。
+- 核所选 CUDA TileLang 的 remap/cumprod/rank 计数分配和 k 修正设备体，连接固定总行数、异步 q 回传、当前 forward 先提交、上一轮后处理再刷新采样 metadata 的顺序；移除推理页仅核 reference 的过时边界。
+- CPU FP64 算例续同一 ID 2/cache6/提交7 的请求，人工添加竞争请求和耗时曲线；选总行数 5，CPU [3,2] 经最新设备 confidence 的参考算术改为 [2,3]，A 只验证 ID 3，fresh 采出 0，cache8/提交9。检查两代状态、rank/同分/前缀/新请求零收益、k 公式与成本台阶；未导入上游或运行真实 confidence、scheduler、GPU/流、模型或性能测试。
+- 推理/DSpark 页接入续读，READING 同一固定来源追加范围（仍 288 条），SELF 更新已补缺口与采样/停止/抢占组合的下一建议。教学断言、受影响链接/元数据/来源/依赖及差异检查通过；其余分支与质量/性能仍未验证。
+
 ## 2026-10-21 · DeepInfer DSpark 候选、概率验证与 KV 修正
 
 - 新增[DSpark 推测解码](implementation/deepinfer-dspark-speculative-decoding.md)，沿目标层 mHC 均值特征、DFlash main/draft key、seed/noise block、Markov/confidence 与 proposal pool，解释 N+1 行错位验证、P/Q 接受、只保留接受前缀、拒绝修正/全接受 bonus、逐深度统计和 A+1 输出提交；明确 confidence、条件接受率和整体重叠估计的区别。

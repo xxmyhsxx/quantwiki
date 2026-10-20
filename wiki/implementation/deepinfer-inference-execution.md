@@ -95,7 +95,7 @@ Decode 从已准备好的请求中接纳工作，预留未来写入空间；空�
 
 `MTPVarlen.schedule` 不只按固定 draft 长度运行。存在 Decode 性能曲线时，它枚举验证 token 数量，比较“预计可推进的 token 数／预计本轮耗时”。预计耗时包含启动测得的 graph 曲线、后续前向时间修正和采样时间估计；预计收益由基础位置与候选置信估计组成。因此，多验证一个候选只有在预计收益能抵偿更大计算批次时才值得。（`csrc/engine/mtp_varlen.hpp:MTPVarlen::schedule/update_runtime`。）
 
-实现还区分“决定整个 batch 的总 query 预算”和“把预算分给当前各请求”。为避免较后位置的置信度反过来影响较前候选是否验证，CPU 侧预算使用较旧一轮的置信信息；在 ZOS 下，再按设备上的最近置信信息重新分配每条请求的长度。所选 GPU 辅助函数先取每条候选链的累计置信乘积，再在总额外预算内按排序分配验证位置。（`mtp_varlen.hpp`；`tilelang_ops/schedule_mtp_varlen.py:compute_seqlens_q_by_confidence_rates_ref`。这里核对了调用与参考语义，未验证 TileLang 设备体。）
+实现还区分“决定整个 batch 的总 query 预算”和“把预算分给当前各请求”：CPU 以 t−2 轮置信信息选总预算，逐请求分配则尽量使用 t−1 轮信息；ZOS 下 CPU 结果未处理时，由设备重分各请求长度而保持总额不变。confidence 要先累乘成前缀收益，真实接受仍由 P/Q 验证决定。两请求 `[3,2]→[2,3]` 算例、旧信息的作用、graph 成本、所选 CUDA rank 计数/k 修正设备体和延后 D2H 等待，见[动态候选预算](deepinfer-dynamic-draft-budget.md)；该页不把静态核读称为设备或吞吐实测。（`mtp_varlen.hpp`；`tilelang_ops/cuda/schedule_mtp_varlen.py`；`worker.py:_correct_seqlens_qk/execute_model_step`。）
 
 最终提交由后处理负责：调度器先按工作长度暂时推进缓存计数，再以实际输出和接受数修正，追加已提交 token 并检查停止条件。在途请求若已被抢占并重置，其旧输出会被丢弃，避免旧任务再次推进新一轮请求状态。（`scheduler.hpp:process_outputs`；`llm_engine.py:_process_model_outputs`。）
 
@@ -138,8 +138,8 @@ attention 则经 `V4Attention` 和 `attention_backend.py` 接到 FlashMLA，按 
 
 README 的性能图分别使用同一 scale-up 域内 4 张 SM100 测 Prefill、64 张测 Decode。`examples/README` 进一步说明 benchmark 将两个阶段分开，Decode 复用 Prefill 产生的共享前缀。两个阶段的结果不能拼成完整在线请求的端到端收益，更不能与其他硬件或不同 batch 的单个算子数字直接排名。测量协议的共同要求见[服务性能评测](serving-performance-evaluation.md)。
 
-本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。DSpark 的 force-topk/SO/动态预算等组合未全核；EPLB 专家搬迁、完整 attention/压缩/YoCo 设备实现、视觉编码器、结构化输出和 Ascend 路径仍未完整核读；没有质量、性能或兼容性实测。所选 DSpark 的接受前缀与 KV 有效范围已有续页承接；后续可按需要核对动态候选预算、采样约束和停止条件的组合边界。
+本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV 范围与动态预算/ZOS 分配已有续页和算例；force-topk/SO/EOS/抢占等与动态预算的组合未全核。EPLB 专家搬迁、完整 attention/压缩/YoCo 设备实现、视觉编码器、结构化输出和 Ascend 路径仍未完整核读；没有质量、性能或兼容性实测。后续可按使用需要接采样约束、停止或专家迁移。
 
 ## 来源身份
 
-- DeepSeek-AI / DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-20 静态核读根 README、离线入口、引擎与 C++ 调度主线、worker/ZOS 输入、所选缓存格式、模型及 MoE/attention 调用端。2026-10-21 的 MoE、模型末尾与普通采样/下一轮输入，以及所选 DSpark 成块候选/接受修正与 KV 回退的续读范围由相应实现页登记。子模块版本和完整性由来源条目登记；本次没有借旧版本实现补猜当前设备行为。
+- DeepSeek-AI / DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-20 静态核读根 README、离线入口、引擎与 C++ 调度主线、worker/ZOS 输入、所选缓存格式、模型及 MoE/attention 调用端。2026-10-21 的 MoE、模型末尾与普通采样/下一轮输入、所选 DSpark 成块候选/接受修正与 KV 回退，以及动态预算/confidence/CUDA rank 分配与计时回传的续读范围由相应实现页登记。子模块版本和完整性由来源条目登记；本次没有借旧版本实现补猜当前设备行为。

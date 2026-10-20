@@ -194,7 +194,7 @@ $$seqlen_k\mathrel{+}=seqlen_q^{new}-(N-A).$$
 
 左边初值是该准备阶段去掉当前 q 后的乐观历史基线，不可把一个已经修正的 KV 长度再扣一次。本例乐观历史基线 10、新 q=4，得到 `10+4-(3-1)=12`，对应正确输入位置 8–11；不是继续从位置 10 开始。旧请求的输入首项从上轮 sampled ID 0 读取，后续项从新 DFlash candidates 读取。CPU 后处理再把同一结果落实到请求对象。（`csrc/engine/zos.cpp:prepare_zos_inputs`；`worker.py:_correct_seqlens_qk`；`tilelang_ops/compute_seqlens_k_zos.py`；`gather_input_ids_zos.py`。）
 
-固定最大候选数和本轮验证数也不同。运行时可以生成最大 N 个 proposal，却只调度其前 $q-1$ 项；候选预算/逐请求 varlen 仍由 scheduler 决定。已有[推理执行](deepinfer-inference-execution.md)承接预算和异步日程；本文的固定三候选不证明动态预算、force-topk、SO、EOS 与所有拓扑组合都已核验。
+固定最大候选数和本轮验证数也不同。运行时可以生成最大 N 个 proposal，却只调度其前 $q-1$ 项；[动态候选预算](deepinfer-dynamic-draft-budget.md)续用本请求，解释 confidence 累乘、CPU 选总额和 ZOS GPU 重分配，以及缩短验证后的 fresh 行/逻辑 KV。本文的固定三候选不证明 force-topk、SO、EOS、抢占与动态预算的全部组合均已核验；整体异步日程由[推理执行](deepinfer-inference-execution.md)承接。
 
 ## 8. PyTorch 与专用算子分工、算例边界
 
