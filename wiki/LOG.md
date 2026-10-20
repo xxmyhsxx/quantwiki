@@ -2,6 +2,13 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-20 · DeepInfer 模型实现与推理执行 ingest
+
+- 新增[DeepSeek-V4.1 模型实现](implementation/deepseek-v41-model-implementation.md)，以固定 `8b16149741a4935e1dec8cea27853f273b374c5b` 讲清 PyTorch 模块/参数容器、HF 配置及权重加载、主干和 decoder 的职责；保留 mHC、Engram、压缩/稀疏 attention、MoE 与共享配置的边界。用线性层和一个 NVIDIA TileLang 融合变换内核贯通模块调用到设备归约、量化与缓存 slot 写入；区分普通 PyTorch、专用库和融合内核，未声称全模型算子均已核读。
+- 新增[DeepInfer 推理执行](implementation/deepinfer-inference-execution.md)，承接 Prefill/Decode、组内阶段投票、worker 异步前向/后处理/采样、跨批次 remap、设备长度修正及最终提交；解释内部缓存与完整服务 KV 系统的区别，核对所选格式 528/288/68 字节的局部载荷推算及 MoE 显式/Mega 两条调用路径。
+- 部署页补两篇正文的阅读入口与固定来源；READING 新增一条明确版本及静态核读范围，SELF 同步框架覆盖和剩余缺口。INDEX 保持简短通用入口。
+- 验证：逐段回看关键源码和格式定义，复核新增知识链接的目标与用途；受影响 Wiki 页面链接及来源元数据检查通过，差异检查通过。未安装/编译、运行模型、验证 A100/Ascend 兼容性或测量性能；DSpark 完整接受算法、EPLB 搬迁、其余设备/视觉分支继续保留未核范围。
+
 ## 2026-10-15 · Review 支持解释重写与阅读复核
 
 - wiki-review 将解释检查提前，区分仅审核与已授权改善的交付；修复步骤落实主线重组、因果补全、定义前置、特例归位和去重，完成判断依据改后正文，README 同步。按 SharQ、ModelOpt 及仅查链接场景静态复核步骤与边界，未把规范修改视为正文已改善。

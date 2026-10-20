@@ -16,7 +16,8 @@ sources:
   - raw/repositories/2026-09-21/llama-cpp
   - raw/repositories/2026-09-21/omniserve
   - raw/repositories/2026-09-21/sglang
-updated: 2026-10-15
+  - raw/repositories/2026-10-20/deepinfer
+updated: 2026-10-20
 ---
 
 # 量化模型的部署框架与后端支持
@@ -28,6 +29,8 @@ updated: 2026-10-15
 部署时还需核对 [张量并行的分片与量化元数据](tensor-parallel-quantization.md)。后端能够加载后，按 [模型质量协议](model-quality-evaluation.md)与 [服务性能协议](serving-performance-evaluation.md)分别确认质量和收益，不能只用“支持该格式”作为完成依据。
 
 多个引擎组成在线服务后，框架/格式之外还要核请求路由、阶段副本和 KV 传输依赖；[分布式服务编排](distributed-llm-serving-orchestration.md)说明这些责任及文档版本配套，具体格式/加载/内核仍按本页的固定来源判断。
+
+DeepInfer `8b161497` 提供另一条面向 DeepSeek-V4.1-Flash 的执行链：[模型实现](deepseek-v41-model-implementation.md)先解释 PyTorch 参数/模块怎样接到专用算子，[推理执行](deepinfer-inference-execution.md)再解释请求调度、设备缓存、异步 Decode 与 MoE 调用。该版本声明支持 NVIDIA SM100 与 Ascend 950，开源入口为离线推理；设备缓存和阶段接口不等于完整服务级 KV 系统或已提供分离部署。其 FP8/FP4 专家与缓存格式由具体模型配置决定，本页不将其列为任意 W4 模型的通用加载后端。（固定根 README；`models/__init__.py`；`engine/llm_engine.py`。）
 
 ## 1. 部署链路的环节
 
@@ -209,3 +212,4 @@ v0.26.0发布说明列出 `speculative_config` 独立的 `kv_cache_dtype`，以�
 | ggml-org/llama.cpp（`https://github.com/ggml-org/llama.cpp/tree/b820cc8e6f94843d32f92c8ebd7db837dae2bd8b`） | `b820cc8e6f94843d32f92c8ebd7db837dae2bd8b` | — |
 | mit-han-lab/omniserve（`https://github.com/mit-han-lab/omniserve/tree/02b2925aa6fa3b92b06316a1524b7f38922cd9c8`） | `02b2925aa6fa3b92b06316a1524b7f38922cd9c8` | — |
 | sgl-project/sglang（`https://github.com/sgl-project/sglang/tree/2f730e299f3b574e3bee2c6ef9669fa2a5b26dbc`） | `2f730e299f3b574e3bee2c6ef9669fa2a5b26dbc` | 注册项与所选算法/格式路径 |
+| deepseek-ai/DeepInfer（`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`） | `8b16149741a4935e1dec8cea27853f273b374c5b` | 发布范围、模型注册、离线执行与服务扩展边界；模型和执行主线由对应页面承接，未运行。 |

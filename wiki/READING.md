@@ -2,7 +2,7 @@
 title: 资料研读目录
 type: index
 sources: []
-updated: 2026-10-15
+updated: 2026-10-20
 ---
 
 # 资料研读目录
@@ -11,7 +11,7 @@ updated: 2026-10-15
 
 本次于 2026-10-05 依据当前正文与历史 LOG 建立索引，不表示在这一天重新研读所有来源。初始范围是当前知识页登记使用的外部资料：127 份本地资料（74 篇论文、16 份文章/文档、37 个代码仓库版本）及 3 个仅以固定 commit 外链登记的仓库版本。后续实际研读可以补入尚未写入 Wiki 的资料；原始资料的文件核验与模型运行另按任务记录说明。
 
-当前有明确范围依据的研读记录 **287 条**；原58条历史范围记录已全部处理，当前此类待核记录为 **0条**。这些数量表示记录状态，不是全文阅读率或科学正确率。
+当前有明确范围依据的研读记录 **288 条**；原58条历史范围记录已全部处理，当前此类待核记录为 **0条**。这些数量表示记录状态，不是全文阅读率或科学正确率。
 
 2026-10-13 全库内容审查已完成，见[分批记录](LOG.md#2026-10-13%20%C2%B7%20%E5%85%A8%E5%BA%93%E5%88%86%E6%89%B9%E5%AE%A1%E6%9F%A5%EF%BC%9A%E7%AC%AC%2030%20%E6%89%B9)；该轮内容审查定向回查核心主张，保留各来源原有研读范围与日期。
 
@@ -264,6 +264,7 @@ updated: 2026-10-15
 
 | 来源与固定版本 | 可确认的研读范围 | Wiki 成果：主承接页 | 尚未核查或验证 | 有依据的日期 |
 | --- | --- | --- | --- | --- |
+| deepseek-ai/DeepInfer（`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`）<br>8b16149741a4935e1dec8cea27853f273b374c5b | 模型注册、meta 参数构建与 HF 加载、主干/decoder；所选 mHC/Engram/attention/压缩/index/MoE 调用；线性层与 NVIDIA 融合归一化/RoPE/量化/缓存写入设备主线；离线入口、C++ 阶段投票/Prefill/Decode/提交、worker/ZOS 输入与 CUDA Graph；所选 KV 格式字节推算 | [V4.1 模型实现](implementation/deepseek-v41-model-implementation.md)；[DeepInfer 推理执行](implementation/deepinfer-inference-execution.md)；部署入口 | 未取得/运行权重，未编译或测质量/性能；未完整核读 DSpark 接受算法、EPLB 搬迁、所有 mHC/YoCo/attention/视觉与 Ascend 分支、专用库设备实现；不代表完整在线服务或 A100 兼容 | [2026-10-20](LOG.md#2026-10-20%20%C2%B7%20DeepInfer%20%E6%A8%A1%E5%9E%8B%E5%AE%9E%E7%8E%B0%E4%B8%8E%E6%8E%A8%E7%90%86%E6%89%A7%E8%A1%8C%20ingest) |
 | NVIDIA/TensorRT-LLM（`https://github.com/NVIDIA/TensorRT-LLM/tree/d567f924b729dc81465f2d2f762cabb893e28602`）<br>d567f924b729dc81465f2d2f762cabb893e28602 | examples/quantization/README.md.txt:1-200与quantize.py全文；docs/source/features/quantization.md.txt全文；部署页TensorRT-LLM节。 | [量化模型的部署框架与后端支持](implementation/quantized-llm-deployment-backends.md) | 未核quantize_and_export内部/ModelOpt匹配版本、引擎构建、插件/GEMM/attention及全模型支持组合；无运行。 | [2026-10-15](LOG.md#2026-10-15%20%C2%B7%20%E5%8E%86%E5%8F%B2%E8%8C%83%E5%9B%B4%E6%A0%B8%E5%AE%9E%E7%AC%AC4%E6%89%B9%EF%BC%9A%E7%B3%BB%E7%BB%9F%E8%AF%84%E6%B5%8B%E4%B8%8E%E5%85%A858%E6%9D%A1%E6%94%B6%E5%B0%BE) |
 | mlc-ai/mlc-llm（`https://github.com/mlc-ai/mlc-llm/tree/6474f7dbfa9bf18fdfd3ef468b227c0706eb9008`）<br>6474f7dbfa9bf18fdfd3ef468b227c0706eb9008 | docs/compilation/configure_quantization.rst全文；python/mlc_llm/quantization/__init__.py及quantization.py:1-110；cli/calibrate.py全文、interface/calibrate.py:19-66/131-172；部署页MLC节。 增核 compile_models.rst 开头、interface/gen_config.py:gen_config 的配置构造/写出、convert_weight.py:_convert_args、compile.py:_compile、serve/engine_base.py:_process_model_args 与 MLCEngineBase 初始化交接。 | [量化模型的部署框架与后端支持](implementation/quantized-llm-deployment-backends.md) | 未核 group/FP8 算法内部、具体编译 pass、TVM 代码生成、JIT 缓存策略、C++ 引擎调度和设备 kernel；无编译/校准运行。 |[2026-10-15](LOG.md#2026-10-15%20%C2%B7%20%E5%8E%86%E5%8F%B2%E8%8C%83%E5%9B%B4%E6%A0%B8%E5%AE%9E%E7%AC%AC4%E6%89%B9%EF%BC%9A%E7%B3%BB%E7%BB%9F%E8%AF%84%E6%B5%8B%E4%B8%8E%E5%85%A858%E6%9D%A1%E6%94%B6%E5%B0%BE)；[2026-10-15](LOG.md#2026-10-15%20%C2%B7%20%E6%95%B4%E4%BD%93%E8%A7%A3%E9%87%8A%E4%B8%8E%E9%98%85%E8%AF%BB%E8%B7%AF%E5%BE%84%E6%94%B9%E8%BF%9B) |
 | IST-DASLab/marlin（`https://github.com/IST-DASLab/marlin/tree/1f25790bdd49fba53106164a24666dade68d7c90`）<br>1f25790bdd49fba53106164a24666dade68d7c90 | marlin/__init__.py全文的mul/Layer/pack与排列、marlin_cuda.cpp绑定全文、marlin_cuda_kernel.cu:1-155的cp.async/mma/ldsm4/dequant；Marlin页与Tensor Core相关段。 | [Marlin：批处理 W4A16 GEMM 内核](implementation/marlin-batched-w4a16-gemm.md)；[Tensor Core 与量化 GEMM：从 Tile 到寄存器和编译产物](implementation/tensor-core-quantized-gemm.md) | 未重读设备主循环/host全分派、GPTQ搜索、bench/test与稀疏扩展；未编译运行。 | [2026-10-15](LOG.md#2026-10-15%20%C2%B7%20%E5%8E%86%E5%8F%B2%E8%8C%83%E5%9B%B4%E6%A0%B8%E5%AE%9E%E7%AC%AC4%E6%89%B9%EF%BC%9A%E7%B3%BB%E7%BB%9F%E8%AF%84%E6%B5%8B%E4%B8%8E%E5%85%A858%E6%9D%A1%E6%94%B6%E5%B0%BE) |
