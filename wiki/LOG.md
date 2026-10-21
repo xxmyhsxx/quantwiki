@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer CP 行切分与 compact 重分布
+
+- 新增[CP行布局](implementation/deepinfer-context-parallel-layout.md)，核per-seq mirror/zigzag、正向本地行与rank拼接reverse、C2绝对位置ks/ke、多请求压缩偏移与Prefill工作索引/Decode物理槽的区别。解释query分工、KV投影all-gather与各rank本地完整可读cache，不将容量按CP大小直接折半。
+- 核YoCo compact新mirror、旧full贡献/新boundary映射、mHC与索引行重分布、full特征写完整KV、非零pad有效掩码；核模型末尾恢复、Decode完整输入/Graph广播、driver与followers采样及DFlash衔接。加读CPManager与所锁DeepEP BucketBuffer session暂存/原生接口，不冒充完整通信设备体已核。
+- CPU算例续A六token Prefill与cache6/q2，另给A12重算/保留6，核两卡及其他CP大小/多请求pad、rank间C2输入/教学Attention恢复、chunk已有历史/半组、贡献变换和Decode坐标。发现旧YoCo页保留量例子遗漏keep>=窗口+回退约束，将6/2改为12/6并同步旧资产；小W/维度仍不满足真实核全部启动条件，未宣称部署配置或截断与原模型等价。
+- YoCo/Graph/推理页接入，READING同一来源续记（288条不变），SELF将下一缺口转为DeepEP原生all-gather/事件流/session复用。教学断言、受影响链接/元数据/来源/依赖与差异检查通过；未运行上游/PyTorch/GPU/多进程/DeepEP/NCCL/Graph或测质量性能，完整通信/拓扑/EP交错及全部停止抢占等组合仍未全核。
+
 ## 2026-10-21 · DeepInfer fork/COW 前缀共享与克隆
 
 - 新增[fork/COW前缀共享](implementation/deepinfer-fork-cow-prefix-sharing.md)，核fork CPU token/身份/cache上限、MTP槽独立、整个继承table/state pin；区分完成前缀Decode始终复制最后已计算块（含对齐）与未完成Prefill仅复制半尾块/保留完整前缀的规则，说明state、旧预留块dst0及branch标记。

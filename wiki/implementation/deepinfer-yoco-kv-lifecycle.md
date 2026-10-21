@@ -86,7 +86,7 @@ YoCo consumer SWA 在 state 布局中属于 `dropped` 区，表示所选落盘�
 
 YoCo 的模型规则与 `off/mask/compact` Prefill 截断模式要分开。Decode 本页所选路径不做这种 query compaction。compact 模式在第一 consumer 边界创建较短 metadata，gather hidden 和 mHC lazy 字段，同时保存 full metadata 与第一 consumer 的 full attn-norm hidden。后续 KV source 的 `_store_yoco_full_kv` 用 full hidden 写完整主/index KV；compact 前向只处理保留 query，并跳过重复的 KV 写入。（`deepseek.py:_init_yoco/forward`；`decoder_layer.py:forward`；`yoco.py:compact_yoco_boundary`；`attn.py:_store_yoco_full_kv`。）
 
-教学 Prefill 位置0–5、`keep_tokens=2` 时，consumer query 可缩到 `[4,5]`，但 C2 主历史仍需有 `(0,1),(2,3),(4,5)` 三组。只用 compact 两行生成 KV 会漏掉前两组。consumer 的 SWA 只在保留范围写入；其可见下界由滑窗下界、keep 矩形下界和 `swa_valid_start` 取最大值，前方整 chunk 不在保留区时还留最后一行占位，其 store slot 为-1。mask 模式保留 full 行数而收窄 SWA 可见域；mask/compact 的对应不能直接作为它们与未截断模型完全等价的证明。（`input_metadata/yoco.py:get_consumer_view/get_mask_view`；`csrc/engine/input_metadata/prepare_tensor_input_v4.cpp:update_yoco_prompt_v4/yoco_swa_visibility`。）
+截断配置要求 `keep_tokens >= window_size + max_backtracking_tokens`。在W=2、N=3、回退余量4时至少保留6行，因此另给A延长后重算的独立Prefill例：位置0–11、`keep_tokens=6`，consumer query缩到 `[6,…,11]`，但C2主历史仍需六组。只用compact六行生成KV会漏掉前三组。该保留量满足此约束，小窗口/维度仍仅用于教学。consumer的SWA只在保留范围写入；其可见下界由滑窗下界、keep矩形下界和`swa_valid_start`取最大值，前方整chunk不在保留区时还留最后一行占位，其store slot为-1。mask模式保留full行数而收窄SWA可见域；mask/compact的对应不能直接作为它们与未截断模型完全等价的证明。（`input_metadata/yoco.py:get_consumer_view/get_mask_view`；`csrc/engine/input_metadata/prepare_tensor_input_v4.cpp:update_yoco_prompt_v4/yoco_swa_visibility`。）
 
 ## 5. 拒绝候选：所有复用层共同遵守新的有效范围
 
@@ -143,6 +143,8 @@ ZOS旧 Decode可能在抢占时尚未CPU后处理。`process_outputs` 看到 WAI
 本轮静态核查覆盖所选CP=1正常路径及明确列出的停止/抢占守卫，不代表CP>1、Ascend、完整candidate-block分支、fork/COW各组合、外部恢复与基础引擎扩展点均已验证。共享图与存储规则来自源码，教学脚本不能替代设备或端到端一致性测试。
 
 [fork/COW前缀共享与克隆](deepinfer-fork-cow-prefix-sharing.md)继续区分跨请求所有权：fork先pin继承块/state，接入时私有化尾部，再等clone事件归还不再共享的来源引用。该页核完成前缀Decode与未完成Prefill的不同对齐规则，以及为何pin本身不能冻结活跃生产者，不把层间alias当作跨请求COW。
+
+[CP行布局与compact重分布](deepinfer-context-parallel-layout.md)补CP>1：旧full-mirror贡献经all-gather后重新分配到compact-mirror，mHC字段同步变换，完整KV仍从full特征写入。该页说明非零pad、绝对位置的ks/ke与Decode恢复完整行输入，并区分query分工和每rank本地可读缓存。
 
 ## 来源身份
 

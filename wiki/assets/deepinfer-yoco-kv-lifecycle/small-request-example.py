@@ -245,11 +245,13 @@ if state["status"] != "WAITING":  # mirrors selected stale-Decode-result guard
     state["cache"] += 4
 assert state["cache"] == 0 and len(committed_ids) == 9 and not state["drafts"]
 
-# Compact prefill example: reduce consumer queries, preserve full compressed history.
-full_positions = np.arange(6)
-kept_positions = full_positions[-2:]
-assert list(kept_positions) == [4, 5] and len(full_positions) // 2 == 3
-assert len(kept_positions) // 2 == 1  # using only kept rows for main KV would lose two groups
+# Separate extended-input compact example. Source requires keep >= window+backtrack.
+full_positions = np.arange(12)
+keep_tokens = 6
+assert keep_tokens >= window + backtrack
+kept_positions = full_positions[-keep_tokens:]
+assert list(kept_positions) == [6, 7, 8, 9, 10, 11] and len(full_positions) // 2 == 6
+assert len(kept_positions) // 2 == 3  # using only kept rows for main KV would lose three groups
 
 print("maps KV/index-K/topk:", kv_map, index_k_map, topk_map)
 print("A_S_positions6_7:\n", saved_shared[6:8])
