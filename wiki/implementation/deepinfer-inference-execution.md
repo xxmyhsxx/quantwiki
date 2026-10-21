@@ -121,7 +121,7 @@ Decode 从已准备好的请求中接纳工作，预留未来写入空间；空�
 
 attention DP 将不同请求的工作分给不同 rank；CP（上下文并行）协作处理同一提示的上下文工作；EP（专家并行）把专家参数和计算放在多个 rank。这些分组不是独立叠加后就互不影响：本版本 NORMAL 阶段选择需要 DP 组内一致，模型 Prefill 在 CP 大于 1 时准备 mirror-CP 布局，而进入 MoE 后又按专家位置通信。（`parallel_utils/parallel_state.py:create_process_groups`；`models/deepseek.py:DeepseekModel.forward`；`scheduler.hpp:_schedule`。）
 
-MoE gate 先选择模型中的逻辑专家，EPLB（专家负载均衡）的映射再对应到实际存放专家的物理槽；冗余槽可保存同一逻辑专家的副本。`DeepseekMoE` 按物理专家数分配本地 expert 轴，gate 接收 `logical_to_physical_map`。这与引擎外给整个请求选择服务副本的负载均衡是两种职责。（`models/v4_modules/mlp.py:DeepseekMoE.__init__/gate_forward`；`models/deepseek.py:_init_eplb`。）
+MoE gate 先选择模型中的逻辑专家，EPLB（专家负载均衡）的映射再对应到实际存放专家的物理槽；冗余槽可保存同一逻辑专家的副本。`DeepseekMoE` 按物理专家数分配本地 expert 轴，gate 接收 `logical_to_physical_map`。所选周期重排的原始接收计数、历史窗口/放置策略、P2P 或 IPC 权重与 scale 迁移、通过流依赖先搬数据后原地更新三张映射，见[EPLB 专家迁移](deepinfer-eplb-expert-migration.md)。这与引擎外给整个请求选择服务副本的负载均衡是两种职责，迁移也不搬请求 KV。（`models/v4_modules/mlp.py:DeepseekMoE.__init__/gate_forward`；`models/deepseek.py:_init_eplb`；`eplb/__init__.py:_rearrange_experts`。）
 
 | MoE 路径 | 调用端的工作方式 | 本轮核读边界 |
 | --- | --- | --- |
@@ -138,8 +138,8 @@ attention 则经 `V4Attention` 和 `attention_backend.py` 接到 FlashMLA，按 
 
 README 的性能图分别使用同一 scale-up 域内 4 张 SM100 测 Prefill、64 张测 Decode。`examples/README` 进一步说明 benchmark 将两个阶段分开，Decode 复用 Prefill 产生的共享前缀。两个阶段的结果不能拼成完整在线请求的端到端收益，更不能与其他硬件或不同 batch 的单个算子数字直接排名。测量协议的共同要求见[服务性能评测](serving-performance-evaluation.md)。
 
-本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV、动态预算/ZOS 和 force-topk/SO/EOS 的 q=2/q=4 分支已有续页和算例；golden override、SO trigger/bound、CP>1 与全部停止/抢占时序未全核。EPLB 专家搬迁、完整 attention/压缩/YoCo 设备实现、视觉编码器、外部 XGrammar 内部和 Ascend 路径仍未完整核读；没有质量、性能或兼容性实测。后续可按使用需要接专家迁移或其余约束组合。
+本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV、动态预算/ZOS、force-topk/SO/EOS 的 q=2/q=4 和 EPLB 周期重排/P2P/IPC 主线已有续页与算例。golden override、SO trigger/bound、CP>1、EPLB 跨阶段/跨节点/故障恢复及全部停止/抢占时序未全核；完整 attention/压缩/YoCo 设备实现、视觉编码器、外部 XGrammar 内部和 Ascend 路径仍未完整核读。没有质量、性能或兼容性实测，后续可按需要加深主模型/DFlash Graph 的缓冲更新和重放，或其余约束组合。
 
 ## 来源身份
 
-- DeepSeek-AI / DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-20 静态核读根 README、离线入口、引擎与 C++ 调度主线、worker/ZOS 输入、所选缓存格式、模型及 MoE/attention 调用端。2026-10-21 的 MoE、模型末尾与普通采样/下一轮输入、所选 DSpark 成块候选/接受修正与 KV 回退、动态预算/confidence/CUDA rank 分配与计时回传，以及所选 force-topk/SO/EOS 的词表/验证/停止提交续读范围由相应实现页登记。子模块版本和完整性由来源条目登记；本次没有借旧版本实现补猜当前设备行为。
+- DeepSeek-AI / DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-20 静态核读根 README、离线入口、引擎与 C++ 调度主线、worker/ZOS 输入、所选缓存格式、模型及 MoE/attention 调用端。2026-10-21 的 MoE、模型末尾与普通采样/下一轮输入、所选 DSpark 成块候选/接受修正与 KV 回退、动态预算/confidence/CUDA rank 分配与计时回传，所选 force-topk/SO/EOS 的词表/验证/停止提交，以及 EPLB 计数/策略/两条迁移和映射更新的续读范围由相应实现页登记。子模块版本和完整性由来源条目登记；本次没有借旧版本实现补猜当前设备行为。

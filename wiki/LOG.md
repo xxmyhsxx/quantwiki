@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer EPLB 负载、权重迁移与映射切换
+
+- 新增[EPLB 专家迁移](implementation/deepinfer-eplb-expert-migration.md)，核 EP 接收原始计数、周期窗口/逻辑 scatter_add 与 all_reduce、热点副本及逐步负载向量贪心放置；区分运行 moe_lb 和重排 rank_balance 的比例方向，并保留默认周期关闭、首次提前和 Prefill 开关条件。
+- 核 P2P 缓冲/配对/wait 与单机 symmetric-memory/IPC 逐层镜像/barrier 两条迁移、同逻辑专家 fan-out、数据与 scale 共搬，以及 shuffle 后三张正式映射 copy_ 的顺序和地址保持。沿 model.sample 尾部、MoE current_stream_wait、worker/ZOS 日程解释正常执行一致性，不写成后台双版本热切换或原子事务。
+- 回到 A 的 EOS 前 MoE，复用逻辑 [1,3]/权重 [0.5,1] 和 FP64 专家参数；给定两步全 EP 历史，将预留六槽 [0,1,2｜3,0,1] 改为 [3,1,0｜3,1,2]，A 物理 [1,3]→[1,0]、输出不变。教学脚本核计数守恒、策略/正反映射、缓冲/镜像和 scale 身份、地址保持，补先换图或直接覆盖源的反例；历史峰值代理 34→24 不作实测加速。
+- MoE/推理页接入，READING 同一来源续记（仍 288 条），SELF 移除所选 EPLB 主线待办并建议接主模型/DFlash Graph 缓冲更新。教学断言、受影响链接/元数据/来源/依赖和差异检查通过；未运行上游、模型、PyTorch/GPU、NCCL/IPC 或性能测试，完整同步内部、Prefill 强制提前/跨阶段窗口、跨节点及故障恢复仍未全核。
+
 ## 2026-10-21 · DeepInfer force-topk、SO 与 EOS 停止提交
 
 - 新增[受约束推测解码](implementation/deepinfer-constrained-speculative-decoding.md)，核 force-topk 改变采样分布/保存 ID 表、主 target 先 SO mask 再选集、实际 draft Q 不按 SO 重写，以及按词表 ID 对齐后不能重归一化。区分 DeepSelect 编译 backend、CUDA TileLang 和普通 PyTorch；外部 XGrammar 仅核本仓库 wrapper。

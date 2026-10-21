@@ -89,7 +89,7 @@ NVIDIA 路径直接调用 `deep_gemm.bf16_mega_gate(x_bf16,W_R,...)`，融合 BF
 
 ## 3. 从模型专家到物理位置，再形成专家输入行
 
-gate 先选择模型中的 logical 专家；存在冗余副本时，从 `logical_to_physical_map` 为每个逻辑专家选一个 physical slot。所读 Mega gate 使用 source EP rank、token 行号和副本数选择副本，不把所有副本都加入 top-k。其局部规则为 `duplicate=(ep_rank+token_row*23333)%logical_count[e]`，然后查物理映射。这是固定实现的副本选择规则，不等于完整 EPLB 搬迁算法。（`sm100_mega_gate.cuh:store_topk_token`。）
+gate 先选择模型中的 logical 专家；存在冗余副本时，从 `logical_to_physical_map` 为每个逻辑专家选一个 physical slot。所读 Mega gate 使用 source EP rank、token 行号和副本数选择副本，不把所有副本都加入 top-k。其局部规则为 `duplicate=(ep_rank+token_row*23333)%logical_count[e]`，然后查物理映射。副本数和映射怎样根据历史计数重算、权重与 scale 怎样迁移后再切换，由[EPLB 专家迁移](deepinfer-eplb-expert-migration.md)承接；该页复用本例逻辑选择和专家输出，另给六槽冗余布局。（`sm100_mega_gate.cuh:store_topk_token`。）
 
 物理专家均分到 EP ranks。令每 rank 持有 $L$ 个 physical 专家，则 `owner=physical//L`，`local=physical%L`。例子采用 identity 映射、无冗余，4 专家放在 2 个 rank：
 
@@ -198,4 +198,4 @@ MoE output    = [-1.003861,-1.989050,2.358182,0.514663]
 
 ## 来源身份
 
-- DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`。复用已保存父仓库和所锁子模块：本轮补读 DeepGEMM `1fc9c66975ee322d628b3288534ca0e9ce12a64d` 的 Mega gate/所列 SwiGLU baseline/SM100 Mega MoE epilogue，以及 DeepEP `93eb6eb238127e96c6d7a4a625a6dad158348509` 的 EPBuffer/handle 接口主线。静态核读与 CPU 教学算术分别说明；未运行模型、GPU 或通信/性能测试，完整 EPLB 搬迁、设备流水和外部 TileKernels 设备体仍未核。
+- DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`。复用已保存父仓库和所锁子模块：本轮补读 DeepGEMM `1fc9c66975ee322d628b3288534ca0e9ce12a64d` 的 Mega gate/所列 SwiGLU baseline/SM100 Mega MoE epilogue，以及 DeepEP `93eb6eb238127e96c6d7a4a625a6dad158348509` 的 EPBuffer/handle 接口主线。静态核读与 CPU 教学算术分别说明；未运行模型、GPU 或通信/性能测试。EPLB 所选周期重排及两条权重迁移路径由续页登记；完整设备同步内部、其余跨阶段组合和外部 TileKernels 设备体仍未全核。
