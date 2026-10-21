@@ -174,7 +174,7 @@ sampler 随后取得所选 token 的 logprob，包装成 `SampledInfo/SamplerOut
 
 例子中上批 row 0 的输出为 2，新批 remap=`[-1,0]`、fresh ID 为 4，则下一批 `input_ids=[4,2]`：同一请求已移动到 row 1。`gather_input_ids_zos` 按 remap 在 GPU 上完成选择，MTP=0 时每条旧请求只读 sampled ID；无 remap 的分支直接将 CPU 准备的 ID 复制到设备。（`input_metadata/prepare_tensor_input_zos.py`；`tilelang_ops/gather_input_ids_zos.py` 及其 reference。）
 
-是否继续由 EOS、max_tokens、结构化输出等停止条件决定。已终止请求或在途被抢占后复位的请求不能盲目继续提交旧结果；引擎退出时仍需 flush 最后一轮延后状态。这部分完整调度解释由[DeepInfer 推理执行](deepinfer-inference-execution.md)承接。
+是否继续由 EOS、max_tokens 等停止条件决定，SO matcher 失败另有结束状态。已终止请求或在途被抢占后复位的请求不能盲目继续提交旧结果；引擎退出时仍需 flush 最后一轮延后状态。整体日程由[DeepInfer 推理执行](deepinfer-inference-execution.md)承接；多候选下 force-topk/SO 怎样改变有效词表，以及接受前缀内遇 EOS 时的实际提交、逻辑 KV 与 payload 截断，见[受约束推测解码](deepinfer-constrained-speculative-decoding.md)。
 
 当下一轮带多个候选时，接受/拒绝会改变一次提交数与有效 KV 前缀。继续沿[DSpark 推测解码](deepinfer-dspark-speculative-decoding.md)查看同一请求的候选生成、概率比值验证、拒绝修正和缓存回退；该页的 proposal/target 分布为教学给定，不是从本页人为输出矩阵运行得到。
 

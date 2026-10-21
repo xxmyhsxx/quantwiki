@@ -99,7 +99,7 @@ Decode 从已准备好的请求中接纳工作，预留未来写入空间；空�
 
 最终提交由后处理负责：调度器先按工作长度暂时推进缓存计数，再以实际输出和接受数修正，追加已提交 token 并检查停止条件。在途请求若已被抢占并重置，其旧输出会被丢弃，避免旧任务再次推进新一轮请求状态。（`scheduler.hpp:process_outputs`；`llm_engine.py:_process_model_outputs`。）
 
-因此需要同时跟踪三件事：本轮分配了多少验证位置、设备接受了多少候选、请求最终提交了多少输出。只观察某个 `seqlen_q`，不能据此推定生成进度或吞吐。
+因此需要同时跟踪三件事：本轮分配了多少验证位置、设备接受了多少候选、请求最终提交了多少输出。只观察某个 `seqlen_q`，不能据此推定生成进度或吞吐。[受约束推测解码](deepinfer-constrained-speculative-decoding.md)进一步核所选 force-topk/SO/EOS 路径：Q 按词表 ID 对齐而不重归一化，SO 在 target 选集前屏蔽，设备 EOS 标记与 CPU 逐 token 停止分开，最终 cache 和 payload 按实际追加数截断。
 
 ## 5. 内部缓存已经存在，完整服务缓存仍需另接
 
@@ -138,8 +138,8 @@ attention 则经 `V4Attention` 和 `attention_backend.py` 接到 FlashMLA，按 
 
 README 的性能图分别使用同一 scale-up 域内 4 张 SM100 测 Prefill、64 张测 Decode。`examples/README` 进一步说明 benchmark 将两个阶段分开，Decode 复用 Prefill 产生的共享前缀。两个阶段的结果不能拼成完整在线请求的端到端收益，更不能与其他硬件或不同 batch 的单个算子数字直接排名。测量协议的共同要求见[服务性能评测](serving-performance-evaluation.md)。
 
-本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV 范围与动态预算/ZOS 分配已有续页和算例；force-topk/SO/EOS/抢占等与动态预算的组合未全核。EPLB 专家搬迁、完整 attention/压缩/YoCo 设备实现、视觉编码器、结构化输出和 Ascend 路径仍未完整核读；没有质量、性能或兼容性实测。后续可按使用需要接采样约束、停止或专家迁移。
+本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV、动态预算/ZOS 和 force-topk/SO/EOS 的 q=2/q=4 分支已有续页和算例；golden override、SO trigger/bound、CP>1 与全部停止/抢占时序未全核。EPLB 专家搬迁、完整 attention/压缩/YoCo 设备实现、视觉编码器、外部 XGrammar 内部和 Ascend 路径仍未完整核读；没有质量、性能或兼容性实测。后续可按使用需要接专家迁移或其余约束组合。
 
 ## 来源身份
 
-- DeepSeek-AI / DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-20 静态核读根 README、离线入口、引擎与 C++ 调度主线、worker/ZOS 输入、所选缓存格式、模型及 MoE/attention 调用端。2026-10-21 的 MoE、模型末尾与普通采样/下一轮输入、所选 DSpark 成块候选/接受修正与 KV 回退，以及动态预算/confidence/CUDA rank 分配与计时回传的续读范围由相应实现页登记。子模块版本和完整性由来源条目登记；本次没有借旧版本实现补猜当前设备行为。
+- DeepSeek-AI / DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-20 静态核读根 README、离线入口、引擎与 C++ 调度主线、worker/ZOS 输入、所选缓存格式、模型及 MoE/attention 调用端。2026-10-21 的 MoE、模型末尾与普通采样/下一轮输入、所选 DSpark 成块候选/接受修正与 KV 回退、动态预算/confidence/CUDA rank 分配与计时回传，以及所选 force-topk/SO/EOS 的词表/验证/停止提交续读范围由相应实现页登记。子模块版本和完整性由来源条目登记；本次没有借旧版本实现补猜当前设备行为。

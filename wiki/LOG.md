@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer force-topk、SO 与 EOS 停止提交
+
+- 新增[受约束推测解码](implementation/deepinfer-constrained-speculative-decoding.md)，核 force-topk 改变采样分布/保存 ID 表、主 target 先 SO mask 再选集、实际 draft Q 不按 SO 重写，以及按词表 ID 对齐后不能重归一化。区分 DeepSelect 编译 backend、CUDA TileLang 和普通 PyTorch；外部 XGrammar 仅核本仓库 wrapper。
+- 补 SO 已确认历史更新、候选前缀预演/rollback、异步位图传输、变长 step 行边界及非法候选后的死行；核 GPU P/Q/penalty 修正、EOS 标记/confidence 反馈与 CPU 逐 token 停止、实际追加数回填 cache、输出 payload 限幅。保留 GPU 接受前缀/统计可能超出停止点、ZOS 可能多算及 EOS 已计算仍按统一计数回填的区别。
+- 教学脚本续 ID2/cache6/提交7，请求主例 q=2 从 fresh 分布抽 EOS，对照 q=4 非法候选拒绝修正后抽 EOS；概率分别为 1/3 与约 0.396822。两者均提交 [3,5]、cache8/提交9，另核接受前缀内 EOS、死行 EOS、ignore_eos 与长度截断。新 logits、显式选集顺序和小语法为给定值，不运行真实模型、DeepSelect、XGrammar、scheduler、GPU/流或定点 RNG。
+- DSpark/预算/普通采样/推理页接入所选已补范围，READING 同一来源续记（288 条不变），SELF 将后续执行缺口转向 EPLB 副本迁移及按需约束组合。教学断言、受影响链接/元数据/来源/依赖和差异检查通过；golden override、完整 trigger/bound、CP>1、外部库内部及全部停止/抢占时序仍未全核，无质量/性能实测。
+
 ## 2026-10-21 · DeepInfer 动态候选预算与 ZOS 修正
 
 - 新增[动态候选预算](implementation/deepinfer-dynamic-draft-budget.md)，解释 confidence 融合点积/sigmoid、累计前缀收益、生成数/验证数/接受数/提交数的区别；核 CPU 两代队列、graph 成本与运行时中位数估时、计数配对，以及较旧总额避免后位置影响前候选验证的设计。

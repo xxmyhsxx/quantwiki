@@ -202,7 +202,7 @@ ZOS 仍有采样完成 event、D2H event 等必要等待；重叠的关键是推
 | GPU k 修正、输出 ID 回接、变长输入 metadata | 本仓库 TileLang 专用算子；主模型仍走既有 DeepGEMM/FlashMLA 等路径 |
 | 真实接受/修正/前缀提交 | 验证/打包使用 TileLang，逻辑输出/cache 提交使用 C++ scheduler；不由 confidence 直接裁定 |
 
-[CPU FP64 教学算例](../assets/deepinfer-dynamic-draft-budget/small-request-example.py)续用前一请求的 ID、位置和给定分布，检查两代 CPU 状态、预计进度/graph 成本、固定 B 重分 q、batch remap、同分/前缀/新请求零收益边界、k 修正以及缩短验证后的提交。人工耗时和 FP64 算术不复现真实 confidence head、C++ scheduler、TileLang 流同步、低精度、设备 RNG 或真实 KV/模型；仍未核全 force-topk/SO/EOS/抢占等与动态预算的组合。
+[CPU FP64 教学算例](../assets/deepinfer-dynamic-draft-budget/small-request-example.py)续用前一请求的 ID、位置和给定分布，检查两代 CPU 状态、预计进度/graph 成本、固定 B 重分 q、batch remap、同分/前缀/新请求零收益边界、k 修正以及缩短验证后的提交。人工耗时和 FP64 算术不复现真实 confidence head、C++ scheduler、TileLang 流同步、低精度、设备 RNG 或真实 KV/模型。所选 force-topk/SO/EOS 与 q=2/q=4 的续接见[受约束推测解码](deepinfer-constrained-speculative-decoding.md)，包括变长 mask 行边界、EOS confidence 反馈和实际提交数；不能由零 confidence 推定没有在途工作，其余语法/拓扑/抢占组合仍未全核。
 
 ## 来源身份
 

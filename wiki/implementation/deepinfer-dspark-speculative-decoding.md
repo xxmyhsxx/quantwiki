@@ -78,7 +78,7 @@ confidence head 另用 draft 的 norm 前隐藏状态及可选 Markov embedding�
 
 ## 3. Proposal 要保存分布，主模型的验证行要向前错一位对齐
 
-`sample_drafts` 将候选 ID、**实际采样时的处理后 logprobs** 和 confidence 写入 `MTPInfoPool`。仅保存 ID 不足以计算 $P_i(t_i)/Q_i(t_i)$。pool 按 scheduler slot 寻址，slot 宽度为最大 $N$，不依赖每轮 batch 行是否移动。完整词表 logprobs 为 FP32；`force_topk` 分支还要保存词表 ID 映射，本页不展开其组合边界。（`layers/mtp_info_pool.py:store`；`tilelang_ops/store_mtp_info.py`。）
+`sample_drafts` 将候选 ID、**实际采样时的处理后 logprobs** 和 confidence 写入 `MTPInfoPool`。仅保存 ID 不足以计算 $P_i(t_i)/Q_i(t_i)$。pool 按 scheduler slot 寻址，slot 宽度为最大 $N$，不依赖每轮 batch 行是否移动。完整词表 logprobs 为 FP32；`force_topk` 分支还要保存词表 ID 映射，对齐与 SO 约束后的验证由[受约束推测解码](deepinfer-constrained-speculative-decoding.md)承接。（`layers/mtp_info_pool.py:store`；`tilelang_ops/store_mtp_info.py`。）
 
 例子 proposal 位于 slot 2，$N=3$，所以三行 pool 地址为 6、7、8；下一轮的新 proposal 可写到 slot 3 的 9、10、11 行。slot 0 为保留占位。sampler 先读上一串 proposal，再为下一轮调用 DFlash 写新串；现有实现依赖同一 stream 的顺序，不将旧 proposal 和新 proposal 混用。（`sampler.py` 的 pool 写后读说明与 `forward`；`csrc/engine/prepare_sample.cpp`。）
 
@@ -194,7 +194,7 @@ $$seqlen_k\mathrel{+}=seqlen_q^{new}-(N-A).$$
 
 左边初值是该准备阶段去掉当前 q 后的乐观历史基线，不可把一个已经修正的 KV 长度再扣一次。本例乐观历史基线 10、新 q=4，得到 `10+4-(3-1)=12`，对应正确输入位置 8–11；不是继续从位置 10 开始。旧请求的输入首项从上轮 sampled ID 0 读取，后续项从新 DFlash candidates 读取。CPU 后处理再把同一结果落实到请求对象。（`csrc/engine/zos.cpp:prepare_zos_inputs`；`worker.py:_correct_seqlens_qk`；`tilelang_ops/compute_seqlens_k_zos.py`；`gather_input_ids_zos.py`。）
 
-固定最大候选数和本轮验证数也不同。运行时可以生成最大 N 个 proposal，却只调度其前 $q-1$ 项；[动态候选预算](deepinfer-dynamic-draft-budget.md)续用本请求，解释 confidence 累乘、CPU 选总额和 ZOS GPU 重分配，以及缩短验证后的 fresh 行/逻辑 KV。本文的固定三候选不证明 force-topk、SO、EOS、抢占与动态预算的全部组合均已核验；整体异步日程由[推理执行](deepinfer-inference-execution.md)承接。
+固定最大候选数和本轮验证数也不同。运行时可以生成最大 N 个 proposal，却只调度其前 $q-1$ 项；[动态候选预算](deepinfer-dynamic-draft-budget.md)续用本请求，解释 confidence 累乘、CPU 选总额和 ZOS GPU 重分配，以及缩短验证后的 fresh 行/逻辑 KV。[受约束推测解码](deepinfer-constrained-speculative-decoding.md)再用 q=2/q=4 对照解释 force-topk 词表对齐、SO 预演与非法候选、fresh/拒绝采 EOS，以及接受前缀内部的停止/cache/payload 截断；golden override、trigger/bound、CP>1 及全部抢占组合仍未全核。整体异步日程由[推理执行](deepinfer-inference-execution.md)承接。
 
 ## 8. PyTorch 与专用算子分工、算例边界
 
