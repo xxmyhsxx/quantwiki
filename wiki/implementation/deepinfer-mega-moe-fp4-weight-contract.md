@@ -106,7 +106,7 @@ $$z_n=\sum_g\left(2^{s^A_g-127}2^{s^W_{n,g}-127}\sum_{k=32g}^{32g+31}q^A_k\,deco
 
 [CPU 教学脚本](../assets/deepinfer-mega-moe-fp4-weight-contract/small-weight-example.py)检查16种 code、高/低 nibble、signed int8 视图、权重/SF同行转换、逻辑 dims/压缩 strides、任意 padding 不影响恢复、错误逐字节/SF寻址反例、K组缩放点积及 SMEM/expect_tx/6级预算。它的 SMEM 数组是 swizzle 前的概念布局，不模拟真实 tensor map、TMA、MMA、barrier、GPU 内存模型或性能；未读取实际权重、编译上游或运行 PyTorch/GPU。
 
-下一缺口是 GEMM 结果到 SwiGLU 的实际数值边界：FP32 accumulator 何时舍入 BF16、clamp 的不对称规则、fast_math 的 exp/rcp 及最终再量化。当前已核存储/描述符契约不等于这些数值或全部形状、locality/work-stealing、异常与真实并发已经验证。
+[SwiGLU数值边界](deepinfer-mega-moe-swiglu-numerics.md)续核FP32 accumulator先舍入BF16、clamp后扩宽、fast_math的exp/rcp与显式R32、FP8再量化及BF16/FP8分支差别。CPU例保留原给定累加器并区分转换/中点/scale切换；真实MMA与exp/rcp逐位结果、全部形状、locality/work-stealing、异常与真实并发仍未验证。
 
 ## 来源身份
 

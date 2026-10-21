@@ -110,7 +110,7 @@ gate 先选择模型中的 logical 专家；存在冗余副本时，从 `logical
 
 ## 4. 专家执行两次 GEMM，中间做 clamped SwiGLU 和一次路由加权
 
-令专家中间宽度为 $F$，第一投影 $W_{1,e}[2F,D]$，第二投影 $W_{2,e}[D,F]$。按逻辑维度，第一 GEMM 把 `[N,D]` 变成 BF16 `[N,2F]`，拆成激活的 gate 分支 $a$ 和 up 分支 $u$。**这个 gate 是专家内部非线性分支，和选择专家的 router 是不同对象。**
+令专家中间宽度为 $F$，第一投影 $W_{1,e}[2F,D]$，第二投影 $W_{2,e}[D,F]$。分段路径的第一 GEMM 输出BF16 `[N,2F]`，拆成激活的 gate 分支 $a$ 和 up 分支 $u$；Mega路径先在TMEM得到FP32累加器，再在融合epilogue寄存器内舍入gate/up为BF16，不先物化完整BF16中间矩阵。**这个 gate 是专家内部非线性分支，和选择专家的 router 是不同对象。**
 
 无 clamp 时 SwiGLU 为 `SiLU(a)*u`，其中 `SiLU(a)=a/(1+exp(-a))`。若 clamp 阈值为 $c$，所读设备体采用不对称限幅：
 
@@ -169,7 +169,7 @@ MoE output    = [-1.003861,-1.989050,2.358182,0.514663]
 
 输出恢复 `[M,D]`，这里只相加专家贡献，不额外加回 MoE 输入 $x$。Decoder 返回该输出及 lazy 残差数据，下一层 mHC 或模型末尾才按已保存的 MoE post 系数接回主干。若是最后一层，继续沿[最终输出与采样](deepinfer-output-and-sampling.md)完成 head mixing、词表预测与下一轮输入。（`moe.py:ReplicatedSharedExpert`；`mlp.py:shared_forward/forward`；[模型实现中的层末返回](deepseek-v41-model-implementation.md)。）
 
-完整[CPU FP64 教学脚本](../assets/deepinfer-moe-execution/small-tensor-example.py)复用 Attention 脚本的全精度输出，再给定本轮 mHC/专家参数；检查选择偏置与输出权重分离、权重和为 $\rho$、rank/local 编号、乱序回源、不对称 clamp、单次加权和 shared 求和。脚本没有执行真实 collective、checkpoint、量化/packing 或设备内核。
+完整[CPU FP64 教学脚本](../assets/deepinfer-moe-execution/small-tensor-example.py)复用 Attention 脚本的全精度输出，再给定本轮 mHC/专家参数；检查选择偏置与输出权重分离、权重和为 $\rho$、rank/local 编号、乱序回源、不对称 clamp、单次加权和 shared 求和。脚本没有执行真实 collective、checkpoint、量化/packing 或设备内核。[SwiGLU数值边界](deepinfer-mega-moe-swiglu-numerics.md)沿同一A5另核FP32→BF16、clamp、FP32近似/乘法与FP8再量化，并用给定累加器参考区分各阶段；其教学输出不替换这里的FP64参考，也不代表真实模型结果。
 
 ## 6. Mega MoE 将通信和专家计算放入融合入口
 

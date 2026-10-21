@@ -141,7 +141,7 @@ stage 还必须分清资源：TMA stage 数可变；TMEM accumulator 固定两�
 
 [CPU 教学脚本](../assets/deepinfer-mega-moe-shared-fp8-resources/small-request-example.py)复用 A5 的原 FP64 贡献，检查提前/尾部阈值、shared 完整计数依赖、两个 packed words 的搬运与错误行反例、scale 指数边界及加权后的变化，并按 host 公式核5/6级预算。它不执行真实 FP8 舍入、BF16 epilogue、FP4 解包、GPU scheduler、TMA/UMMA、内存模型、流/Graph或通信，也没有性能/质量结果。
 
-本轮已连接所列排程、SF 数据流与 host 资源预算，未声称所有形状、locality/work-stealing、PDL/Graph 或异常流水均已验证。所选[FP4权重契约](deepinfer-mega-moe-fp4-weight-contract.md)已连接压缩字节、TMA padding、E2M1 MMA、同行SF和两种字节账，并澄清“1B/元素”只指平均占用。后续优先核BF16舍入/clamp/fast_math及最终再量化，以解释数学算例与设备结果的偏差。
+本轮已连接所列排程、SF 数据流与 host 资源预算，未声称所有形状、locality/work-stealing、PDL/Graph 或异常流水均已验证。所选[FP4权重契约](deepinfer-mega-moe-fp4-weight-contract.md)已连接压缩字节、TMA padding、E2M1 MMA、同行SF和两种字节账，并澄清“1B/元素”只指平均占用。[SwiGLU数值边界](deepinfer-mega-moe-swiglu-numerics.md)已续核BF16舍入/clamp、模板fast_math与编译器全局选项、FP32加权/amax、FP8中点与scale切换及后续BF16边界；给定累加器的CPU参考不代替真实GPU数值验证。
 
 ## 来源身份
 

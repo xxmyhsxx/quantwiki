@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer Mega MoE SwiGLU数值与再量化
+
+- 新增[SwiGLU数值边界](implementation/deepinfer-mega-moe-swiglu-numerics.md)，核所选FP8/FP4和BF16体的FP32 TMEM→BF16 gate/up→不对称clamp→FP32 SiLU/up/w，保留显式RN加乘；区分模板fast_math的__expf/rcp.approx.ftz与DeepJIT默认关闭的全局NVCC fast-math。
+- 核FP8分支直接从加权FP32 h求amax/UE8M0并转E4M3，BF16分支在h处转BF16；续L2 BF16 slot、shared优先FP32归约及最终BF16。MoE入口修正分段BF16中间张量与Mega TMEM/寄存器内舍入的区别，避免把clamp函数变化算作实现误差。
+- CPU复用A5参数并给定原FP32累加器切片，核三分支q/SF与教学输出；附近probe隔离BF16输入舍入，另核最近偶数、额外BF16双重舍入、FP8中点与scale切换的小值下溢、非二次幂w位置。人工1ULP扰动不冒充CUDA近似误差；CPU exp/FP32参考不声称逐位复现GPU，未模拟上游MMA/权重量化。
+- 补存CUDA13.0.2 Math API四页并定向核转换/近似契约，复用PTX9.0续读rcp段；READING原代码/PTX行续记、新文档一条（290条），SELF下一重点转匹配SM100的逐阶段设备基线和编译产物。相关入口、教学断言、链接/元数据/来源、raw原件哈希/存储规则与差异检查通过；未运行上游/PyTorch/GPU/Graph/多卡，未测性能或模型质量。
+
 ## 2026-10-21 · DeepInfer Mega MoE FP4权重与TMA契约
 
 - 新增[FP4权重契约](implementation/deepinfer-mega-moe-fp4-weight-contract.md)，沿A5的owner权重核真实HF直接复制、int8双nibble、UE8M0分组与gate/up同行转换、逻辑K/压缩stride、ALIGN16B tensor map和E2M1 MMA；指出随pin CUTLASS注释多列幅值5，以实际编码和DeepGEMM表为准。
