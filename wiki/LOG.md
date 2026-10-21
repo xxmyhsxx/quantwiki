@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer Mega MoE FP4权重与TMA契约
+
+- 新增[FP4权重契约](implementation/deepinfer-mega-moe-fp4-weight-contract.md)，沿A5的owner权重核真实HF直接复制、int8双nibble、UE8M0分组与gate/up同行转换、逻辑K/压缩stride、ALIGN16B tensor map和E2M1 MMA；指出随pin CUTLASS注释多列幅值5，以实际编码和DeepGEMM表为准。
+- 补存并定向读取官方CUDA13.0.2归档的PTX ISA9.0/Driver Tensor Map页及图5/202。明确SMEM每16值保留8B载荷+8B未初始化padding，1B/元素只是平均占用；修订上一轮“解包后1字节/元素”的歧义。核weight-loader expect_tx按载荷计，与stage分配不同；完整FP4行并未转换成FP8/BF16。
+- CPU探针核16种code/符号容器、权重/SF同步置换、K128→64B压缩行/128B概念SMEM、任意padding不影响值、错误逐字节/SF寻址与整段单scale反例；恢复点积8.5，核每CTA分配16384B/载荷8192B、pair含SF期望17408B和真实6级/误算8级。未模拟bank swizzle、真实TMA/MMA/barrier或模型。
+- 模型/MoE/ring/shared/推理页接入，READING原代码来源续记、官方文档新增一条（289条），SELF下一建议转FP32→BF16/clamp/fast_math与再量化。教学断言、受影响链接/元数据/来源、raw原件哈希/存储规则及差异检查通过；未读取模型权重、编译或运行上游/PyTorch/GPU、多卡/Graph、质量或性能。
+
 ## 2026-10-21 · DeepInfer Mega MoE shared排程、FP8 scale与stage预算
 
 - 新增[Mega shared/FP8资源](implementation/deepinfer-mega-moe-shared-fp8-resources.md)，沿A5说明shared本地贡献、L1先发及L2的一波提前/尾部阈值；区分发布与完成，核shared完整计数等待和routed部分K块依赖的差别，不把启发式当运行时通信空隙测量。

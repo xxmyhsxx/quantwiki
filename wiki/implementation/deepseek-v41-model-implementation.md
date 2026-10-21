@@ -47,7 +47,7 @@ flowchart TD
 
 1. **从配置选择实现。** `load_model_config` 读取同目录 `config.json`，`ModelRegistry` 选择模型类。层数、隐藏宽度、attention 层配置、专家数、共享关系和草稿配置决定要建立哪些模块。
 2. **构造语言参数骨架。** `build_model_on_meta` 在 PyTorch `meta` 设备上调用 `V41Builder`，建立 embedding、`MoeDecoderBlockHC`、输出头和可选预测头。meta 张量先描述 shape/dtype，避免语言权重未加载时就分配全部真实存储。视觉构建器另有设备分配，不能说整个模型都只在 meta 上构造。
-3. **分配并装入真实参数。** `materialize_hf_parameter` 创建目标存储，保留低精度 scale 和布局元数据；加载器检查 checkpoint 对参数的覆盖和 shape，再填充 safetensors。FP4 专家目标可直接分配打包后的整型存储；一个 `int8` 存储元素可容纳两个 FP4 值，不能按张量存储 dtype 判定其逻辑量化位宽。
+3. **分配并装入真实参数。** `materialize_hf_parameter` 创建目标存储，保留低精度 scale 和布局元数据；加载器检查 checkpoint 对参数的覆盖和 shape，再填充 safetensors。FP4 专家目标可直接分配打包后的整型存储；一个 `int8` 存储元素可容纳两个 FP4 值，不能按张量存储 dtype 判定其逻辑量化位宽。所选Mega消费者的[FP4权重契约](deepinfer-mega-moe-fp4-weight-contract.md)进一步核TMA按16值插padding、scale同行转换及MMA仍按E2M1解释，区分checkpoint字节、SMEM占用和实际数值。
 4. **建立运行时模块。** `DeepseekForCausalLM.from_model_cfg` 将已加载容器接到 `DeepseekModel`、`DeepseekDecoderLayer`、运行时 attention/MoE、输出头和采样器，准备共享拓扑、EPLB 及通信缓冲。`get_model` 最后执行 `eval().requires_grad_(False)`，worker 前向使用 `torch.inference_mode()`。
 
 （`model_config_loader.py`；`model_loader.py:_get_model_architecture/build_model_on_meta/load_hf_checkpoint/get_model`；`models/v4_modules/builder.py:V41Builder.build_model`；`containers.py:HFModelParameters/materialize_hf_parameter`；`models/deepseek.py:load_model`。）

@@ -8,6 +8,7 @@ tags:
   - cuda
 sources:
   - raw/repositories/2026-10-20/deepinfer
+  - raw/articles/2026-10-21/cuda13-fp4-tensor-contract
 updated: 2026-10-21
 ---
 
@@ -81,7 +82,7 @@ shared 不走这次远端搬运：前序生产者把同一份 packed word 另写
 
 scale 与数据共同受到 ready 协议保护。routed pull 先复制 packed scale、权重和回源 metadata，等待最后数据 store 完成，再 release 增加 L1 full；消费者不能只看 FP8 字节已到。GEMM loader 将 q/SFA 和权重/SFB 经 TMA 装入对应 smem stage，full barrier 计入数据与 scale 字节。UMMA warp 等 full，UTCCP 将 SF 从 smem 转入 TMEM，再发 block-scaled MMA；不是 Python 显式构造完整反量化矩阵再 matmul。（FP8 体 pull、两个 TMA loader 与 MMA issue warp。）
 
-权重 scale 随权重预先转换，而不是每 token 从 source 搬一份权重。加载阶段 `transform_weights_for_mega_moe` 对 L1 权重与 SF 同步交错 gate/up，对 L1/L2 SF 做 UTCCP 行转置；这些 helper 内部主要是普通 PyTorch 的 reshape/transpose/stack/copy，随后 clone 到参数。运行时 loader 按 shared/routed、local expert、N/K tile 同时选权重和对应 SFB。routed FP4 分支仍按解包后1字节/元素的 smem 权重槽预算；不能把磁盘/全局内存半字节直接代入 smem stage 大小。shared 权重使用 FP8 分支。（`mega/__init__.py` 转换 helpers；`mlp.py:_convert_mega_moe_weight`；host launcher 与 FP8 体类型/TMA 分支。）
+权重 scale 随权重预先转换，而不是每 token 从 source 搬一份权重。加载阶段 `transform_weights_for_mega_moe` 对 L1 权重与 SF 同步交错 gate/up，对 L1/L2 SF 做 UTCCP 行转置；这些 helper 内部主要是普通 PyTorch 的 reshape/transpose/stack/copy，随后 clone 到参数。运行时 loader 按 shared/routed、local expert、N/K tile 同时选权重和对应 SFB。routed FP4 分支在SMEM中每16个四位值保留8B载荷及8B padding，平均占1B/逻辑元素；不是逐值转成FP8。这个TMA/MMA契约及expect_tx与分配大小的区别见[FP4权重契约](deepinfer-mega-moe-fp4-weight-contract.md)。shared 权重使用 FP8 分支。（`mega/__init__.py` 转换 helpers；`mlp.py:_convert_mega_moe_weight`；host launcher 与 FP8 体类型/TMA 分支。）
 
 ## 两次 GEMM 之间必须重新生成 scale
 
@@ -140,8 +141,9 @@ stage 还必须分清资源：TMA stage 数可变；TMEM accumulator 固定两�
 
 [CPU 教学脚本](../assets/deepinfer-mega-moe-shared-fp8-resources/small-request-example.py)复用 A5 的原 FP64 贡献，检查提前/尾部阈值、shared 完整计数依赖、两个 packed words 的搬运与错误行反例、scale 指数边界及加权后的变化，并按 host 公式核5/6级预算。它不执行真实 FP8 舍入、BF16 epilogue、FP4 解包、GPU scheduler、TMA/UMMA、内存模型、流/Graph或通信，也没有性能/质量结果。
 
-本轮已连接所列排程、SF 数据流与 host 资源预算，未声称所有形状、locality/work-stealing、PDL/Graph 或异常流水均已验证。后续优先核 FP4 权重在全局内存、tensor map、unpack SMEM 与 MMA descriptor 之间的数值契约，以及 BF16 舍入/clamp/fast_math 对实际输出的影响，以解释压缩存储与计算表示的差别、数学算例与设备结果的偏差。
+本轮已连接所列排程、SF 数据流与 host 资源预算，未声称所有形状、locality/work-stealing、PDL/Graph 或异常流水均已验证。所选[FP4权重契约](deepinfer-mega-moe-fp4-weight-contract.md)已连接压缩字节、TMA padding、E2M1 MMA、同行SF和两种字节账，并澄清“1B/元素”只指平均占用。后续优先核BF16舍入/clamp/fast_math及最终再量化，以解释数学算例与设备结果的偏差。
 
 ## 来源身份
 
-- DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；DeepGEMM 随父 pin 为 `1fc9c66975ee322d628b3288534ca0e9ce12a64d`，DeepJIT 随其 pin 为 `2efdab421e1cfb17fe8bc20e11ca72aa6d0e6c43`。2026-10-21 续读 `v4_modules/mlp.py` 的权重转换/cast/Mega调用、`hc.py` 融合接口、`tilelang_ops/norm.py` SF布局契约；DeepGEMM 的 `mega/__init__.py` 转换 helpers、`csrc/apis/mega_moe.hpp` 视图、`jit_kernels/heuristics/{mega_moe,sm100}.hpp`、FP8/FP4 Mega launcher、共享 scheduler 及 `sm100_fp8_fp4_mega_moe.cuh` 的 pull/TMA/MMA/epilogues、`common/math.cuh` UE8M0 helper与 Mega mHC norm SF 双写局部。静态核查和 CPU 教学分别登记，未编译/运行上游或测设备性能。
+- DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；DeepGEMM 随父 pin 为 `1fc9c66975ee322d628b3288534ca0e9ce12a64d`，DeepJIT 随其 pin 为 `2efdab421e1cfb17fe8bc20e11ca72aa6d0e6c43`。2026-10-21 续读 `v4_modules/mlp.py` 的权重转换/cast/Mega调用、`hc.py` 融合接口、`tilelang_ops/norm.py` SF布局契约；DeepGEMM 的 `mega/__init__.py` 转换 helpers、`csrc/apis/mega_moe.hpp` 视图、`jit_kernels/heuristics/{mega_moe,sm100}.hpp`、FP8/FP4 Mega launcher、共享 scheduler 及 `sm100_fp8_fp4_mega_moe.cuh` 的 pull/TMA/MMA/epilogues、`common/math.cuh` UE8M0 helper与 Mega mHC norm SF 双写局部。静态核查和 CPU 教学分别登记，未编译/运行上游或测设备性能。FP4 padding的修订另据CUDA 13.0.2归档的PTX ISA9.0 §5.5.1.1.1/§9.7.16.10.4.4与Driver tensor-map类型契约，固定文档身份见FP4续页。
+- NVIDIA CUDA 13.0.2归档，PTX ISA9.0 `https://docs.nvidia.com/cuda/archive/13.0.2/parallel-thread-execution/index.html`、Driver Tensor Map页 `https://docs.nvidia.com/cuda/archive/13.0.2/cuda-driver-api/group__CUDA__TENSOR__MEMORY.html`（页头v13.0.97），2026-10-21保存的原HTML和图5/202；本页仅据所列padding与类型契约澄清1B平均占用，其余核读范围由FP4续页登记。

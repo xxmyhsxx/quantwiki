@@ -129,7 +129,7 @@ FP8体核对了相同L1 empty/full、L2 XOR/empty、cleanup和combine-ready主�
 
 [CPU教学脚本](../assets/deepinfer-mega-moe-pipeline/small-request-example.py)复用前页A/B输入及A5参数，用人工B=2/R=2排程核L1累计ready/两种empty、L2部分K块及奇偶代、TMEM保留旧结果、full-pool身份和跨owner回源；另核旧ready标签拒绝、cleanup与combine独立、scheduler领取/依赖反例。它是算术和先后条件练习，不执行真实scheduler、PTX/CUDA内存模型、TMA、UMMA、BF16/FP8、流/Graph或通信，不测性能/质量。
 
-本轮已核所列SM100 BF16流水协议及相关FP8局部，未运行上游/模型/GPU/多进程。没有据静态阅读证明所有形状、locality/work-stealing、PDL/Graph、设备饥饿或异常恢复都正确；完整FP8量化/解包与真实重叠收益仍未验证。[shared/routed排程、FP8与资源预算](deepinfer-mega-moe-shared-fp8-resources.md)续核shared第二段的一波阈值、primary/shared/ring三种SF坐标、激活加权后重算scale及host逐字节stage预算；完整FP4解包/数值契约、全部形状和真实重叠仍未验证。
+本轮已核所列SM100 BF16流水协议及相关FP8局部，未运行上游/模型/GPU/多进程。没有据静态阅读证明所有形状、locality/work-stealing、PDL/Graph、设备饥饿或异常恢复都正确；完整FP8量化/解包与真实重叠收益仍未验证。[shared/routed排程、FP8与资源预算](deepinfer-mega-moe-shared-fp8-resources.md)续核shared第二段的一波阈值、primary/shared/ring三种SF坐标、激活加权后重算scale及host逐字节stage预算；所选[FP4权重契约](deepinfer-mega-moe-fp4-weight-contract.md)已补TMA padding/MMA类型与字节账；BF16/fast_math数值、全部形状和真实重叠仍未验证。
 
 ## 来源身份
 
