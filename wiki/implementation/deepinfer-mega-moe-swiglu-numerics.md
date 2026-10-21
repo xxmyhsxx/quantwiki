@@ -108,7 +108,7 @@ FP8数据和新SF完成存储后才发布ready；GEMM2消费新表示，与down�
 教学BF16输出： [-0.968750000,-1.984375000, 2.359375000,0.546875000]
 ```
 
-第二行使用给定累加器、CPU exp参考和有限格式codec，未模拟真实MMA、上游权重量化或GPU fast分支，因此不能称作原模型的量化质量结果。一般down权重会放大/抵消各通道误差；BF16 slot和最终归约也可能继续损失低位。
+第二行使用给定累加器、CPU exp参考和有限格式codec，未模拟真实MMA、上游权重量化或GPU fast分支，因此不能称作原模型的量化质量结果。一般down权重会放大/抵消各通道误差；BF16 slot和最终归约也可能继续损失低位。[GEMM2与combine数值](deepinfer-mega-moe-down-combine-numerics.md)续接同一A5，分解WΔh/权重交叉项，核完整K累加后落slot、shared优先的显式FP32 RN顺序和最终转换，并用独立探针展示本主例未触发的舍入。
 
 BF16 Mega分支共用先舍入gate/up、clamp、FP32 SwiGLU/加权的顺序，但在h处执行 `__float22bfloat162_rn` 并直接存BF16 L2工作区，没有本段FP8 amax/scale/cast。这两种消费者须分别分析。
 

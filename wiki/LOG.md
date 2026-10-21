@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer Mega MoE GEMM2与combine数值
+
+- 新增[GEMM2与combine数值](implementation/deepinfer-mega-moe-down-combine-numerics.md)，续A5的FP8中间输入到down，分解WΔh/权重误差/交叉项与独立MMA残差，说明误差方向、权重符号和跨专家抵消；不将CPU短点积充当Tensor Core逐位基线。
+- 核所选FP8/FP4体完整K的FP32 TMEM累加、L2 epilogue最近偶数转BF16/打包回源，以及shared优先、有效routed slot顺序的FP32 add.rn.f32.bf16和最终BF16。区分slot身份与专家ID/到达顺序，限制融合shared；BF16体对应边界同核，分段DeepEP及out_acc不套用。
+- CPU脚本复用A5给定累加器/codec，核三分支误差投影和三步归约；另核人工方向放大/抵消、权重交叉项、同ĥ另给down行的BF16中点、早slot舍入不可恢复、FP32与BF16逐步归约区别、最终中点和大动态范围顺序反例。A5本例没有新增slot/归约损失，不能推广为一般结论。
+- 复用原代码及CUDA13.0.2原件，续核PTX混合精度add与tcgen05累加谓词/block scaling；READING原行续记（290条不变），SELF/主入口与SwiGLU页接入。教学断言、受影响链接/元数据/来源和差异检查通过；未运行上游/PyTorch/GPU、实际MMA/多卡/Graph或测性能与质量，后续优先匹配SM100的逐阶段设备值与编译产物。
+
 ## 2026-10-21 · DeepInfer Mega MoE SwiGLU数值与再量化
 
 - 新增[SwiGLU数值边界](implementation/deepinfer-mega-moe-swiglu-numerics.md)，核所选FP8/FP4和BF16体的FP32 TMEM→BF16 gate/up→不对称clamp→FP32 SiLU/up/w，保留显式RN加乘；区分模板fast_math的__expf/rcp.approx.ftz与DeepJIT默认关闭的全局NVCC fast-math。
