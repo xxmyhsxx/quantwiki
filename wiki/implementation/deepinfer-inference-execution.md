@@ -127,6 +127,8 @@ Decode 从已准备好的请求中接纳工作，预留未来写入空间；空�
 
 attention DP 将不同请求的工作分给不同 rank；CP（上下文并行）协作处理同一提示的上下文工作；EP（专家并行）把专家参数和计算放在多个 rank。这些分组不是独立叠加后就互不影响：本版本 NORMAL 阶段选择需要 DP 组内一致，模型 Prefill 在 CP 大于 1 时准备 mirror-CP 布局，而进入 MoE 后又按专家位置通信。两rank正反映射、完整KV聚合/索引单位、YoCo compact重分布及Decode输入广播见[CP行布局](deepinfer-context-parallel-layout.md)；所选CP主线按query分工，不能直接将KV容量除以CP大小。（`parallel_utils/parallel_state.py:create_process_groups`；`models/deepseek.py:DeepseekModel.forward`；`scheduler.hpp:_schedule`。）
 
+Prefill的KV投影先提交DeepEP通信，再计算query，getter在消费点建立当前流依赖。[BucketBuffer通信与会话复用](deepinfer-bucketbuffer-communication.md)继续核NVLink批量复制/信号、RDMA/混合CUDA路径、event与epilogue，以及消费者读完到下一次覆盖的必要顺序；session退出不隐式等GPU，`num_sms=0`也不代表所有拓扑都不占SM。
+
 MoE gate 先选择模型中的逻辑专家，EPLB（专家负载均衡）的映射再对应到实际存放专家的物理槽；冗余槽可保存同一逻辑专家的副本。`DeepseekMoE` 按物理专家数分配本地 expert 轴，gate 接收 `logical_to_physical_map`。所选周期重排的原始接收计数、历史窗口/放置策略、P2P 或 IPC 权重与 scale 迁移、通过流依赖先搬数据后原地更新三张映射，见[EPLB 专家迁移](deepinfer-eplb-expert-migration.md)。这与引擎外给整个请求选择服务副本的负载均衡是两种职责，迁移也不搬请求 KV。（`models/v4_modules/mlp.py:DeepseekMoE.__init__/gate_forward`；`models/deepseek.py:_init_eplb`；`eplb/__init__.py:_rearrange_experts`。）
 
 | MoE 路径 | 调用端的工作方式 | 本轮核读边界 |
@@ -144,7 +146,7 @@ attention 则经 `V4Attention` 和 `attention_backend.py` 接到 FlashMLA，按 
 
 README 的性能图分别使用同一 scale-up 域内 4 张 SM100 测 Prefill、64 张测 Decode。`examples/README` 进一步说明 benchmark 将两个阶段分开，Decode 复用 Prefill 产生的共享前缀。两个阶段的结果不能拼成完整在线请求的端到端收益，更不能与其他硬件或不同 batch 的单个算子数字直接排名。测量协议的共同要求见[服务性能评测](serving-performance-evaluation.md)。
 
-本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV、动态预算/ZOS、force-topk/SO/EOS 的 q=2/q=4、EPLB 周期重排/P2P/IPC、主模型/DFlash Graph，以及YoCo层间映射/缓存别名、compact完整KV、拒绝/EOS/NORMAL重算抢占，以及fork前缀引用/两类尾块接入/state克隆/异步复制和延后unpin，以及CP>1的mirror/反向恢复、完整KV聚合、compact边界与Decode输入主线已有续页与算例。golden override、SO trigger/bound、完整CP通信/拓扑/EP交错、EPLB跨阶段/跨节点/故障恢复、fork/COW自定义/并发/异常分支及全部停止抢占组合未全核；完整attention/压缩设备体、视觉编码器、外部XGrammar内部和Ascend路径仍未完整核读。没有真实Graph重放、质量、性能或兼容性实测；后续可按需要加深DeepEP BucketBuffer原生all-gather、事件/流与session缓冲复用，或其余约束组合。
+本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV、动态预算/ZOS、force-topk/SO/EOS 的 q=2/q=4、EPLB 周期重排/P2P/IPC、主模型/DFlash Graph，以及YoCo层间映射/缓存别名、compact完整KV、拒绝/EOS/NORMAL重算抢占，以及fork前缀引用/两类尾块接入/state克隆/异步复制和延后unpin，以及CP>1的mirror/反向恢复、完整KV聚合、compact边界与Decode输入主线已有续页与算例。golden override、SO trigger/bound、CP拓扑/EP交错及底层NCCL/驱动内部、EPLB跨阶段/跨节点/故障恢复、fork/COW自定义/并发/异常分支及全部停止抢占组合未全核；完整attention/压缩设备体、视觉编码器、外部XGrammar内部和Ascend路径仍未完整核读。没有真实Graph重放、质量、性能或兼容性实测；BucketBuffer原生all-gather/事件流/session复用已有续页，后续可按需要加深CP/DP/EP组映射与交错，或其余约束组合。
 
 ## 来源身份
 

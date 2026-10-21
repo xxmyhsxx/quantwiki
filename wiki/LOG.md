@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer BucketBuffer 原生通信与流同步
+
+- 新增[BucketBuffer通信与复用](implementation/deepinfer-bucketbuffer-communication.md)，沿A的CP2 Prefill核all-gather调用时提交、Q/SWA重叠与getter单次消费，区分外部连续源、非连续暂存和注册SWA分片；补64字节会话对齐与完整分配2MiB对齐的不同口径。
+- 续读所锁DeepEP C++/CUDA/驱动主线：计算流生产event→通信流、NVLink入口/出口CE信号和批量push、跨session序号与拒绝capture、RDMA/混合GIN/CE及wait出口barrier。说明wait建立当前流依赖并执行一次epilogue，不是CPU完成等待；num_sms=0不能推广成所有拓扑不占SM，构造context检查和设备GIN仍使用NCCL。
+- 核session进出不隐式同步、输出alias与消费者到下一覆盖、正常同流和跨rank入口保护；补worker保留输入引用/record_stream分支不冻结内容。CPU例子给A人工FP32投影和两个64字节区域，核rank分片/reverse/独立输出，依赖图核允许重叠和慢peer保护，构造未就绪读取、晚读alias、源改写及跨流未join反例。
+- CP/Graph/推理页接入并移除已补主线的旧待办，READING同一来源续记（288条不变），SELF下一建议转为CP/Attention DP/MoE EP组映射与通信顺序。教学断言、受影响链接/元数据/来源及差异检查通过；未运行上游/PyTorch/GPU/DeepEP/NCCL/多进程/Graph或测性能质量，NCCL/驱动内部、注册拓扑/销毁、异常恢复及任意并发多流/CP-EP组合仍未全核。
+
 ## 2026-10-21 · DeepInfer CP 行切分与 compact 重分布
 
 - 新增[CP行布局](implementation/deepinfer-context-parallel-layout.md)，核per-seq mirror/zigzag、正向本地行与rank拼接reverse、C2绝对位置ks/ke、多请求压缩偏移与Prefill工作索引/Decode物理槽的区别。解释query分工、KV投影all-gather与各rank本地完整可读cache，不将容量按CP大小直接折半。

@@ -63,7 +63,7 @@ row gather使用本仓库TileLang算子，-1及其他越界行填零，而不是
 
 因此本分支中每rank都有可读取完整历史的本地cache，物理GPU指针各自独立；metadata中的同一block/state ID指向各rank自己的池，不是跨GPU相同地址。复制历史会占本地存储，不能用CP大小直接除KV容量，也不能由CPU算例推定真实设备cache逐位一致。YoCo仍按层图决定哪些层写、哪些层在同一rank内alias，见[YoCo缓存生命周期](deepinfer-yoco-kv-lifecycle.md)。
 
-通信使用 `CPManager→DeepEP BucketBuffer`，不是这里调用普通 `torch.distributed.all_gather`。`all_gather`返回等待回调，`wait`后将 `[R,L,…]` 视为 `[R*L,…]`；结果alias会话缓冲，下个session复用前必须消费完。DeepEP session可为外部/非连续输入暂存，涉及普通PyTorch复制，再调用native通信；本页只核wrapper与所列调度，不声称完整RDMA/NVLink设备流水已验证。（`parallel_utils/cp.py`；`userbuffer.py`；所锁DeepEP `buffers/bucket.py:BucketSession/BucketBuffer.all_gather`。）
+通信使用 `CPManager→DeepEP BucketBuffer`，不是这里调用普通 `torch.distributed.all_gather`。`all_gather`调用时已提交通信，返回getter延后建立当前流消费依赖；结果将 `[R,L,…]` 视为 `[R*L,…]`，alias会话缓冲。DeepEP可为外部/非连续输入暂存，涉及普通PyTorch复制。原生NVLink CE信号/复制、RDMA及混合路径、event/epilogue与下一session覆盖前的消费者依赖见[BucketBuffer通信与复用](deepinfer-bucketbuffer-communication.md)；session退出不自动等GPU，CPU算例也不证明真实设备流水。（`parallel_utils/cp.py`；`userbuffer.py`；所锁DeepEP `buffers/bucket.py:BucketSession/BucketBuffer.all_gather`。）
 
 ## 4. query位置、压缩键编号和物理槽不能混用
 
@@ -129,7 +129,7 @@ DFlash的Prefill main-cache更新也需匹配行布局：本地目标层特征�
 
 [CPU教学脚本](../assets/deepinfer-context-parallel-layout/small-request-example.py)复用A的token和教学特征，核mirror归属/恢复、不同CP大小与多请求pad、C2聚合语义/因果ks-ke、三种索引坐标、chunk已有历史与半组、合法A12保留6的贡献/边界/mHC变换及非零pad、A6 Decode衔接。教学Attention对照只比较给定张量和相同可见域的整行/分行算术，不运行真实网络，不把截断路径与未截断模型宣称等价。
 
-本轮为静态源码与NumPy CPU算例，未导入上游/PyTorch、执行GPU核/DeepEP/NCCL/流/Graph/真实多进程缓存或测模型质量/性能；小W/维度也不满足真实融合核所有形状要求。完整通信设备流水、CP拓扑/EP交错、candidate-block、视觉/Engram与全部SO/停止/抢占/并发fork组合仍未全核。CP层间布局主线已补，不把剩余设备验证与已解释机制混成同一个待办。
+本轮为静态源码与NumPy CPU算例，未导入上游/PyTorch、执行GPU核/DeepEP/NCCL/流/Graph/真实多进程缓存或测模型质量/性能；小W/维度也不满足真实融合核所有形状要求。所选原生通信/同步已有续页；NCCL/驱动内部、CP拓扑/EP交错、candidate-block、视觉/Engram与全部SO/停止/抢占/并发fork组合仍未全核。CP层间布局主线已补，不把剩余设备验证与已解释机制混成同一个待办。
 
 ## 来源身份
 
