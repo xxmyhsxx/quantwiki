@@ -180,7 +180,7 @@ $$d=(source\_ep\_rank+token\_row\times23333)\bmod logical\_count[e],\qquad p=log
 
 两次都计算 $0.5f_1(x)+f_3(x)$，shared 分支也不变。复用前页 FP64 参数得到同一个四维输出 `[-1.003861,-1.989050,2.358182,0.514663]`。脚本还检查“先发布新图、旧权重尚未搬”会让 A 错读专家0，不能得到原结果。
 
-这是一组精确算术的复制/路由一致性示例，不证明真实低精度 kernel 在不同 batch、物理调度和归约顺序下逐位一致，也不将散列分流视为每步严格平均。（所锁 DeepGEMM `epilogue/sm100_mega_gate.cuh:store_topk_token`。）
+这是一组精确算术的复制/路由一致性示例，不证明真实低精度 kernel 在不同 batch、物理调度和归约顺序下逐位一致，也不将散列分流视为每步严格平均。（所锁 DeepGEMM `epilogue/sm100_mega_gate.cuh:store_topk_token`。）[DeepEP combine数值路径](deepinfer-moe-combine-paths.md)进一步说明：允许多次归约时，物理owner/域变化可能改变BF16部分和与去重后的读取顺序；该变化不同于权重或映射错配。
 
 主模型和 DFlash 的 Graph 怎样保持这些输入地址、为何较小桶更新也能被 DFlash 读到，以及重放时 gate 怎样取得新映射，见[CUDA Graph 执行](deepinfer-cuda-graph-execution.md)。该页区分捕获的固定指针与每轮写入的张量值，不把地址保持视为迁移可与在途计算任意并发。
 

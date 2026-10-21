@@ -124,7 +124,7 @@ shared后： [ .3125,   -.375,      0,       -.0625 ]
 | 固定slot顺序、FP32归约、最终BF16与store | 同核combine，CUDA intrinsic/显式PTX；没有普通 `torch.sum` |
 | 分段路径 | `mlp.py:routed_experts_forward` 调用两次 `_grouped_gemm`，BF16 down输出交给外部DeepEP combine；不能套用Mega归约细节 |
 
-`mlp.py:mega_moe_forward` 若 `fuse_shared=False`，还会在Mega返回后调用 `shared_forward(...out_acc=out)`；本页shared优先结论只适用于融合shared分支。该额外路径的投影/累加与精度须单独按实际后端核查。
+`mlp.py:mega_moe_forward` 若 `fuse_shared=False`，还会在Mega返回后调用 `shared_forward(...out_acc=out)`；本页shared优先结论只适用于融合shared分支。其实际初始化可达性、SM100自定义核的BF16乘积到TMA加法，以及BF16可选cuBLASLt分支，已由[分段DeepEP与shared out_acc](deepinfer-moe-combine-paths.md)续核；该页同时解释owner/域部分和、最终bias优先与最高top-k lane去重顺序。
 
 [CPU教学脚本](../assets/deepinfer-mega-moe-down-combine-numerics/small-token-example.py)复用上一轮给定累加器与有限codec，核A5误差传播/三步结果、权重交叉项和独立BF16/顺序probe。未执行PyTorch、上游JIT/CUDA/GPU、MMA内部、真实远端写回/并发、模型质量或性能；不据此声称融合与分段逐位一致。
 

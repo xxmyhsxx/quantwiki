@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer DeepEP combine与shared out_acc数值
+
+- 新增[分段DeepEP与shared out_acc](implementation/deepinfer-moe-combine-paths.md)，核expanded贡献的owner/域BF16部分和、无bias至多两项的BF16 pair bypass/有bias的FP32归约、最高top-k lane去重后按slot递增、shared作为bias_0及wait后延迟设备epilogue；保留项目关闭多次归约的实际条件，不混同库默认值。
+- 核当前有shared的Mega构造默认融合，未融合out_acc仅作正确初始化后的保留入口；ReplicatedLinear将C/D别名传DeepGEMM，SM100自定义核先BF16乘积再TMA reduce-add；区分BF16可选cuBLASLt的接口/描述符与未核内部算法，不把TMA边界强加给库后端。
+- CPU复用A5已给定贡献，核主例三路径相同；独立抵消探针隔离局部/域/routed-only部分和先舍入造成0与2^-9差异，另核最高lane次序、分组可改善抵消及shared FP32未保留。非原生通信/GEMM复现，TMA参考仅有限正常值，主要out_acc例的最终和精确可表示。
+- 复用固定代码与CUDA13.0.2原件，READING原行续记（290条不变），SELF与相关入口/上一轮边界页接入。教学断言、受影响链接/元数据/来源和差异检查通过；未运行PyTorch/TileKernels/GPU/多卡/Graph或测质量性能，实际后端选择、部分和与TMA/cuBLASLt设备值仍待应用验证。
+
 ## 2026-10-21 · DeepInfer Mega MoE GEMM2与combine数值
 
 - 新增[GEMM2与combine数值](implementation/deepinfer-mega-moe-down-combine-numerics.md)，续A5的FP8中间输入到down，分解WΔh/权重误差/交叉项与独立MMA残差，说明误差方向、权重符号和跨专家抵消；不将CPU短点积充当Tensor Core逐位基线。

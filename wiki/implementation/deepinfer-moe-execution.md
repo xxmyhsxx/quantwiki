@@ -169,7 +169,7 @@ MoE output    = [-1.003861,-1.989050,2.358182,0.514663]
 
 输出恢复 `[M,D]`，这里只相加专家贡献，不额外加回 MoE 输入 $x$。Decoder 返回该输出及 lazy 残差数据，下一层 mHC 或模型末尾才按已保存的 MoE post 系数接回主干。若是最后一层，继续沿[最终输出与采样](deepinfer-output-and-sampling.md)完成 head mixing、词表预测与下一轮输入。（`moe.py:ReplicatedSharedExpert`；`mlp.py:shared_forward/forward`；[模型实现中的层末返回](deepseek-v41-model-implementation.md)。）
 
-完整[CPU FP64 教学脚本](../assets/deepinfer-moe-execution/small-tensor-example.py)复用 Attention 脚本的全精度输出，再给定本轮 mHC/专家参数；检查选择偏置与输出权重分离、权重和为 $\rho$、rank/local 编号、乱序回源、不对称 clamp、单次加权和 shared 求和。脚本没有执行真实 collective、checkpoint、量化/packing 或设备内核。[SwiGLU数值边界](deepinfer-mega-moe-swiglu-numerics.md)沿同一A5另核FP32→BF16、clamp、FP32近似/乘法与FP8再量化，并用给定累加器参考区分各阶段；其教学输出不替换这里的FP64参考，也不代表真实模型结果。[GEMM2与combine数值](deepinfer-mega-moe-down-combine-numerics.md)继续核down如何放大/抵消这些误差、专家落BF16 slot、shared/routed固定顺序FP32累加与最终BF16；该顺序限融合shared的Mega分支。
+完整[CPU FP64 教学脚本](../assets/deepinfer-moe-execution/small-tensor-example.py)复用 Attention 脚本的全精度输出，再给定本轮 mHC/专家参数；检查选择偏置与输出权重分离、权重和为 $\rho$、rank/local 编号、乱序回源、不对称 clamp、单次加权和 shared 求和。脚本没有执行真实 collective、checkpoint、量化/packing 或设备内核。[SwiGLU数值边界](deepinfer-mega-moe-swiglu-numerics.md)沿同一A5另核FP32→BF16、clamp、FP32近似/乘法与FP8再量化，并用给定累加器参考区分各阶段；其教学输出不替换这里的FP64参考，也不代表真实模型结果。[GEMM2与combine数值](deepinfer-mega-moe-down-combine-numerics.md)继续核down如何放大/抵消这些误差、专家落BF16 slot、shared/routed固定顺序FP32累加与最终BF16；该顺序限融合shared的Mega分支。[分段DeepEP与shared out_acc](deepinfer-moe-combine-paths.md)另核允许多次归约时的owner/域BF16部分和、shared作为最终bias的顺序，以及保留out_acc分支的初始化限制和后端差异。
 
 ## 6. Mega MoE 将通信和专家计算放入融合入口
 
