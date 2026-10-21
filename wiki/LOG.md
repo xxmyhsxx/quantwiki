@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer YoCo 跨层 KV 与请求生命周期
+
+- 新增[YoCo与KV生命周期](implementation/deepinfer-yoco-kv-lifecycle.md)，区分公共attn-norm特征、各层独立SWA和主KV/index-K/top-k三种共享；核连续分段/细化/边界校验、缓存alias与source-only state、Prefill临时装载复用及先读后写，解释compact query仍需full特征写完整压缩历史。
+- 续A的q=2主例及同起点q=4拒绝分支，给定六层合法拓扑和二维特征，CPU算例核私有SWA数值、C2通道权重、物理槽与klen/end、半组不发布/组末覆盖、首拒绝ring保留、EOS实际追加截断。投影、特征和物理ID为教学值，省略RoPE/真实norm参数/低精度；不冒充checkpoint配置或模型运行。
+- 核EOS后MTP槽/finished/finalize的归还、block/state整请求所有权及引用计数、对象池与clone源延迟；核NORMAL重算抢占保留提交token而复位cache/inflight/MTP、WAITING旧Decode/MTP结果守卫，以及停止抢占/SO/COMPLETION条件。不把归还ID写成逐层清零、全部块逐轮pin或全设备同步；保留截断重算可能变化及并发验证边界。
+- Attention/Graph/推理正文接入，READING同一固定来源续记（288条不变），SELF将下一缺口转为跨请求fork/COW及clone所有权。教学断言、受影响链接/元数据/来源/依赖和差异检查通过；未导入上游/PyTorch、运行实际allocator/模型/GPU/流/通信或测性能质量，CP>1/Ascend/完整candidate-block与fork/恢复组合仍未全核。
+
 ## 2026-10-21 · DeepInfer 主模型与 DFlash CUDA Graph
 
 - 新增[CUDA Graph 执行](implementation/deepinfer-cuda-graph-execution.md)，区分主图前向/DFlash main KV 写入、图外主验证采样，与 DFlash 图内 metadata/候选采样/pool 写入；核两套桶单位、warmup/捕获清理、共享 pool/stream、固定输出视图与覆盖边界。

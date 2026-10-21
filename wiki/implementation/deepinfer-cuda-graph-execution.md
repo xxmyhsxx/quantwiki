@@ -142,6 +142,8 @@ DFlash 图内 Python 的 `for step_i in range(N)` 在捕获时展开；重放启
 
 本页是固定源码静态核查加 NumPy CPU 算例，未导入上游或 PyTorch，未捕获/重放真实 Graph，也未测 GPU、DMA、通信、图内内存复用安全性、性能、模型质量或 A100 兼容。CP>1、Ascend、全部停止/抢占/跨阶段组合、外部库完整设备体仍保留原有边界。
 
+[YoCo 与跨层 KV 生命周期](deepinfer-yoco-kv-lifecycle.md)承接这里的缓存地址：跨层 alias 与请求 block/state 所有权不同，拒绝只缩短可读范围，EOS/抢占归还的是 ID，预分配 GPU 池仍可被后续图重放使用。该页补所选 NORMAL/CP=1 的守卫与回收顺序，不将对象池延后释放视为全部 KV 块逐轮 pin。
+
 ## 来源身份
 
 - DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-21 静态核读主/DFlash runner、ModelRunner/Worker warmup 与 ZOS 日程、输入/采样 metadata、所选 CUDA metadata/gather/copy/索引核及 DFlash forward/sample；EPLB/专家设备定位承接已有核读。DeepGEMM 随父 pin 固定为 `1fc9c66975ee322d628b3288534ca0e9ce12a64d`，本页不另取其他版本解释所选路径。

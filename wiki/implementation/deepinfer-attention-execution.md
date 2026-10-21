@@ -202,6 +202,8 @@ head 1：[0.471847, 0.122935, 0.282283, 0.122935]
 
 Prefill 的数学对象相同，但缓存读写时序不同：当前 SWA 先量化往返为 BF16 临时结果，工作张量由“旧 SWA、当前 SWA、压缩历史”组成；`kv_index_cat` 合并窗口与压缩索引，FlashMLA prefill 读取它。旧窗口缓存必须先装入工作张量，再写入本轮 SWA，避免环形 slot 覆盖尚未读出的历史。Decode 则直接写当前窗口，再按物理索引读有效缓存。YOCO、跨层共享和 candidate-block 路径会改变谁生成/复用 KV 与索引，本页基本路径不能代替这些分支核验。（`attn.py:_prepare_swa_kv/_prefill_attention/forward`。）
 
+上述基础路径之外，[YoCo 与跨层 KV 生命周期](deepinfer-yoco-kv-lifecycle.md)解释 consumer 公共特征、各层独立 SWA、主/index缓存别名与 top-k 分段；沿同一 A 核对 q=2/q=4 的有效范围、C2 尾部覆盖，以及 EOS/重算抢占后资源归还。该页使用给定合法拓扑，不将其当作真实 checkpoint 配置。
+
 ## 来源身份
 
 - DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`。复用已保存的父仓库及所锁子模块；本轮补读 Attention/压缩/index/metadata 的所列主线，以及父 pin DeepGEMM `1fc9c66975ee322d628b3288534ca0e9ce12a64d` 的 MQA reference、FlashMLA `2e5429fc5653bab6e081f09477126f731882a6a9` 的 sparse reference/融合接口。静态阅读与 CPU 教学算术分别说明，没有导入上游或运行设备/模型测试。
