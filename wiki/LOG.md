@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer 主模型与 DFlash CUDA Graph
+
+- 新增[CUDA Graph 执行](implementation/deepinfer-cuda-graph-execution.md)，区分主图前向/DFlash main KV 写入、图外主验证采样，与 DFlash 图内 metadata/候选采样/pool 写入；核两套桶单位、warmup/捕获清理、共享 pool/stream、固定输出视图与覆盖边界。
+- 核 ZOS source/device 分对象同输入存储、out 缓冲复用和倍率行 stride；沿 A/B 的 CPU [3,2]→设备 [2,3]、总5行选主图8、三行占位、q 回传后采样起点 [0,2]，解释变长数据如何写进固定形状。核 DFlash 九字段图外 TileLang copy、最大主 metadata 地址别名、真实2请求/另给3请求补到4的 padding 与固定 N 位置。
+- 连接 EPLB 图外先搬权重/scale 后原地发布与 gate 每次读取，保留正常执行流依赖而非原子热切换的条件。CPU 教学脚本复用既有预算/FP64 专家算例，检查桶溢出、q/k/remap、alias/stride、padding/采样位置、输出覆盖、原地址更新后的 [1,3]→[1,0] 路由及输出不变；人工补 B/C 控制，不执行真实模型或 Graph。
+- 推理/EPLB 正文接入，READING 同一来源续记（288 条不变），SELF 将下一缺口转为 YoCo 跨层 KV 生命周期。教学断言、受影响链接/元数据/来源/依赖和差异检查通过；未导入上游或 PyTorch，未运行 CUDA Graph/流/DMA/通信/真实 cache，未测性能/质量或完整并发内存安全，CP>1/Ascend/全部停止抢占等组合仍未全核。
+
 ## 2026-10-21 · DeepInfer EPLB 负载、权重迁移与映射切换
 
 - 新增[EPLB 专家迁移](implementation/deepinfer-eplb-expert-migration.md)，核 EP 接收原始计数、周期窗口/逻辑 scatter_add 与 all_reduce、热点副本及逐步负载向量贪心放置；区分运行 moe_lb 和重排 rank_balance 的比例方向，并保留默认周期关闭、首次提前和 Prefill 开关条件。

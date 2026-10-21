@@ -182,6 +182,8 @@ $$d=(source\_ep\_rank+token\_row\times23333)\bmod logical\_count[e],\qquad p=log
 
 这是一组精确算术的复制/路由一致性示例，不证明真实低精度 kernel 在不同 batch、物理调度和归约顺序下逐位一致，也不将散列分流视为每步严格平均。（所锁 DeepGEMM `epilogue/sm100_mega_gate.cuh:store_topk_token`。）
 
+主模型和 DFlash 的 Graph 怎样保持这些输入地址、为何较小桶更新也能被 DFlash 读到，以及重放时 gate 怎样取得新映射，见[CUDA Graph 执行](deepinfer-cuda-graph-execution.md)。该页区分捕获的固定指针与每轮写入的张量值，不把地址保持视为迁移可与在途计算任意并发。
+
 ## 9. 实现分工与验证范围
 
 | 工作 | 所选实际实现 |

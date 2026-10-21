@@ -87,6 +87,8 @@ Decode 从已准备好的请求中接纳工作，预留未来写入空间；空�
 
 普通单 token Decode 的模型末尾、有效采样行、过滤与选择，以及输出已提交但自身 KV 要到下一轮才生成的数值过程，见[最终输出与采样](deepinfer-output-and-sampling.md)。该页还区分逻辑依赖和 ZOS 下 CPU 提交可延后的执行日程。
 
+[主模型与 DFlash CUDA Graph](deepinfer-cuda-graph-execution.md)进一步沿 A/B 的 `[3,2]→[2,3]` 解释固定地址输入、8 行主图 padding、采样前 q 回传和 DFlash 起点更新。主图捕获前向及 DFlash main KV 写入，主验证采样在图外；DFlash 图包含自己的候选采样/pool 写入。EPLB 在两图外按依赖原地更新，后续 gate 从同一地址读新映射；两图不是整个服务循环的一张图。
+
 这套重叠也改变了资源释放时间。`SequenceMetadata` 和采样状态需要活到下一轮后处理；输出池对象不能在调用者读取前回收。`LLM._run_engine` 会克隆输出，`DeferredRelease` 延后一轮归还相关资源。即使调度器已无未完成请求，离线循环仍调用 `flush_inflight_reqs` 收尾，否则最后一轮可能仍在设备或延后状态中。（`worker/zos_status.py:WorkerStepState`；`engine/llm_engine.py:DeferredRelease/flush_inflight_reqs`；`entrypoints/llm.py:_run_engine`。）
 
 ## 4. 推测解码同时改变计算量和状态提交
@@ -138,7 +140,7 @@ attention 则经 `V4Attention` 和 `attention_backend.py` 接到 FlashMLA，按 
 
 README 的性能图分别使用同一 scale-up 域内 4 张 SM100 测 Prefill、64 张测 Decode。`examples/README` 进一步说明 benchmark 将两个阶段分开，Decode 复用 Prefill 产生的共享前缀。两个阶段的结果不能拼成完整在线请求的端到端收益，更不能与其他硬件或不同 batch 的单个算子数字直接排名。测量协议的共同要求见[服务性能评测](serving-performance-evaluation.md)。
 
-本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV、动态预算/ZOS、force-topk/SO/EOS 的 q=2/q=4 和 EPLB 周期重排/P2P/IPC 主线已有续页与算例。golden override、SO trigger/bound、CP>1、EPLB 跨阶段/跨节点/故障恢复及全部停止/抢占时序未全核；完整 attention/压缩/YoCo 设备实现、视觉编码器、外部 XGrammar 内部和 Ascend 路径仍未完整核读。没有质量、性能或兼容性实测，后续可按需要加深主模型/DFlash Graph 的缓冲更新和重放，或其余约束组合。
+本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV、动态预算/ZOS、force-topk/SO/EOS 的 q=2/q=4、EPLB 周期重排/P2P/IPC，以及主模型/DFlash Graph 的捕获边界、固定缓冲/别名和变长重放已有续页与算例。golden override、SO trigger/bound、CP>1、EPLB 跨阶段/跨节点/故障恢复及全部停止/抢占时序未全核；完整 attention/压缩/YoCo 设备实现、视觉编码器、外部 XGrammar 内部和 Ascend 路径仍未完整核读。没有真实 Graph 重放、质量、性能或兼容性实测；后续可按需要加深缓存跨层共享与生命周期，或其余约束组合。
 
 ## 来源身份
 
