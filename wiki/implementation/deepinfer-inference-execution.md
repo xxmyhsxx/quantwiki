@@ -131,6 +131,8 @@ Prefill的KV投影先提交DeepEP通信，再计算query，getter在消费点建
 
 [CP、Attention DP与EP衔接](deepinfer-parallel-group-handoff.md)给出DP2/CP2/EP4的rank表：Attention输出沿本地行进入FFN mHC和gate，专家为多个engine服务，按源rank/row/slot写回。NORMAL阶段由DP drivers投票并通过CP指令维持阶段，空请求方可用placeholder陪跑；Decode不切query，CP副本各自回源且不相加。该页另核Mega的远端pull/写回局部，不将分段DeepEP当作同NVLink分支的实际Python调用链。
 
+[Mega ring与设备流水](deepinfer-mega-moe-pipeline.md)沿同一A5区分L1输入释放、L2中间结果释放与最终写回，核部分K块ready、scheduler warmup/容量界、SMEM/TMEM握手、接收方grid标签和尾部清理。流水重叠发生在融合核的warp角色之间，不沿用CP BucketBuffer的通信流getter模型；CPU缩小例子不代表实际ring配置或性能。
+
 MoE gate 先选择模型中的逻辑专家，EPLB（专家负载均衡）的映射再对应到实际存放专家的物理槽；冗余槽可保存同一逻辑专家的副本。`DeepseekMoE` 按物理专家数分配本地 expert 轴，gate 接收 `logical_to_physical_map`。所选周期重排的原始接收计数、历史窗口/放置策略、P2P 或 IPC 权重与 scale 迁移、通过流依赖先搬数据后原地更新三张映射，见[EPLB 专家迁移](deepinfer-eplb-expert-migration.md)。这与引擎外给整个请求选择服务副本的负载均衡是两种职责，迁移也不搬请求 KV。（`models/v4_modules/mlp.py:DeepseekMoE.__init__/gate_forward`；`models/deepseek.py:_init_eplb`；`eplb/__init__.py:_rearrange_experts`。）
 
 | MoE 路径 | 调用端的工作方式 | 本轮核读边界 |
@@ -148,7 +150,7 @@ attention 则经 `V4Attention` 和 `attention_backend.py` 接到 FlashMLA，按 
 
 README 的性能图分别使用同一 scale-up 域内 4 张 SM100 测 Prefill、64 张测 Decode。`examples/README` 进一步说明 benchmark 将两个阶段分开，Decode 复用 Prefill 产生的共享前缀。两个阶段的结果不能拼成完整在线请求的端到端收益，更不能与其他硬件或不同 batch 的单个算子数字直接排名。测量协议的共同要求见[服务性能评测](serving-performance-evaluation.md)。
 
-本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV、动态预算/ZOS、force-topk/SO/EOS 的 q=2/q=4、EPLB 周期重排/P2P/IPC、主模型/DFlash Graph，以及YoCo层间映射/缓存别名、compact完整KV、拒绝/EOS/NORMAL重算抢占，以及fork前缀引用/两类尾块接入/state克隆/异步复制和延后unpin，以及CP>1的mirror/反向恢复、完整KV聚合、compact边界与Decode输入主线已有续页与算例。golden override、SO trigger/bound、其余CP/EP拓扑组合及底层NCCL/驱动内部、EPLB跨阶段/跨节点/故障恢复、fork/COW自定义/并发/异常分支及全部停止抢占组合未全核；完整attention/压缩设备体、视觉编码器、外部XGrammar内部和Ascend路径仍未完整核读。没有真实Graph重放、质量、性能或兼容性实测；BucketBuffer原生all-gather/事件流/session复用已有续页，所选CP/DP/EP组映射、逐层回源和Decode副本已有续页，后续可按需要加深Mega ring资源/完整流水或其余约束组合。
+本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV、动态预算/ZOS、force-topk/SO/EOS 的 q=2/q=4、EPLB 周期重排/P2P/IPC、主模型/DFlash Graph，以及YoCo层间映射/缓存别名、compact完整KV、拒绝/EOS/NORMAL重算抢占，以及fork前缀引用/两类尾块接入/state克隆/异步复制和延后unpin，以及CP>1的mirror/反向恢复、完整KV聚合、compact边界与Decode输入主线已有续页与算例。golden override、SO trigger/bound、其余CP/EP拓扑组合及底层NCCL/驱动内部、EPLB跨阶段/跨节点/故障恢复、fork/COW自定义/并发/异常分支及全部停止抢占组合未全核；完整attention/压缩设备体、视觉编码器、外部XGrammar内部和Ascend路径仍未完整核读。没有真实Graph重放、质量、性能或兼容性实测；BucketBuffer原生all-gather/事件流/session复用已有续页，所选CP/DP/EP组映射、逐层回源和Decode副本已有续页，Mega所选BF16 ring/流水和跨launch边界已有续页，后续可按需要加深shared/routed排程、完整FP8或其余约束组合。
 
 ## 来源身份
 

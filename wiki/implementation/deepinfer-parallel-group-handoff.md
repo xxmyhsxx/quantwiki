@@ -96,7 +96,7 @@ combine在专家计算后capture event，再于计算流做shared，传 `previou
 3. 专家L2 epilogue按该三元组写回源rank的 `combine_token_buffer[slot][row]`。
 4. 源侧等待所选专家owner的本次launch就绪标记，按slot读取贡献，在float寄存器累加，写回BF16输出；shared用额外slot参与该源行归约。
 
-这不是host `all_gather`整批hidden，也不是普通PyTorch all-reduce。FP8设备体另核了同一source分解、远端输入/scale读取和三元组写回局部；完整ring/GEMM同步流水仍未全读，不把BF16算术与FP8舍入称为逐位相同。（DeepGEMM `mega/__init__.py`；`impls/sm100_bf16_mega_moe.cuh` dispatch/pull/L2 epilogue/combine；`sm100_fp8_fp4_mega_moe.cuh`对应局部；`layout/mega_moe.cuh`。）
+这不是host `all_gather`整批hidden，也不是普通PyTorch all-reduce。FP8设备体另核了同一source分解、远端输入/scale读取和三元组写回局部；所选BF16的ring/TMEM资源、代际ready与跨launch清理由[Mega流水](deepinfer-mega-moe-pipeline.md)承接，不把BF16算术与FP8舍入称为逐位相同。（DeepGEMM `mega/__init__.py`；`impls/sm100_bf16_mega_moe.cuh` dispatch/pull/L2 epilogue/combine；`sm100_fp8_fp4_mega_moe.cuh`对应局部；`layout/mega_moe.cuh`。）
 
 ## 5. 每层的通信顺序为何要协调
 
@@ -137,7 +137,7 @@ Attention DP此处承担独立请求工作与调度协调，不对A/B的Attentio
 
 [CPU教学脚本](../assets/deepinfer-parallel-group-handoff/small-request-example.py)复用A5的完整精度mHC/专家参数，补固定router的正交分量和其他行，使A5原路由/结果保持；核四rank组、EP2替代组内/全局owner、本地pad、按source三元组乱序回源、A/B计数、逐行数学与CP恢复，以及Decode双来源不相加和E8副本映射。教学记录不是DeepEP线包或Mega workspace布局，FP64不模拟BF16/FP8、TMA/量化或网络。
 
-本轮仅静态源码与CPU算例，未导入上游/PyTorch、执行真实多进程/GPU/EP/Graph或测质量性能。CP/DP/EP所选行衔接已补，额外Engram replica、任意EP边界、全套candidate-block/停止/抢占/异常拓扑与真实流并发仍未全核；Mega完整ring复用、GEMM流水和跨次launch清理未完整核读。后续宜沿Mega的ring槽及就绪/释放信号说明专家拉取、计算、写回怎样重叠，区分本页已确认的源身份与尚未全核的流水资源寿命。
+本轮仅静态源码与CPU算例，未导入上游/PyTorch、执行真实多进程/GPU/EP/Graph或测质量性能。CP/DP/EP所选行衔接已补，额外Engram replica、任意EP边界、全套candidate-block/停止/抢占/异常拓扑与真实流并发仍未全核；Mega所选BF16的ring/流水和跨次launch已有续页，完整FP8及全部形状/调度/异常组合仍分别保留边界。
 
 ## 来源身份
 

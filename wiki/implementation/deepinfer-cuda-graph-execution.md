@@ -150,6 +150,8 @@ DFlash 图内 Python 的 `for step_i in range(N)` 在捕获时展开；重放启
 
 [BucketBuffer原生通信](deepinfer-bucketbuffer-communication.md)说明Prefill的NVLink CE序号明确拒绝capture、all-gather提交与wait当前流依赖，以及session退出不自动同步。此路径不等于Decode图内的metadata广播，普通张量引用也不能保护会话缓冲跨流或跨轮覆盖。
 
+[Mega MoE ring与跨launch](deepinfer-mega-moe-pipeline.md)继续核共享SymmBuffer的数据面计数清理、接收方grid ID就绪标记、局部ring/stage释放和PDL入口依赖。固定地址与保留对象不会冻结payload，下一层/DFlash可共享backing；该页说明所选正常顺序，未把它当作任意并发Graph重放证明。
+
 ## 来源身份
 
 - DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-21 静态核读主/DFlash runner、ModelRunner/Worker warmup 与 ZOS 日程、输入/采样 metadata、所选 CUDA metadata/gather/copy/索引核及 DFlash forward/sample；EPLB/专家设备定位承接已有核读。DeepGEMM 随父 pin 固定为 `1fc9c66975ee322d628b3288534ca0e9ce12a64d`，本页不另取其他版本解释所选路径。

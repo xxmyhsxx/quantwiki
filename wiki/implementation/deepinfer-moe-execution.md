@@ -181,7 +181,7 @@ MoE output    = [-1.003861,-1.989050,2.358182,0.514663]
 2. FP8 路径断言输入/scale 已在预定地址；BF16 路径复制输入至该缓冲。
 3. 调用 `deep_gemm.fp8_fp4_mega_moe` 或 `bf16_mega_moe`，直接写出 BF16 `[M,D]`。构造时有 shared 专家则设置融合，并转换参数布局、传入 shared 权重；代码另保留非融合 shared 的累加分支。
 
-这种执行仍需把 token 送到对应专家并回收贡献，只是库内负责通信/计算协作，不经过 Python `EPBuffer.dispatch/combine` 的同一套调用。上面的 SM100 epilogue 局部证明了所读 Mega 路径中的激活与加权次序，不等于完整通信协议、同步流水或性能已经核验。（`mlp.py:post_load_weights/fused_norm_cast_kwargs/mega_moe_forward`。）
+这种执行仍需把 token 送到对应专家并回收贡献，只是库内负责通信/计算协作，不经过 Python `EPBuffer.dispatch/combine` 的同一套调用。上面的 SM100 epilogue 局部核对了激活与加权次序；[Mega ring与流水](deepinfer-mega-moe-pipeline.md)进一步核所选BF16体的两种ring释放、部分K块ready、局部stage/TMEM握手、写回grid标记和跨launch清理，FP8只核对应信号/scale局部。静态主线不等于全部设备组合或性能验证。（`mlp.py:post_load_weights/fused_norm_cast_kwargs/mega_moe_forward`。）
 
 ## 7. PyTorch 与专用算子的实际分工
 

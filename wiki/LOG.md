@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer Mega MoE ring 与流水同步
+
+- 新增[Mega ring与流水](implementation/deepinfer-mega-moe-pipeline.md)，沿A5核SM100 BF16融合体的warp角色、L1输入/L2中间结果两种ring、full-pool回源metadata、部分K块XOR-ready与不同代累计计数；区分GEMM2消费完输入、TMEM结果归还与最终远端写回。
+- 续读scheduler的task-slot释放/领取顺序、L1 warmup/L2-L1交替及host live-block容量估算，核SMEM TMA/UMMA和两级TMEM握手；补owner全部L2写回后发布接收方grid ID、source选owner等待、cleanup与combine重叠、保留barrier状态/ready标签及PDL当前流入口。FP8只对照数据/scale/信号局部，不宣称完整量化/解包或全部流水均核。
+- CPU FP64复用A5参数/输出，人工B2/R2将六个任务分三块以展示回绕，核L1先复用但L2仍阻塞、奇数代mask零可ready、旧累加结果/完整身份保护、跨owner合并、清计数保留combine数据及旧非零tag不能放行。明确真实六行通常不回绕实际tile/ring，教学尺寸不满足启动条件，不模拟原生scheduler/PTX内存模型。
+- MoE/CP-DP-EP/Graph/推理页接入并移除所选已补主线的旧待办，READING同一来源续记（288条不变），SELF下一建议转shared/routed排程、FP8 SF与stage资源预算。教学断言、受影响链接/元数据/来源/依赖和差异检查通过；未运行上游/PyTorch/GPU/多进程/Graph或测质量性能，全部形状/locality/异常/真实并发及完整FP8仍未全核。
+
 ## 2026-10-21 · DeepInfer CP、Attention DP 与 MoE EP 行衔接
 
 - 新增[CP/DP/EP行衔接](implementation/deepinfer-parallel-group-handoff.md)，核global=engine×CP+cp、连续CP/列DP/连续EP分组、EP-in-DP实际成员与EP2替代子组owner；说明EP覆盖既有ranks而非第三设备轴，driver独立管理请求，专家分片可跨engine服务。
