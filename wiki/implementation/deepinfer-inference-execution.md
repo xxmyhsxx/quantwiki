@@ -119,6 +119,8 @@ Decode 从已准备好的请求中接纳工作，预留未来写入空间；空�
 
 [YoCo 与跨层 KV 生命周期](deepinfer-yoco-kv-lifecycle.md)补充共享特征、私有 SWA 与主/index缓存别名的区别，以及 compact query仍需完整压缩历史的原因。拒绝候选收回有效范围，EOS/所选NORMAL重算抢占再归还request的block/state/MTP槽；跨层alias不产生多份请求所有权，也不要求逐层清空GPU池。
 
+[fork/COW前缀共享](deepinfer-fork-cow-prefix-sharing.md)补稳定来源分叉后的整块引用、尾块/state私有化、两类接入对齐规则、CUDA异步整字节复制与event后unpin；它不提供任意在途时刻的版本快照，pin保护所有权而不冻结内容。
+
 服务级缓存交接保留为扩展点。基础 `LLMEngine` 的 `init_pd_split`、`do_save_kvcache`、`pe_prepare_save_kvcache`、`pe_do_save_kvcache` 等没有实现完整搬运流程；已经存在的 `PROMPT/COMPLETION` 类型也不足以证明具备可直接上线的分离服务。跨实例路由、容量与 KV 传输依赖见[分布式服务编排](distributed-llm-serving-orchestration.md)。
 
 ## 6. 多卡与算子库怎样接入同一条前向
@@ -142,7 +144,7 @@ attention 则经 `V4Attention` 和 `attention_backend.py` 接到 FlashMLA，按 
 
 README 的性能图分别使用同一 scale-up 域内 4 张 SM100 测 Prefill、64 张测 Decode。`examples/README` 进一步说明 benchmark 将两个阶段分开，Decode 复用 Prefill 产生的共享前缀。两个阶段的结果不能拼成完整在线请求的端到端收益，更不能与其他硬件或不同 batch 的单个算子数字直接排名。测量协议的共同要求见[服务性能评测](serving-performance-evaluation.md)。
 
-本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV、动态预算/ZOS、force-topk/SO/EOS 的 q=2/q=4、EPLB 周期重排/P2P/IPC、主模型/DFlash Graph，以及YoCo层间映射/缓存别名、compact完整KV、拒绝/EOS/NORMAL重算抢占的范围与归还主线已有续页与算例。golden override、SO trigger/bound、CP>1、EPLB跨阶段/跨节点/故障恢复、fork/COW及全部停止抢占组合未全核；完整attention/压缩设备体、视觉编码器、外部XGrammar内部和Ascend路径仍未完整核读。没有真实Graph重放、质量、性能或兼容性实测；后续可按需要加深跨请求fork/COW与clone完成前后的所有权，或其余约束组合。
+本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV、动态预算/ZOS、force-topk/SO/EOS 的 q=2/q=4、EPLB 周期重排/P2P/IPC、主模型/DFlash Graph，以及YoCo层间映射/缓存别名、compact完整KV、拒绝/EOS/NORMAL重算抢占，以及fork前缀引用/两类尾块接入/state克隆/异步复制和延后unpin主线已有续页与算例。golden override、SO trigger/bound、CP>1、EPLB跨阶段/跨节点/故障恢复、fork/COW自定义/并发/异常分支及全部停止抢占组合未全核；完整attention/压缩设备体、视觉编码器、外部XGrammar内部和Ascend路径仍未完整核读。没有真实Graph重放、质量、性能或兼容性实测；后续可按需要加深CP>1的请求行切分、KV/索引归属与边界重分布，或其余约束组合。
 
 ## 来源身份
 

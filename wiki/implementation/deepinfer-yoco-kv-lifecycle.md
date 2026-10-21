@@ -142,6 +142,8 @@ ZOS旧 Decode可能在抢占时尚未CPU后处理。`process_outputs` 看到 WAI
 
 本轮静态核查覆盖所选CP=1正常路径及明确列出的停止/抢占守卫，不代表CP>1、Ascend、完整candidate-block分支、fork/COW各组合、外部恢复与基础引擎扩展点均已验证。共享图与存储规则来自源码，教学脚本不能替代设备或端到端一致性测试。
 
+[fork/COW前缀共享与克隆](deepinfer-fork-cow-prefix-sharing.md)继续区分跨请求所有权：fork先pin继承块/state，接入时私有化尾部，再等clone事件归还不再共享的来源引用。该页核完成前缀Decode与未完成Prefill的不同对齐规则，以及为何pin本身不能冻结活跃生产者，不把层间alias当作跨请求COW。
+
 ## 来源身份
 
 - DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-21静态核读 `cross_layer/yoco/decoder_layer/attn/compress/index_attn`、cache布局/分配、compact metadata/C++可见域、所选CUDA C2/长度/存储索引设备局部，以及scheduler/Sequence/BlockManager/worker/DeferredRelease的提交、抢占和归还主线。既有Attention/DSpark/Graph解释复用前页固定版本，不取得新版本或以未运行代码推定性能。

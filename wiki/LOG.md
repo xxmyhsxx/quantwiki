@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer fork/COW 前缀共享与克隆
+
+- 新增[fork/COW前缀共享](implementation/deepinfer-fork-cow-prefix-sharing.md)，核fork CPU token/身份/cache上限、MTP槽独立、整个继承table/state pin；区分完成前缀Decode始终复制最后已计算块（含对齐）与未完成Prefill仅复制半尾块/保留完整前缀的规则，说明state、旧预留块dst0及branch标记。
+- 沿A的稳定cache6/len7，给定block[2,5,7]/state3，child变为[2,9]/state4；复用前页教学KV/state，检查整载荷/scale身份、半组、私有写隔离、对齐分支、引用转移和parent先放引用的计数表。两个CPU反例说明过早unpin会读取被复用后的字节，pin也不能冻结生产者；不模拟真实调度并发或V41 packing。
+- 核C++扩展最终调用CUDA memcpyAsync/ATen当前流，非Triton/TileLang clone核；解释借用计划/unpin数组寿命、clone事件后归还与sample事件的区别，不虚构第三份clone pin或每kernel pin，也不将CPU free写成全设备同步或任意时刻版本快照。
+- YoCo/Graph/推理页接入，READING同一固定来源续记（288条不变），SELF将下一缺口转为CP>1行切分/KV索引归属及compact边界重分布。教学断言、受影响链接/元数据/来源/依赖和差异检查通过；未运行真实模型/PyTorch/GPU/DMA/流/allocator/线程或测性能质量，自定义blocks/CP>1/Ascend/完整异常与并发fork仍未核。
+
 ## 2026-10-21 · DeepInfer YoCo 跨层 KV 与请求生命周期
 
 - 新增[YoCo与KV生命周期](implementation/deepinfer-yoco-kv-lifecycle.md)，区分公共attn-norm特征、各层独立SWA和主KV/index-K/top-k三种共享；核连续分段/细化/边界校验、缓存alias与source-only state、Prefill临时装载复用及先读后写，解释compact query仍需full特征写完整压缩历史。
