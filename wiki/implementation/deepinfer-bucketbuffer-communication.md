@@ -119,7 +119,7 @@ Python接口要求 `num_sms=0`，且理论SM查询返回0，但原生launcher在
 
 [CPU教学脚本](../assets/deepinfer-bucketbuffer-communication/small-request-example.py)用A相同token/mirror、人工FP32投影核对分片写入、rank拼接/reverse、两个64字节区域与下一会话覆盖。另用显式依赖图检查生产→通信→消费→复用、允许重叠、跨rank慢消费者保护，并构造缺少wait的旧数据、延后读alias、只保持源引用却修改数值、跨流缺少消费完成依赖等反例。图中的节点是教学先后关系，不是CUDA执行模拟器；断言不能证明真实事件/驱动/GIN内存语义。
 
-本轮未导入上游或PyTorch、编译运行DeepEP/CUDA/NCCL、多进程通信、Graph或测质量性能。已加深所列原生通信/同步主线，尚未完整核对NCCL/驱动内部、注册/拓扑建立与销毁全部细节、错误恢复、并发多流复用、CP/EP交错及全部设备/网络组合。后续若继续沿同一请求，宜先解释CP组、Attention DP与MoE EP的rank映射和通信顺序，避免将两个CP rank当成两条独立请求。
+本轮未导入上游或PyTorch、编译运行DeepEP/CUDA/NCCL、多进程通信、Graph或测质量性能。已加深所列原生通信/同步主线；[CP、Attention DP与EP衔接](deepinfer-parallel-group-handoff.md)继续核所选rank映射、阶段协调、本地行进入专家与回源及Decode副本。NCCL/驱动内部、注册/拓扑建立与销毁全部细节、错误恢复、任意并发多流及全部设备/网络组合仍未全核。
 
 ## 来源身份
 

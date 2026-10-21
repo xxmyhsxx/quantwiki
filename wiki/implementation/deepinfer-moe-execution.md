@@ -20,6 +20,8 @@ MoE 接收 FFN 前 mHC 生成的单路输入，为每个 token 选择少数 rout
 
 本页 `mlp.py`、`moe.py` 位于 `models/v4_modules/`。路由公式补读父 pin DeepGEMM 的生产 Mega gate，专家激活语义对照其随附 baseline 和 SM100 Mega MoE epilogue；DeepEP 核对固定版本 Python 接口和 handle 主线。外部 TileKernels 的生产设备体未取得，不声称其与示例或 Mega 分支逐位等价。
 
+[CP、Attention DP与EP衔接](deepinfer-parallel-group-handoff.md)将这里的单token数学放回四rank执行：Prefill本地行直接进入FFN mHC/MoE，专家按源EP rank/本地行/slot回源；Decode的CP副本分别返回，不再次相加。该页补NORMAL阶段投票/placeholder及Mega设备体的source metadata、远端pull和写回局部，未宣称完整融合流水已核。
+
 ```mermaid
 flowchart TD
     A[Attention 输出] --> H[FFN 前 mHC]

@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer CP、Attention DP 与 MoE EP 行衔接
+
+- 新增[CP/DP/EP行衔接](implementation/deepinfer-parallel-group-handoff.md)，核global=engine×CP+cp、连续CP/列DP/连续EP分组、EP-in-DP实际成员与EP2替代子组owner；说明EP覆盖既有ranks而非第三设备轴，driver独立管理请求，专家分片可跨engine服务。
+- 沿A的Prefill本地Attention→FFN mHC→MoE，核valid mask/pad、source EP rank/本地row/top-k slot回源，复用A5原MoE参数/结果。补分段DeepEP handle/展开与同NVLink Mega实际入口的差别，核SM100 BF16源索引、远端pull、三元组写回和slot归约及FP8输入/scale/写回局部，不宣称完整ring/GEMM同步流水已核。
+- 核NORMAL DP drivers阶段投票/二次确认、CP方法与输入广播、无本地请求placeholder，Decode完整输入的CP双源各自回源且不相加；EPLB可让相同logical选择落到不同physical副本。CPU FP64四rank A/B算例核本地行[4,4,2,2]/任务[4,6,4,6]、乱序回源/跨请求隔离、CP恢复、Decode双源和E8副本，不模拟线包/TMA/量化或真实调度。
+- MoE/CP/BucketBuffer/推理页接入，READING同一固定来源续记（288条不变），SELF下一建议转为Mega ring槽、就绪/释放与跨次launch复用。教学断言、受影响链接/元数据/来源/依赖和差异检查通过；未运行上游/PyTorch/GPU/EP/多进程/Graph或测质量性能，其余Engram replica/拓扑、全套停止/抢占/异常和真实并发未全核。
+
 ## 2026-10-21 · DeepInfer BucketBuffer 原生通信与流同步
 
 - 新增[BucketBuffer通信与复用](implementation/deepinfer-bucketbuffer-communication.md)，沿A的CP2 Prefill核all-gather调用时提交、Q/SWA重叠与getter单次消费，区分外部连续源、非连续暂存和注册SWA分片；补64字节会话对齐与完整分配2MiB对齐的不同口径。

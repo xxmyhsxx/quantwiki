@@ -15,6 +15,8 @@ updated: 2026-10-21
 
 DeepInfer的所选CP（context parallel，上下文并行）在Prefill把同一请求的query行分给多个rank执行，再聚合生成KV所需的投影，供各rank读取完整有效历史。它没有将KV永久按query的zigzag归属切成互不重叠的片段。YoCo compact改变query行数后，要重新分配保留行，并保持完整KV写入；Decode则广播完整本轮输入，不再沿用Prefill的mirror切分。CP组内query协作与MoE的EP专家分工分别理解。
 
+本地Attention输出怎样进入专家分发，见[CP、Attention DP与EP衔接](deepinfer-parallel-group-handoff.md)：EP覆盖既有ranks而非再增加一个设备轴，结果回到原本地行，随后继续下一层。该页区分CP的行恢复、EP同源专家贡献求和，以及Decode的CP副本不相加。
+
 固定DeepInfer `8b16149741a4935e1dec8cea27853f273b374c5b`及随父pin的DeepEP，选择NVIDIA、CP=2、C2/KProject稀疏Attention、不启用candidate-block的主线。回到A的六token Prefill `[4,1,0,3,1,4]`，其后采出anchor2并进入前例的cache6/提交7、q=2 Decode。另给A延长至12token后重算Prefill的独立分支，演示真正的compact重分布；不把它与主例cache6的Decode混成同一时刻。小特征、投影、选择分数和后续token为教学值，不运行真实模型或多卡通信。
 
 ## 1. mirror/zigzag 分的是 query 行
