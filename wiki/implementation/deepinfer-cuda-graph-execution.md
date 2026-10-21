@@ -150,7 +150,7 @@ DFlash 图内 Python 的 `for step_i in range(N)` 在捕获时展开；重放启
 
 [BucketBuffer原生通信](deepinfer-bucketbuffer-communication.md)说明Prefill的NVLink CE序号明确拒绝capture、all-gather提交与wait当前流依赖，以及session退出不自动同步。此路径不等于Decode图内的metadata广播，普通张量引用也不能保护会话缓冲跨流或跨轮覆盖。
 
-[Mega MoE ring与跨launch](deepinfer-mega-moe-pipeline.md)继续核共享SymmBuffer的数据面计数清理、接收方grid ID就绪标记、局部ring/stage释放和PDL入口依赖。固定地址与保留对象不会冻结payload，下一层/DFlash可共享backing；该页说明所选正常顺序，未把它当作任意并发Graph重放证明。
+[Mega MoE ring与跨launch](deepinfer-mega-moe-pipeline.md)继续核共享SymmBuffer的数据面计数清理、接收方grid ID就绪标记、局部ring/stage释放和PDL入口依赖。固定地址与保留对象不会冻结payload，下一层/DFlash可共享backing；该页说明所选正常顺序，未把它当作任意并发Graph重放证明。[shared排程与FP8资源预算](deepinfer-mega-moe-shared-fp8-resources.md)进一步区分TMA stage、TMEM/task-info槽和全局ring；host容量算式不提供任意跨图并发的资源或数据依赖保证。
 
 ## 来源身份
 

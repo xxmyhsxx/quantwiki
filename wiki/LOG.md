@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-21 · DeepInfer Mega MoE shared排程、FP8 scale与stage预算
+
+- 新增[Mega shared/FP8资源](implementation/deepinfer-mega-moe-shared-fp8-resources.md)，沿A5说明shared本地贡献、L1先发及L2的一波提前/尾部阈值；区分发布与完成，核shared完整计数等待和routed部分K块依赖的差别，不把启发式当运行时通信空隙测量。
+- 续读主调用/mHC双写、packed UE8M0 primary/shared/ring坐标、权重PyTorch预转换、pull/TMA/UTCCP/MMA的SF消费及SwiGLU加权后重算scale。核host固定/每stage预算、C/D union、24/8非对称store与不同资源的stage数，保留完整FP4解包/数值契约缺口。
+- CPU教学复用A5 FP64结果，独立D256探针核两个packed words的搬运/错误行反例、指数边界及加权后scale；M4/64/65展示一波阈值，D4608/E256/B240算例核省6144字节后5→6级。不是FP8模型复现、设备scheduler模拟或性能实验。
+- MoE/ring/Graph/推理页接入，READING同一来源续记（288条不变），SELF下一建议转FP4权重tensor-map/解包/MMA数值契约与BF16/clamp/fast_math。教学断言、受影响链接/元数据/来源/依赖和差异检查通过；未运行上游/PyTorch/GPU/多进程/Graph或测质量性能，全部形状/locality/异常/真实重叠未全核。
+
 ## 2026-10-21 · DeepInfer Mega MoE ring 与流水同步
 
 - 新增[Mega ring与流水](implementation/deepinfer-mega-moe-pipeline.md)，沿A5核SM100 BF16融合体的warp角色、L1输入/L2中间结果两种ring、full-pool回源metadata、部分K块XOR-ready与不同代累计计数；区分GEMM2消费完输入、TMEM结果归还与最终远端写回。

@@ -138,7 +138,7 @@ MoE gate 先选择模型中的逻辑专家，EPLB（专家负载均衡）的映�
 | MoE 路径 | 调用端的工作方式 | 本轮核读边界 |
 | --- | --- | --- |
 | 显式分段 | gate → DeepEP dispatch → 两次 DeepGEMM grouped GEMM 与 SwiGLU → DeepEP combine，另处理 shared 分支 | 核对 `dispatch/routed_experts_forward/combine/forward`，包括数据与 scale、gate 和 handle 的传递 |
-| Mega MoE | 调用 `deep_gemm.fp8_fp4_mega_moe` 或 `bf16_mega_moe`，使用对称缓冲区，按配置融合 shared 分支 | 核对分支条件/调用，续读路由及激活加权的设备局部；完整融合通信流水未核 |
+| Mega MoE | 调用 `deep_gemm.fp8_fp4_mega_moe` 或 `bf16_mega_moe`，使用对称缓冲区，按配置融合 shared 分支 | 核对调用与路由/激活局部；续页核所选ring/同步、shared排程、FP8 SF和stage预算；其余设备组合未全核 |
 
 Mega MoE 的选择依赖平台、支持的乘法类型和 EP 组是否位于允许的互联域；不能把显式分段路径写成该版本唯一默认路径。当前代码允许的乘法类型是 `fp8xfp4`、`fp8xfp8` 和 `bf16xbf16`，选取由模型配置与权重决定，并不表示整个模型统一使用一个 W/A 位宽。（`mlp.py:__init__/_grouped_gemm/mega_moe_forward`。）
 
@@ -150,7 +150,7 @@ attention 则经 `V4Attention` 和 `attention_backend.py` 接到 FlashMLA，按 
 
 README 的性能图分别使用同一 scale-up 域内 4 张 SM100 测 Prefill、64 张测 Decode。`examples/README` 进一步说明 benchmark 将两个阶段分开，Decode 复用 Prefill 产生的共享前缀。两个阶段的结果不能拼成完整在线请求的端到端收益，更不能与其他硬件或不同 batch 的单个算子数字直接排名。测量协议的共同要求见[服务性能评测](serving-performance-evaluation.md)。
 
-本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV、动态预算/ZOS、force-topk/SO/EOS 的 q=2/q=4、EPLB 周期重排/P2P/IPC、主模型/DFlash Graph，以及YoCo层间映射/缓存别名、compact完整KV、拒绝/EOS/NORMAL重算抢占，以及fork前缀引用/两类尾块接入/state克隆/异步复制和延后unpin，以及CP>1的mirror/反向恢复、完整KV聚合、compact边界与Decode输入主线已有续页与算例。golden override、SO trigger/bound、其余CP/EP拓扑组合及底层NCCL/驱动内部、EPLB跨阶段/跨节点/故障恢复、fork/COW自定义/并发/异常分支及全部停止抢占组合未全核；完整attention/压缩设备体、视觉编码器、外部XGrammar内部和Ascend路径仍未完整核读。没有真实Graph重放、质量、性能或兼容性实测；BucketBuffer原生all-gather/事件流/session复用已有续页，所选CP/DP/EP组映射、逐层回源和Decode副本已有续页，Mega所选BF16 ring/流水和跨launch边界已有续页，后续可按需要加深shared/routed排程、完整FP8或其余约束组合。
+本轮已贯通请求入口、阶段选择、worker 跨轮执行和输出提交，并核对所选缓存格式及 MoE/FlashMLA 调用接口。所选 DSpark 接受前缀/KV、动态预算/ZOS、force-topk/SO/EOS 的 q=2/q=4、EPLB 周期重排/P2P/IPC、主模型/DFlash Graph，以及YoCo层间映射/缓存别名、compact完整KV、拒绝/EOS/NORMAL重算抢占，以及fork前缀引用/两类尾块接入/state克隆/异步复制和延后unpin，以及CP>1的mirror/反向恢复、完整KV聚合、compact边界与Decode输入主线已有续页与算例。golden override、SO trigger/bound、其余CP/EP拓扑组合及底层NCCL/驱动内部、EPLB跨阶段/跨节点/故障恢复、fork/COW自定义/并发/异常分支及全部停止抢占组合未全核；完整attention/压缩设备体、视觉编码器、外部XGrammar内部和Ascend路径仍未完整核读。没有真实Graph重放、质量、性能或兼容性实测；BucketBuffer原生all-gather/事件流/session复用已有续页，所选CP/DP/EP组映射、逐层回源和Decode副本已有续页，Mega所选BF16 ring/流水和跨launch边界已有续页，[shared/routed与FP8资源预算](deepinfer-mega-moe-shared-fp8-resources.md)已补一波排程阈值、SF布局/重算和host stage算术；完整FP4解包/数值契约、locality及其余约束组合仍可按需要加深。
 
 ## 来源身份
 
