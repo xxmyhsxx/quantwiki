@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–25 批已完成内容审核、必要正文改善和改后阅读复核，共 85/213 页、25/54 批。全清单剩余 128 页、29 批；用户本次要求接续至第28批，本次目标还剩 8 页、3 批，下一批为26。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–26 批已完成内容审核、必要正文改善和改后阅读复核，共 88/213 页、26/54 批。全清单剩余 125 页、28 批；用户本次要求接续至第28批，本次目标还剩 5 页、2 批，下一批为27。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -502,9 +502,17 @@ GB300 页复用第22批已核PAX commit的 fast.cu `2dfe5e26` 临时归档，未
 
 重点：IO 问题、分块重计算、并行分工与 CUDA 实现是否连贯，公式与状态是否定义齐全。
 
-- [ ] [FlashAttention：精确分块、IO复杂度与反向重计算](wiki/theory/flash-attention-tiling-and-recomputation.md)
-- [ ] [FlashAttention-2：累计状态、序列并行与warp分工](wiki/theory/flash-attention-2-work-partitioning.md)
-- [ ] [FlashAttention-2 CUDA：普通前向、精度与反向归约](wiki/implementation/flash-attention-2-cuda-execution.md)
+- [x] [FlashAttention：精确分块、IO复杂度与反向重计算](wiki/theory/flash-attention-tiling-and-recomputation.md)
+- [x] [FlashAttention-2：累计状态、序列并行与warp分工](wiki/theory/flash-attention-2-work-partitioning.md)
+- [x] [FlashAttention-2 CUDA：普通前向、精度与反向归约](wiki/implementation/flash-attention-2-cuda-execution.md)
+
+审核与复核（2026-10-23）：三页完整阅读，已有正文能区分 FA1 的 IO 模型、FA2 的累计状态与并行改进、后续固定 CUDA 的实际精度和梯度归约，均保留。FA1 v2 与 FA2 v1 源包 SHA-256 均与归档一致；回查 IO 范围与下界证明、分块状态、dropout 反向、FA2 原式错误和工作分配、所引性能口径。FA2 PDF 哈希与归档一致，重新渲染第6页确认旧累计取逆与因果条件错误，当前正文的校正成立。
+
+固定 `73c992c8` 重点核对 softmax 的重缩放与自然 LSE、无效行 sentinel、d64 前后向分派、反向低精度 P/dS、dQ 原子工作区与 deterministic split 合并、GQA 展开及跨头求和；Triton 保存快照回查两条梯度扫描、log2 统计、K 预缩放和 dQ 换底、预处理 D 与反向布局条件。三页已区分论文时期、独立 CUDA commit 和教程快照，不据一条路径扩大其他接口支持。
+
+独立教学算术核对逆序分块 causal 输出、自然/log2 LSE、同一 dropout mask 下的 D 与 softmax 梯度、FA2 取逆反例、dQ/共享内存预算、主例分派和耗时比例，均通过。三页本地链接及差异空白检查通过；按正文复述状态更新→概率重算→梯度合并无新增断点。复用既有图表编号、其他原件错误和所选接口核验，没有重新渲染全部性能图或重查全部库文件、编译产物及支持路径；无上游执行、GPU、模型或性能实验，raw 未修改。
+
+提交：`docs: record FlashAttention theory and CUDA review`，仅本记录。累计88页中，35页修改正文，53页确认已有解释充分。
 
 ## 27 · 算子接入、正确性与评测规范（3 页）
 
