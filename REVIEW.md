@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–14 批已完成内容审核、必要正文改善和改后阅读复核，共 46/213 页、14/54 批。剩余 167 页、40 批，下一批为15，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–15 批已完成内容审核、必要正文改善和改后阅读复核，共 48/213 页、15/54 批。剩余 165 页、39 批，下一批为16，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -284,8 +284,19 @@ DBW 的成对因子、零位删除、原权重/因子预算、训练分配和实
 
 重点：缓存字段、候选索引、稀疏读取和设备计算的衔接，核对边界及重复说明。
 
-- [ ] [vLLM MLA packed 缓存与 DSA：字段、选择索引和稀疏读取](wiki/implementation/vllm-mla-packed-cache-and-dsa-execution.md)
-- [ ] [DSA 的设备执行：DeepGEMM logits 与 FlashMLA sparse attention](wiki/implementation/dsa-sparse-device-execution.md)
+- [x] [vLLM MLA packed 缓存与 DSA：字段、选择索引和稀疏读取](wiki/implementation/vllm-mla-packed-cache-and-dsa-execution.md)
+- [x] [DSA 的设备执行：DeepGEMM logits 与 FlashMLA sparse attention](wiki/implementation/dsa-sparse-device-execution.md)
+
+
+改善与复核（2026-10-23）：完整阅读两页，确认已有解释充分，保留正文。框架页已从两种独立缓存接通 indexer 量化、合法候选、共享 top-k buffer、主 cache/workspace 地址与 sparse prefill/decode；设备页补足 logits、主 QK/PV、读取恢复、在线 softmax 和 split 合并。两页分工明确，重复的公式用于核对框架与设备契约；没有把选择 logits 当作主 attention 概率，也没有把 top-k 等同于删除历史或仅恢复 S 行。
+
+依据：vLLM `568afb3a` 回查 packed CUDA writer 的四组 FP32 scale/BF16 RoPE、indexer 的页内 key/scale 平面、融合 query RoPE/scale 入 weights、两个 clean_logits=False caller、短行 top-k 与非 compact 索引转换、separate prefill 的完整历史恢复与 topk_length 传递。DeepGEMM `a6b593d2` 核 API 的 FP8/FP4 判别、二维 context lens、page stride/view、padded logits 和 clean 条件，以及两种 SM90 logits kernel 的 WGMMA→ReLU→head weight→K scale 归约。FlashMLA `a8f794d1` 核 sparse Python 分派、prefill head gate/有效列前缀与索引 mask、V32 decode 的656字节/无动态 length限制、FP32 scale 先转 BF16、dummy读取/无效 payload 清零，以及 prefill/直接 decode/split combine 的 LSE 单位与空行 sentinel。占位外部库从同 commit 归档读取到临时目录，未改 raw 或运行源码。
+
+独立复算656/132字节布局、page与双池预算、逻辑65→slot129、因果区间、正尺度移出ReLU和有内部空洞的 count/前缀反例，均通过。另用明确舍入算术核对 scale=FP32(450/448)、FP8值1.5 时两种恢复式分别得1.5078125与1.515625，支持正文“不同舍入位置不保证逐位一致”，不作为设备误差实测。两页17处链接与差异空白检查通过；本批互链及前两批 MLA 前置关系已读，其他存量链接目标全文未逐一重读。
+
+没有安装、编译、JIT、GPU/模型或性能实验；未重新核读全部模型 registry/加载、全部 top-k 算法、scheduler 分配与同步细节、CMake 构建过程、其他架构/格式或分布式分支。没有发现需要新增的正文修正。
+
+提交：`docs: record batch 15 packed MLA and sparse device review`，仅本记录。累计48页中，21页修改正文，27页确认已有解释充分。
 
 ## 16 · 分布式与训练状态（5 页）
 
