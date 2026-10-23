@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–13 批已完成内容审核、必要正文改善和改后阅读复核，共 45/213 页、13/54 批。剩余 168 页、41 批，下一批为14，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–14 批已完成内容审核、必要正文改善和改后阅读复核，共 46/213 页、14/54 批。剩余 167 页、40 批，下一批为15，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -269,7 +269,16 @@ DBW 的成对因子、零位删除、原权重/因子预算、训练分配和实
 
 重点：缓存分片、局部结果和跨 rank 合并是否组成完整解释。
 
-- [ ] [vLLM MLA 的 DCP 执行：缓存分片、局部 Attention 与跨 rank 合并](wiki/implementation/vllm-mla-context-parallel-execution.md)
+- [x] [vLLM MLA 的 DCP 执行：缓存分片、局部 Attention 与跨 rank 合并](wiki/implementation/vllm-mla-context-parallel-execution.md)
+
+
+改善与复核（2026-10-23）：完整阅读本页，确认已有解释充分，保留正文。页面已接通 TP head 分区与 DCP token 分区、owner/本地槽位、有效长度与分配容量、局部 attention、LSE 加权及 head owner 回收；也已区分 decode 的 query/O/LSE 通信与 prefix prefill 的联合历史 gather。空分片、chunk 对齐和工作 dtype 的限制均就近说明，没有将通信次数当作实测性能。
+
+依据：固定 vLLM `568afb3a` 回查 block_table 的虚拟块与负 slot、get_dcp_local_seq_lens、公共 MLA 的 query head gather/value 上投影、默认 AG+RS 与 A2A 的实际分派、LSE 位打包与等待、两种合并对 NaN O 的处理，以及 DCP prefix metadata、workspace 分配、gather/reorg 与容量/长度断言。复用第13批 Triton 局部 attention 和普通 writer 核验。确认页面既有 A2A 空分片静态风险和 prefix chunk 容量反例，未发现需要新增的正文修正；未把这些算式检查写成设备复现。占位源码从同 commit 读取至临时目录，raw 未改。
+
+独立整数核对不同 P/D/I 下的 owner、连续本地地址、虚拟页等价式、长度守恒与上界；复算 slot 50、35行的19/16分片、1152字节联合行、完整块命中，以及 C=16/D=4/I=8 的更早容量断言。另核 7.5 的 softmax 加权示例与 FP32 LSE 拆分重组，均通过。1页5处链接与差异空白检查通过；已读的 MLA 基础/单设备执行和缓存生命周期可承接必要前置。未重新核读全部配置/调度/投影调用链、外部 FlashAttention/NCCL 设备实现、历史发布声明与 PR；未运行上游、模型、GPU 或分布式性能实验。
+
+提交：`docs: record batch 14 MLA context parallel review`，仅本记录。累计46页中，21页修改正文，25页确认已有解释充分。
 
 ## 15 · MLA packed 缓存与 DSA（2 页）
 
