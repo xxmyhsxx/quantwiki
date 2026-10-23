@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–33 批已完成内容审核、必要正文改善和改后阅读复核，共 113/213 页、33/54 批。用户本次要求完成至第42批（包含42），当前继续第34–42批，剩余46页；全清单剩余100页、21批。第43批以后不在本次接续范围内。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–34 批已完成内容审核、必要正文改善和改后阅读复核，共 117/213 页、34/54 批。用户本次要求完成至第42批（包含42），当前继续第35–42批，剩余42页；全清单剩余96页、20批。第43批以后不在本次接续范围内。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -636,10 +636,18 @@ LLM.int8() v2、ZeroQuant v1、QServe v3源包及Atom v3 PDF哈希与登记一�
 
 重点：共同问题、变量、训练目标和部署限制是否可比，综合页有无追加摘录。
 
-- [ ] [OmniQuant：可学习裁剪与等价变换的块级校准](wiki/methods/omniquant.md)
-- [ ] [AffineQuant：可学习仿射变换与渐进掩码](wiki/methods/affinequant.md)
-- [ ] [FlatQuant：结构化可学习变换与低比特执行](wiki/methods/flatquant.md)
-- [ ] [OmniQuant、AffineQuant 与 FlatQuant：可学习变换路线比较](wiki/research/omniquant-affinequant-flatquant-comparison.md)
+- [x] [OmniQuant：可学习裁剪与等价变换的块级校准](wiki/methods/omniquant.md)
+- [x] [AffineQuant：可学习仿射变换与渐进掩码](wiki/methods/affinequant.md)
+- [x] [FlatQuant：结构化可学习变换与低比特执行](wiki/methods/flatquant.md)
+- [x] [OmniQuant、AffineQuant 与 FlatQuant：可学习变换路线比较](wiki/research/omniquant-affinequant-flatquant-comparison.md)
+
+审核与复核（2026-10-23）：四页完整阅读，已充分解释学习变量、块参考路径、变换方向、数值条件与部署成本，均保留。三份固定论文源包及AffineQuant/FlatQuant仓库归档哈希与登记匹配；OmniQuant按固定 `feffe8ea` 取得临时源码。回查LWC码值/反量化与STE、两种前缀及aug_loss、gradual mask/head范围/Norm在线矩阵、FlatQuant同教师输入与损失归一化、Cayley因子/无约束对角、RoPE后KV变换和V输出侧裁剪顺序。
+
+代表证据回查AffineQuant的QA与分组反例、FlatQuant的组件/裁剪顺序表；其余历史性能与扩展模型证据保留原版本和已有边界，未重建全部图表或审计全部部署kernel。比较页的统一矩阵方向与三个目标和所读源码相符，不将方法族包含关系当作质量排名。
+
+OmniQuant教学脚本在临时副本执行通过，另独立核对矩阵方向、行展开Kronecker、双参考MSE与裁剪数值例4项，均通过。四页55项本地链接及静态锚点检查通过；沿变量→前向→损失→固化→运行代价重读无新增断点，无上游、模型、GPU或性能实验，raw未修改。
+
+提交：`docs: record learnable transform review in batch 34`，仅本记录。累计117页中，40页修改正文，77页确认已有解释充分。
 
 ## 35 · 旋转的数学基础与固定路线（3 页）
 
