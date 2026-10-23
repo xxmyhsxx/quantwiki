@@ -13,7 +13,7 @@ sources:
   - raw/papers/2026-09-21/kivi
   - raw/papers/2026-10-03/wush-kv
   - raw/papers/2026-09-21/calibquant
-updated: 2026-10-12
+updated: 2026-10-23
 ---
 
 # Attention 量化误差传播：从 KV 重构到输出与生成
@@ -134,7 +134,7 @@ $$\mathbb E(\widehat a-a)^2=\operatorname{Var}(\widehat a)+(\mathbb E\widehat a-
 
 ## 8. 从局部输出导数到 GQA 缓存敏感度
 
-[WUSH-KV](../methods/wush-kv.md) v1 附录 C 将本页的误差链转成缓存向量的局部 Hessian。以下为便于表达改用列 token：一个 KV head h 的第 s 个 K/V 向量被多个 query heads g 共享；$p_{g,t,s}$ 是位置 t 的 query 读位置 s 的概率，$o_{g,t}=V_hp_{g,t}$，$W_{O,g}$ 的形状为 d×模型宽度，$\tau$ 是点积缩放的分母。
+[WUSH-KV](../methods/wush-kv.md) v1 附录 C 将本页的误差链转成缓存向量的局部 Hessian。以下为便于表达改用列 token：一个 KV head h 的第 s 个 K/V 向量被多个 query heads g 共享；$p_{g,t,s}$ 是位置 t 的 query 读位置 s 的概率，$o_{g,t}=V_hp_{g,t}$。Q/K 向量维度为 $d$，V 向量与 $o_{g,t}$ 的维度为 $d_v$，输出投影块 $W_{O,g}$ 的形状为 $d_v\times d_{\mathrm{model}}$，其中 $d_{\mathrm{model}}$ 为模型宽度；这里不要求 $d=d_v$。$\tau$ 是点积缩放的分母。
 
 令只扰动一个缓存向量的重构损失为 $\ell(\delta)=\sum_t\|y_t(\delta)-y_t(0)\|_2^2$。在 $\delta=0$，输出残差为零，所以二阶导里的残差乘二阶输出导数项消失，得到
 

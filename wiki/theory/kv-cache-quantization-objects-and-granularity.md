@@ -25,7 +25,7 @@ sources:
   - raw/articles/2026-09-21/flashinfer-append-paged-kv-cache
   - raw/articles/2026-09-21/flashinfer-kv-cache-layout
   - raw/articles/2026-09-21/flashinfer-nvfp4-kv-cache
-updated: 2026-10-13
+updated: 2026-10-23
 ---
 
 # KV cache 量化的对象与粒度
@@ -56,7 +56,7 @@ $$\vec o=\mathrm{softmax}\left(\frac{\vec q\,\mathbf X_K^{\mathsf T}}{\sqrt d}\r
 
 ## 2. 对象：键与值的误差传播不同
 
-两篇论文对键值给出了不同结论，原因在误差如何进入输出。
+两篇论文对键值给出了不同结论，原因在误差如何进入输出。下述 KIVI 数值沿用原表口径：先计算逐元素相对误差，再取 Frobenius 范数，最后对层和 head 平均；它们不是两个范数之比，也不是百分数。
 
 **键的误差先进分数再进 softmax。** 键的量化误差 $\delta\mathbf k$ 改变的是注意力分数，再经过指数归一化，因此影响「谁被关注」。KIVI 在 Llama-2-13B 上测得，逐 token 量化键的相对重构误差为 13.67、逐通道为 4.55，而 softmax 后注意力权重的相对误差为 47.00 与 9.60——两种粒度相差约 5 倍。SAW-INT4 则以 softmax 前的分数误差构造校准量 $\delta\mathbf k^{\mathsf T}\mathbf M\delta\mathbf k$，其中 $\mathbf M$ 是查询二阶矩。
 
@@ -124,7 +124,7 @@ $$\widetilde{\mathbf K}=\mathrm{quant}(\mathbf K\mathbf H),\qquad \mathbf H\ \te
 - **块大小。** 较大块混合更充分；SAW-INT4 报告较小的块提高内核并行度却不带来端到端收益，因为解码受带宽限制，而质量损失在小模型上可达 20 点以上。
 - **与查询的配对。** 旋转键之后必须对查询施加对应变换以保持分数不变；论文在实现中把这一步融进解码内核，避免对键缓存再扫一遍。
 
-旋转的代价需区分算子与系统层次：SAW-INT4 的预填充剖析显示，融合后量化写入与反量化内核本身变慢 1.33 到 1.58 倍，但占总运行时仅 0.10% 到 0.28%；解码剖析中未融合版本的独立旋转占约 1.73%。融合减少额外启动与搬运，系统收益仍取决于具体负载，相关分析见[执行路径](../implementation/quantized-matmul-scaling-execution.md)。
+旋转的代价需区分内核耗时、增量开销与系统总时长。SAW-INT4 在 Qwen3-32B、2×H100、TP=2 的单层预填充剖析中，8K 输入下融合写入与反量化两项比纯 INT4 新增 21.37 μs，约占融合配置总时长的 0.29%；两项本身合计占 0.69%。论文概括的 0.10%–0.28% 是增量开销，不能当作内核总占比；写入与反量化的耗时倍率也不同，原表复算见 [SAW-INT4 实现分析](../methods/saw-int4.md#4.%20%E5%AE%9E%E7%8E%B0%EF%BC%9A%E6%8A%8A%E6%97%8B%E8%BD%AC%E8%9E%8D%E8%BF%9B%E8%A7%A3%E7%A0%81%E8%B7%AF%E5%BE%84)。同一模型与设备的 batch 32 单步解码剖析中，未融合版本的独立旋转占约 1.73%。融合减少额外启动与搬运，系统收益仍取决于具体负载，相关分析见[执行路径](../implementation/quantized-matmul-scaling-execution.md)。
 
 ### 从正交混合扩展到可逆缩放
 
