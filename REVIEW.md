@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–09 批已完成内容审核、必要正文改善和改后阅读复核，共 37/213 页、9/54 批。剩余 176 页、45 批，下一批为10，按用户安排推进。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–10 批已完成内容审核、必要正文改善和改后阅读复核，共 39/213 页、10/54 批。剩余 174 页、44 批，下一批为11，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -205,8 +205,16 @@ DBW 的成对因子、零位删除、原权重/因子预算、训练分配和实
 
 重点：先解释稀疏专家计算的用途，再跟清路由、重排、量化与输出合并。
 
-- [ ] [MoE 与专家路由：稀疏计算、容量与量化对象](wiki/fundamentals/model/mixture-of-experts-and-routing.md)
-- [ ] [MoE 路由与量化专家执行：SGLang/vLLM 的单设备 FP8 主线](wiki/implementation/moe-routing-and-quantized-expert-execution.md)
+- [x] [MoE 与专家路由：稀疏计算、容量与量化对象](wiki/fundamentals/model/mixture-of-experts-and-routing.md)
+- [x] [MoE 路由与量化专家执行：SGLang/vLLM 的单设备 FP8 主线](wiki/implementation/moe-routing-and-quantized-expert-execution.md)
+
+改善与复核（2026-10-23）：两页全文完成阅读。基础页已区分专家容量、单 token 激活、批次专家负载及量化影响；修正 V3 段指向 V2 dropping 的“上文”为下文第3节。实现页已沿路由→配对索引→两次量化 GEMM→共享输出解释完整链路，保留正文，不为增加改动重写。
+
+原件核验：DeepSeek-V2 v5 的式20–25、设备限制、训练 dropping 与模型配置；V3 v2 的 sigmoid/选择 bias/原 affinity gate、sequence-wise loss、node 限制、配置与 bias 更新条件；Qwen3 v1 的128选8、无共享专家、global-batch loss和表2。SGLang `2f730e29` 核 biased grouped top-k、配对间接读取、K组尺度恢复、gate 乘法与存储转换、routed 汇合缩放及 inplace 前的 shared 计算；vLLM `568afb3a` 核 grouped top-k、模型调用端的 scale 选择、runner 的 BF16 routed 缩放与 shared 相加、小批次免排序条件、第二次 GEMM 配对回读，以及 SiLU/量化融合条件和 CUDA FP32 中间值。对云端占位文件使用同版本 arXiv HTML 或同 commit 上游文件，原件未改动。
+
+独立核对配对索引 `[1,5]/[2,4]/[0,3]`、补齐后12行、固定选集的 gate/专家误差展开和8/128选择比例。按正文复述时，论文版本与实现配置、选择分数与输出 gate、配对行与 token 行、scale 与 rho 的作用位置均可接通；本批互链关系已核。两页链接检查23项与本轮差异空白检查通过。
+
+本次未加载模型或执行 CUDA，未重核全部 loader、factory、调优配置、CUDA 分派/归约变体、发布说明与其 PR、其他并行分支或全部存量链接目标。来源表的历史核读范围不代表本轮逐文件复审。提交：`docs: record batch 10 MoE review and correct reading pointer`，仅基础页与本记录。累计39页中，19页修改正文（含本批一处阅读指向修正），20页确认已有解释充分。
 
 ## 11 · MoE 专家并行（1 页）
 

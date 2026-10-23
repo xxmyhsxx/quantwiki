@@ -13,7 +13,7 @@ sources:
   - raw/papers/2026-09-21/qwen3
   - raw/papers/2026-09-21/deepseek-v3
   - raw/papers/2026-09-21/deepseek-v2
-updated: 2026-10-14
+updated: 2026-10-23
 ---
 
 # MoE 与专家路由：稀疏计算、容量与量化对象
@@ -62,7 +62,7 @@ V3配置为61层、隐藏维7168，前3层FFN稠密，其余58层为MoE；每个
 
 “Auxiliary-loss-free”针对主要whole-batch平衡机制，V3仍以α=$10^{-4}$保留sequence-wise辅助损失，防止单序列极端不均。其$\alpha\sum_i f_iP_i$中，原文$f_i$按**未加bias**的affinity top-k记频率，$P_i$先将所有sigmoid affinity归一化再在序列内取均值；没有展开它与实际biased选集的对应，不能自行改成同一个indicator。小权重辅助项与主bias调整处理不同负载范围，不能称完全没有辅助loss。（§2.1.2、§4.2。）
 
-Node限制按各节点最高$K_r/M$个affinity之和选至多M节点；V3 $K_r=8,M=4$，即每节点最高2项参与评分。原文未说明这个node score是否包含bias；[已核消费端](../../implementation/moe-routing-and-quantized-expert-execution.md#2.%20%E8%B7%AF%E7%94%B1%EF%BC%9A%E7%94%A8%E4%BA%8E%E9%80%89%E4%B8%93%E5%AE%B6%E7%9A%84%E5%88%86%E6%95%B0%E4%B8%8E%E8%BE%93%E5%87%BA%20gate%20%E5%88%86%E5%BC%80)明确使用corrected top-2，仍按源码版本解释。作者报告V3训练/推理均不token-drop，和上文V2训练dropping条件不同。低精度计算与通信另见[FP8训练](../../implementation/deepseek-v3-fp8-training.md)，无需重写V2定义。
+Node限制按各节点最高$K_r/M$个affinity之和选至多M节点；V3 $K_r=8,M=4$，即每节点最高2项参与评分。原文未说明这个node score是否包含bias；[已核消费端](../../implementation/moe-routing-and-quantized-expert-execution.md#2.%20%E8%B7%AF%E7%94%B1%EF%BC%9A%E7%94%A8%E4%BA%8E%E9%80%89%E4%B8%93%E5%AE%B6%E7%9A%84%E5%88%86%E6%95%B0%E4%B8%8E%E8%BE%93%E5%87%BA%20gate%20%E5%88%86%E5%BC%80)明确使用corrected top-2，仍按源码版本解释。作者报告V3训练/推理均不token-drop；V2训练中的dropping及评测条件见下文第3节。低精度计算与通信另见[FP8训练](../../implementation/deepseek-v3-fp8-training.md)，无需重写V2定义。
 
 ### 1.2 Qwen3的128选8与无共享专家
 
