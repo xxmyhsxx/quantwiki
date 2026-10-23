@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–10 批已完成内容审核、必要正文改善和改后阅读复核，共 39/213 页、10/54 批。剩余 174 页、44 批，下一批为11，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–11 批已完成内容审核、必要正文改善和改后阅读复核，共 40/213 页、11/54 批。剩余 173 页、43 批，下一批为12，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -220,7 +220,15 @@ DBW 的成对因子、零位删除、原权重/因子预算、训练分配和实
 
 重点：并行分工、通信与回传的完整关系；长页中通用逻辑和框架特例是否混杂。
 
-- [ ] [MoE 专家并行执行：SGLang/vLLM 的映射、通信与回传](wiki/implementation/moe-expert-parallel-execution.md)
+- [x] [MoE 专家并行执行：SGLang/vLLM 的映射、通信与回传](wiki/implementation/moe-expert-parallel-execution.md)
+
+改善与复核（2026-10-23）：完整阅读长页，保留已清楚的框架分支、布局和生命周期解释。在开头补入同一个源 token 选择两个 rank、四个专家的完整往返例子，把 global/local ID、一个接收行对应多个专家配对、normal/HT 本地加权与 LL 回源加权接到同一输出公式。第12节直接从该例推广计数，避免读者到文末才理解行数差异。改后沿“送给谁、算几次、在哪里乘 gate、如何回原行、何时加 shared”重新阅读，数值例与两条实现链相符；明确数学和相同不承诺量化/舍入后逐位一致。
+
+本轮重核 SGLang `2f730e29` 的 normal/LL dispatcher、expected_m、handle/event/hook 状态机、DeepGEMM contiguous 与 EP pre/post、scatter 原子分配及逆索引、FP32 gather；vLLM `568afb3a` 的专家均分/余数/round-robin 映射、HT receiver/global ID 与无权重 combine、LL 原 ID/gate 保存及 Delegate combine、量化复用条件和 AG/RS manager 的 group/变长行归约。复用第10批实际模型调用端与 runner 的 rho/shared 核验。匹配 DeepEP 默认 pin 的 Buffer 接口重核 normal 对齐计数与 LL 的容量、scale shape、返程权重/handle 契约；设备内部去重、传输与舍入的全面复审留给第12批。部分本地源码是占位文件，改读同 commit 上游文件至临时目录，未改 raw。
+
+单页23项链接检查通过；用精确分数核对两 rank 局部和2.5/6、回源和8.5、rho/shared 后18，另核 owner/local 编号、唯一行/专家配对/远端副本计数、expected_m 整除特例及 FP8 scale 载荷。差异空白检查通过。没有运行框架、模型、CUDA 或通信实验；未逐文件重审全部构造/分组选项、masked 设备调度、故障/重叠分支、FlashInfer 历史发布声明及其 PR。来源表的既有核读记录不表示本轮已复审每一项。
+
+提交：`docs: connect batch 11 expert routing and return semantics`，仅本页与本记录。累计40页中，20页修改正文，20页确认已有解释充分。
 
 ## 12 · MoE 通信与矩阵乘实现（3 页）
 

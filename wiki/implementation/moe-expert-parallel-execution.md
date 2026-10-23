@@ -12,7 +12,7 @@ sources:
   - raw/repositories/2026-09-21/vllm
   - raw/repositories/2026-10-07/deepep-sglang
   - raw/repositories/2026-10-07/deepep-vllm
-updated: 2026-10-14
+updated: 2026-10-23
 ---
 
 # MoE 专家并行执行：映射、通信与输出回传
@@ -57,6 +57,17 @@ $$\operatorname{owner}(e)=\lfloor e/L\rfloor,\qquad
 \operatorname{local}(e)=e-L\operatorname{owner}(e).$$
 
 教学例：$E=8,P=2$，全局专家 6 在 rank 1 的参数轴位置为 2；rank 0 的 local 2 则是全局专家 2。当前 rank 的映射返回 `-1` 表示这项不在本地处理，不表示整个 EP 层删除了该专家贡献；对应 owner 仍须负责它。[S2，global-to-local 加载映射][VEP7，`determine_expert_map`]
+
+把这个放置扩成一次完整往返：仅追踪源 rank 0 的一行 $t$，它选中全局专家 `[0,1,6,7]`，gate 依次为 `[1/8,3/8,1/4,1/4]`。假设四个专家输出的某一通道依次为 `[2,6,10,14]`。下表只算该通道，忽略量化和浮点舍入：
+
+| 接收 rank | 全局专家 → 本地 ID | 专家输出乘 gate 后的局部和 |
+| --- | --- | --- |
+| 0 | `[0,1]` → `[0,1]` | $2/8+18/8=2.5$ |
+| 1 | `[6,7]` → `[2,3]` | $10/4+14/4=6$ |
+
+normal/HT 按目的 rank 去重，因此这个 token 在每个目的 rank 对应一个接收行，却各有两个专家计算配对。接收侧算出局部加权和 `2.5` 与 `6`，combine 根据同次 dispatch 的 handle 将它们汇回源 rank 0 的行 $t$，得到 `8.5`。其中 rank 0 的贡献在本地，不应计作跨 rank 网络载荷。SGLang normal 通过 scatter/gather 关联接收行与专家行，vLLM HT 通过配对索引与 top-k 归约完成对应工作。
+
+LL 则按专家组织四个输入副本，返程交付四项未加权专家结果；源端 combine 按原 top-k 槽及 gate 得到同一个数学和 `8.5`。若 $\rho=2$、该通道的 shared 输出为 `1`，最终两条路线都应对应 $1+2\times8.5=18$。真实实现的量化、加权和舍入位置不同，这个例子不承诺逐位一致；它检查的是每项专家贡献只加权一次、结果回到原行、shared 只加一次。下文分别展开这些步骤的源码与布局条件。[S4，normal/LL dispatch 与 combine][S6，EP pre/post][S7，`ep_scatter/ep_gather`][VEP9，GEMM2/归约][VEP14，LL finalize][VEP15，HT finalize]
 
 ## 2. SGLang：固定分支、group 与专家映射
 
@@ -255,7 +266,7 @@ HT/LL 的 P/F 都报告 `output_is_reduced=True`，runner 避免再对 routed ou
 $$\mathcal R_t=\{\operatorname{owner}(e_{t,j}):1\leq j\leq K\},\qquad
 1\leq |\mathcal R_t|\leq\min(K,P).$$
 
-前提是有 $K>0$ 个有效选择且没有模型 dropping。四个专家 `[0,1,6,7]` 在上述连续放置中只覆盖两个 rank。按这个教学记账，一个目的 rank 的唯一 token 计数与专家计算配对数分别是
+前提是有 $K>0$ 个有效选择且没有模型 dropping。第1节的四专家例子只覆盖两个 rank；推广到整批输入，一个目的 rank 的唯一 token 计数与专家计算配对数分别是
 
 $$n_r=\sum_t\mathbf 1\{r\in\mathcal R_t\},\qquad
 m_e=\sum_{t,j}\mathbf 1\{e_{t,j}=e\},\qquad
