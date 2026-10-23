@@ -6,6 +6,7 @@ tags:
   - qat
   - optimization
 sources:
+  - raw/papers/2026-09-21/adaround
   - raw/papers/2026-09-22/lq-nets
   - raw/papers/2026-09-22/lsq-plus
   - raw/papers/2026-09-22/pact
@@ -30,7 +31,7 @@ sources:
   - raw/papers/2026-09-21/integer-only-quantization
   - raw/papers/2026-09-21/multimodal-qat
   - raw/repositories/2026-09-21/qslaw
-updated: 2026-10-13
+updated: 2026-10-23
 ---
 
 # PTQ、QAT 与代理梯度
@@ -126,7 +127,7 @@ $$
 
 代理规则应核对到具体计算节点。OmniQuant 官方 commit `feffe8ea87d80f7bb57b6e25e7cff9dc950fcc14` 的 `quantize/quantizer.py:round_ste` 使用 `(round(x)-x).detach()+x`，前向仍取整，反向近似为恒等；权重零点却使用普通 `.round()`，其梯度为零。其学习步长来自 sigmoid 强度与当前权重极值的组合，不是直接套用一个独立可训练步长。不能把“使用 STE”扩写成所有离散节点都使用同一种反向规则。
 
-代理梯度的选择并非无关紧要。[AdaRound](../../methods/adaround.md) 在同一局部重构目标上比较过直通估计器与带显式正则的软松弛，前者精度为 66.63、后者为 68.60（ResNet18，ImageNet），作者把差距归因于 STE 的有偏梯度限制了受限空间中的优化；[BRECQ](../../methods/brecq.md) 则指出激活无法使用舍入式参数化，因为它们随输入变化，只能学习步长。两处都说明：代理规则要与被代理的离散结构匹配，不能只看反向是否可计算。
+代理梯度的选择并非无关紧要。[AdaRound](../../methods/adaround.md) 在同一局部重构目标上比较过直通估计器与带显式正则的软松弛，前者为 66.63%、后者为 68.60%（arXiv:2004.10568v2 表 5：ResNet18 全网逐层对称 W4、激活 FP32，ImageNet 验证集 top-1，5 次均值），作者把差距归因于 STE 的有偏梯度限制了受限空间中的优化；[BRECQ](../../methods/brecq.md) 则指出激活无法使用舍入式参数化，因为它们随输入变化，只能学习步长。两处都说明：代理规则要与被代理的离散结构匹配，不能只看反向是否可计算。
 
 [SignRound](../../methods/signround.md)则把梯度的sign用于舍入偏移与裁剪参数的有限步更新：离散节点怎样产生代理梯度，与优化器怎样使用该梯度，是两层选择。其v5算法1给出 `loss.backward()` 和SignSGD更新，未展开round/裁剪/零点的反向规则，不能从“梯度取符号”推出硬round可微或作者使用了某个确定STE实现。（§3，式3–6、算法1。）
 
