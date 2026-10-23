@@ -9,18 +9,20 @@ tags:
 sources:
   - raw/repositories/2026-09-21/aqlm
   - raw/papers/2026-09-22/pv-tuning
-updated: 2026-10-12
+updated: 2026-10-23
 ---
 
 # AQLM 的 PV 微调：梯度、选码目标与权重写回
 
-本页核读 **Vahe1994/AQLM `e79a896ed6656fe4ed06193d42d004e7d0bbdbb2`** 的根目录 `finetune.py` 到 PV 优化器、L2 选码及权重写回。它说明 [PV-Tuning](../methods/pv-tuning.md) 如何使用一份恢复权重梯度，同时训练连续表示参数并构造离散选码目标。源码 README 已记录 PV 分支合并；本快照与论文 arXiv:2405.14852v2 分别保留身份，不视为论文每张表的精确运行版本。
+AQLM 的 [PV 微调](../methods/pv-tuning.md) 用浮点教师指导已量化学生恢复输出分布。一次反向计算得到稠密权重梯度，随后分成两种更新：P 更新码本中心、尺度等连续参数；V 根据梯度产生的目标权重重新选择整数索引。新表示再解码写回学生，供下一步训练。
+
+本页核读 **Vahe1994/AQLM `e79a896ed6656fe4ed06193d42d004e7d0bbdbb2`** 的根目录 `finetune.py` 到 PV 优化器、L2 选码及权重写回。源码 README 已记录 PV 分支合并；本快照与论文 arXiv:2405.14852v2 分别保留身份，不视为论文每张表的精确运行版本。
 
 范围是已加载 AQLM 权重后的单码本/两码本 PV 主链，以及数据分块、KL、优化器和保存接口。本页依据静态代码与教学算例，未运行模型、分布式通信或性能测试。原始激活感知校准、条件转换与所选 CUDA 2×8 前向读取另由[校准与推理实现页](aqlm-calibration-export-and-inference.md)承接；全部加载适配器、其他后端与分布式组合仍未完整核读。
 
 ## 1. 真正进入 PV 的条件与三份状态
 
-`main` 实际以 `update_codes and not force_dequantize` 选择 PV 分支。常规用法打开 `update_codes`，并按需打开中心/尺度和未量化参数训练。两个开关 `update_codes` 与 `force_dequantize` 同时打开会进入 P-only 优化器，而后者明确拒绝 `update_codes`；不能照后者的 help 文字推断该组合会正常做 PV。
+`main` 以 `update_codes and not force_dequantize` 选择 PV 分支：打开整数选码更新，并按需启用中心/尺度和未量化参数训练。教师与学生接收同一批 token，学生匹配教师的词表概率；因此训练不需要另设 next-token 硬标签。具体 KL 归约与数据分块见第7节。
 
 `load_student_model` 先把权重载入为 `QuantizedWeight`。PV 分支经 `create_dequantized_model` 把相应层替换为普通 `nn.Linear`，同时保留名字到量化对象的映射。这形成三种不同职责的状态：
 
@@ -31,6 +33,8 @@ updated: 2026-10-12
 | 可选连续缓冲 $B^k$ | 与完整权重同形状，用于跨步积累未能被量化表示吸收的位移 | Adam类更新，再按 `delta_decay` 向恢复权重收缩 |
 
 `ParameterRole` 分别管理普通未量化参数、量化表示的连续参数、整张反量化权重或STE缓冲。整数码不参与普通梯度下降。未量化参数可以不加入优化器，却仍需传播梯度；没有更新某类参数，不等于没有对应前后向计算。
+
+这里前向与反向使用稠密恢复权重，量化对象则保存码本、尺度和索引。连续缓冲只帮助跨步积累更新，不直接替代学生前向权重；下一节说明表示怎样解码，第3节再说明三份状态怎样随一次更新变化。
 
 ## 2. 格式、尺度与训练存储不是同一个位宽
 
@@ -149,6 +153,8 @@ $$
 | beam size | 1 | 5 | AQLM消融为8 |
 
 README 示例显式开启三类参数训练、LAMB和debias；三个训练开关默认均未开启，默认参数并不是可以直接重现论文的完整配方。`code_selection_temperature` 虽被CLI解析，`create_pv_optimizer` 没将它转交构造器，实际仍用默认0；不能因存在参数说明就认为该入口启用了随机组选择。
+
+开关组合也有限制：同时打开 `update_codes` 与 `force_dequantize` 会进入 P-only 优化器，而后者明确拒绝 `update_codes`。因此该组合不能正常执行 PV，不能只按 `force_dequantize` 的 help 文字选用。
 
 源码还保留与执行协议有关的边界：训练循环 `batch_index <= microbatches_since_epoch_start` 在初始计数0时跳过首批；PPL分块条件使用严格的 `start + seqlen < total_length`，整除时也排除末个完整块。保存接口没有承诺未完成累积梯度与随机状态的逐位恢复。
 

@@ -9,12 +9,14 @@ tags:
 sources:
   - raw/repositories/2026-09-21/atom
   - raw/papers/2026-09-21/atom
-updated: 2026-10-12
+updated: 2026-10-23
 ---
 
 # Atom 的混合整数 GEMM 与分页 KV 读取
 
-固定作者快照 7e3618b1a7a7c86e1c93cc909b1510c046d76ac6 包含质量模拟、原生整数扩展和服务基准。三者有共同设计，但并未在所选路径中形成“同一真实权重、同一网格、同一缓存”的完整闭环。本页静态追踪Llama质量入口与native 7B形状：输入4096、FFN 11008、头维128、group/keeper均128。没有导入上游、编译或运行GPU；其他模型/格式、全部内存同步及边界形状未全面核查。论文机制与测量条件见 [Atom](../methods/atom.md)。
+Atom 的整数线性层把输入分成两部分：多数通道使用 INT4，连续尾部的离群通道使用 INT8。内核分别计算整数部分和，按组恢复尺度，再合成浮点输出；注意力则从分页缓存读取压缩 K/V，边解码边计算。论文机制与测量条件见 [Atom](../methods/atom.md)。
+
+作者快照 `7e3618b1a7a7c86e1c93cc909b1510c046d76ac6` 分别提供质量模拟、原生整数扩展和服务基准。本页先解释各自的数据流，再比较它们的网格与缓存差异；所读路径尚未把质量脚本的真实权重直接接到效率模型。核对范围为 Llama 质量入口与原生 7B 形状：输入宽度 4096、FFN 宽度 11008、头维 128、量化组长与高精度尾部（keeper）均为 128。没有导入上游、编译或运行 GPU；其他模型、格式、全部内存同步及边界形状未全面核查。
 
 ## 1. 校准选择原通道，重排仍保持浮点乘积
 
@@ -34,19 +36,28 @@ quant.py的激活/RTN对称INT4采用 $s=\max|x|/7$（另含裁剪与下限）�
 
 ## 3. native GEMM的表示、尺度和累加
 
-setup.py将punica_ops.cc、RMSNorm/Reorder、整数GEMM和FlashInfer适配编译为扩展。LinearInt4保存普通uint8载荷（每字节两码）、INT8 keeper、两套FP16尺度；这里weight是torch.empty创建的参数，所选效率模型没有加载质量脚本生成的量化权重。
+原生线性层接收两组激活编码及其尺度，读取同样分成普通区和 keeper 尾部的权重，最终输出 FP16。`LinearInt4` 保存普通 UINT8 载荷（每字节两个 INT4 码）、INT8 keeper 和两套 FP16 尺度。所选效率模型用 `torch.empty` 创建权重参数，没有加载质量脚本生成的量化权重。`setup.py` 将 `punica_ops.cc`、RMSNorm/Reorder、整数 GEMM 和 FlashInfer 适配编译为扩展。
 
-Python返回的激活tuple包含尾部INT8、普通packed INT4及各自尺度。C++的RMSNorm/Reorder入口选择group128/hidden4096，Activate入口选择FFN 11008。Reorder.cu按索引搬运，普通/尾部步长分别为max/7和max/127；尺度通过scale_index的复制/对齐布局供MMA读取。所读native Reorder段没有模拟脚本的0.9裁剪，不能把接口名相同当作网格一致。RMSNorm主体用FP32平方和与rsqrt，再衔接重排/量化。
+输入到输出按以下顺序衔接：
 
-DenseLayerGEMM_i4.cu采用group128；普通路径的MMA为m16n8k64.s32.s4.s4，keeper为m16n8k32.s32.s8.s8。每个归约组得到INT32部分和后，dequant读取两侧FP16尺度，通过__hmul2得到**FP16舍入后的尺度乘积**，转FP32乘整数部分和并加入float accumulator，然后清空INT32部分和；最终输出FP16。论文图8描述FP16恢复/相加，所选代码的跨组累加器实际为FP32，二者需分别记录。（dequant及group循环、keeper分支。）
+1. **归一化并按固定索引搬运激活。** RMSNorm 用 FP32 求平方和与倒平方根。C++ 的 RMSNorm/Reorder 入口选择组长 128、宽度 4096；Activate 入口选择 FFN 宽度 11008。
+2. **分别编码普通区与尾部。** `Reorder.cu` 对两部分分别采用 `max/7` 和 `max/127` 的步长。Python 返回的 tuple 包含打包 INT4、尾部 INT8 及各自尺度；`scale_index` 对尺度作复制和对齐，供矩阵乘读取。所读段没有质量模拟中的 0.9 裁剪，两条路径的网格因此不能直接视为相同。
+3. **按组形成整数部分和。** `DenseLayerGEMM_i4.cu` 使用组长 128；普通区调用 `m16n8k64.s32.s4.s4`，尾部调用 `m16n8k32.s32.s8.s8`，均得到 INT32 部分和。
+4. **恢复每组尺度，再跨组相加。** `dequant` 读取权重与激活的 FP16 尺度，用 `__hmul2` 得到 FP16 舍入后的乘积，再转 FP32、乘整数部分和并加入 FP32 累加器。随后清空 INT32 部分和，继续下一组，最终写出 FP16。
+
+因此，尺度乘积有一次 FP16 舍入，而跨组求和使用 FP32。论文图 8 描述 FP16 恢复/相加，所选代码的精度顺序应按上述 `dequant`、group 循环及 keeper 分支解释。
 
 尺度复制、padding、普通/尾部buffer和输出都占空间。论文4.25 bit元素预算不等于LinearInt4全部容器的实际占用；weight_channel_group=2的模拟布局也不能无需转换就交给native尺度读取。分组恢复的数学位置见[归约维分组](quantized-matmul-scaling-execution.md#1.1%20%E5%BD%92%E7%BA%A6%E7%BB%B4%E5%88%86%E7%BB%84%E4%B8%BA%E4%BB%80%E4%B9%88%E8%A6%81%E5%9C%A8%E7%B4%AF%E5%8A%A0%E9%80%94%E4%B8%AD%E6%81%A2%E5%A4%8D%E5%B0%BA%E5%BA%A6)。
 
 ## 4. 输出INT4与KV的zero-point不是整数零点
 
-K/V投影调用dense_layer_gemm_i4_o4，输出为uint8及每128输出元素一对FP16参数。需要区分非对称网格的意图与这个快照的实际统计：local_max_min对abs(y)取极值，得到 $M=\max|y|$、$m=\min|y|$；输出段据此令 $s=(M-m)/15$、$z=-m$，却对**原有符号**的y编码 $\operatorname{round}((y+z)/s)$，转int8后用&0xf装入nibble。&0xf是低位截取，不是超范围值的饱和clamp；这并非通常先统计原值min/max的非对称量化。（helper及输出段732/749–771行。）
+K/V 投影调用 `dense_layer_gemm_i4_o4`，把输出写成 UINT8 载荷，并为每 128 个输出元素保存一对 FP16 参数。理解这一格式，需要连着看统计、编码和读取三步：
 
-写入half2的是 $(s,z)$；$z$仍是**实数偏移**，读取公式为 $\widehat y=qs-z$，并非 $s(q-z_{\rm int})$。读取语义不证明写入网格与浮点值范围匹配。
+1. `local_max_min` 对 `abs(y)` 取极值，得到 $M=\max|y|$、$m=\min|y|$，再设 $s=(M-m)/15$、$z=-m$。
+2. 编码却使用保留原符号的 $y$，计算 $\operatorname{round}((y+z)/s)$，转为 INT8 后用 `&0xf` 取低四位装入 nibble。取低位不等于把越界值饱和到合法端点。
+3. 参数以 `half2` 保存 $(s,z)$；读取时按 $\widehat y=qs-z$ 解码。这里 $z$ 是实数偏移，不是 $s(q-z_{\rm int})$ 中的整数零点。
+
+这三步显示，统计使用绝对值，编码使用原值，二者的范围可能不匹配；仅核对解码公式还不足以确认整个网格正确。（helper 及输出段 732、749–771 行。）
 
 模拟KV先舍入整数零点，native则先用浮点s/z编码、再将参数写为FP16，两条路径有统计、网格及参数舍入差异。所读native输出量化与Reorder段没有显式零范围下限处理；模拟含1e-5下限。abs范围与原值编码不匹配，以及常量组/负值边界均未运行；保留静态差异，不能据此断言作者运行失败或声称这些接口完全等价。
 

@@ -9,14 +9,14 @@ tags:
 sources:
   - raw/repositories/2026-09-21/resq
   - raw/papers/2026-09-21/resq
-updated: 2026-10-12
+updated: 2026-10-23
 ---
 
 # ResQ 实现：未中心化基底、权重融合与浮点模拟量化
 
-固定 project-resq（`https://github.com/utkarsh-dmx/project-resq/tree/cb87d0d059455858daaa66f7410da4afebee978a`） 提供基底生成、旋转融合、浮点模拟量化和模型评测。这里核读 Llama、`rotate_mode=resq`、`rotation_granularity=full_shared`、高精度比例0.125、低精度附加比例0、非训练旋转、`config.pretraining_tp=1` 的主链，并追踪按头K量化及选定eager attention缓存调用；不代表全部模型、attention后端、TP切片或训练分支已核验。没有导入、安装或执行上游。
+固定 project-resq 提供从校准到质量评测的四步流程：用浮点模型收集激活二阶统计，生成高/低精度子空间的基底；把配对变换融合到权重；用浮点张量模拟不同位宽的舍入误差；最后评测模型。输出是基底文件、变换后的模型参数和可选保存的模拟量化模型，尚不是论文性能实验所用的整数部署产物。[方法页](../methods/resq.md)解释子空间混合精度与原文证明问题，本页沿这些产物的生成和使用顺序展开。
 
-[方法页](../methods/resq.md)解释子空间混合精度与原文证明问题。本页回答：统计量来自什么前向，所选基底怎样进入权重，量化后的对象怎样保存和被消费，以及论文性能实现是否在快照中。
+代码固定为 `cb87d0d059455858daaa66f7410da4afebee978a`（`https://github.com/utkarsh-dmx/project-resq/tree/cb87d0d059455858daaa66f7410da4afebee978a`）。所读主链为 Llama、`rotate_mode=resq`、`rotation_granularity=full_shared`、高精度比例0.125、低精度附加比例0、非训练旋转、`config.pretraining_tp=1`；缓存部分限定为按头K量化及所选eager attention调用。其他模型、attention后端、TP切片和训练分支未完整核验，没有导入、安装或执行上游。
 
 ## 1. 示例命令与论文配置需要分开
 
@@ -56,11 +56,17 @@ down权重预先变换，wrapper在线执行完整Hadamard后再量化；由于�
 
 ## 5. RoPE之后的Q/K与浮点缓存
 
-`ptq_model` 对 `k_bits<16` 在RoPE函数调用后加wrapper，pre-RoPE路径明确未实现。所选ResQ加载每层key_pos基底与头内分组旋转，先用8-bit权重量化器模拟量化 $U_C$。wrapper执行原RoPE，再对Q和K分别做8-bit输入模拟量化、乘该浮点恢复矩阵，最后仅K做头内4/8-bit混合模拟量化并返回浮点tensor。
+`ptq_model` 在 `k_bits<16` 时包装RoPE函数，将量化和变换插入Q/K投影与缓存写入之间；pre-RoPE路径明确未实现。初始化时，它加载每层的key_pos基底和头内分组旋转，用8-bit权重量化器得到 $U_C$ 的浮点恢复矩阵。每次前向依次执行：
+
+1. 对Q/K执行原RoPE，再分别模拟8-bit输入量化。
+2. 将两者乘以准备好的 $U_C$ 恢复矩阵，得到变换坐标中的Q/K。
+3. 仅对K追加头内4/8-bit混合模拟量化，返回浮点Q/K张量，供后续缓存和注意力使用。
 
 因此，Q返回的dtype保持模型浮点dtype，并不意味着Q数值未经量化；量化后的 $U_C$ 也不再严格正交，点积恒等式只描述移除这些量化时的参考计算。头维须为二次幂，所选K分组须等于头维；全token跨头分组和其他模型/后端的wrapper消费未全部核查。
 
-在所选 `modeling_llama_2.py::LlamaAttention.forward` 的 `pretraining_tp=1` 模块调用链，Q/K完成RoPE wrapper后，K与V交给 `past_key_value.update`，再做GQA的 `repeat_kv`、浮点attention和o输入重排。V已在V投影的输出wrapper里模拟量化。`pretraining_tp>1` 的权重切片/`F.linear` 分支绕过q/k/v与o wrapper，MLP也有切片旁路，不能照用本页的wrapper消费结论；该分支未完整核查。这里未建立packed缓存writer、字节布局、尺度持久化与读取内核链；不能将“KV=4”质量模拟当成已实现4-bit物理KV cache。该文件也提供FlashAttention2/SDPA分派，本页不把所选eager链当成所有默认执行后端。
+在所选 `modeling_llama_2.py::LlamaAttention.forward` 的 `pretraining_tp=1` 路径中，V先在V投影的输出wrapper里模拟量化。随后，RoPE wrapper返回的K与该V一起交给 `past_key_value.update`，再通过GQA的 `repeat_kv` 扩展到查询头，进入浮点attention，最后按第3节的顺序重排o投影输入。因此缓存和注意力消费的是已经带有量化误差的浮点值。
+
+这一链没有建立packed缓存写入、字节布局、尺度持久化与读取内核，“KV=4”在这里说明质量模拟的位宽，不能证明物理cache已占4 bit。`pretraining_tp>1` 的权重切片/`F.linear` 分支会绕过q/k/v与o wrapper，MLP也有切片旁路；该分支未完整核查。文件还提供FlashAttention2/SDPA分派，所选eager链的结论不覆盖所有后端。
 
 ## 6. 与论文性能结果的断点
 

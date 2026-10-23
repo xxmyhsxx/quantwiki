@@ -53,7 +53,7 @@ $$\mathbf H=\begin{pmatrix}1&0.5\\0.5&1\end{pmatrix},\qquad \Delta\vec w^{\maths
 
 ## 3. 从任务 Hessian 到逐层重构
 
-直接优化上面的二次型有两处障碍：完整 Hessian 在中等规模的层上就存在计算与内存问题；而且它是一个 QUBO 形式的 NP 难问题，解的复杂度随变量数迅速上升。论文用两次近似把问题落到可解的形式（论文 §3.1–3.2）：
+直接优化上面的二次型有两处障碍：完整 Hessian 在中等规模的层上就需要大量计算与内存；每个权重又只有向上或向下两个选择，组合起来是二次无约束二元优化（QUBO），一般求解属于 NP 难问题。论文用两次近似降低 Hessian 的计算成本，再用第 4 节的连续松弛处理离散选码（论文 §3.1–3.2）：
 
 **利用 Kronecker 结构。** 同一全连接层内两个权重的二阶导可写成
 
@@ -71,7 +71,7 @@ $$\arg\min_{\Delta \mathbf W^{(\ell)}_{k,:}}\ \mathbb E\left[\left(\Delta \mathb
 
 ## 4. 松弛与正则
 
-逐层 MSE 仍是 NP 难的离散问题，论文用连续变量松弛（论文 §3.3）：
+逐层 MSE 仍要同时选择许多权重的舍入方向。论文为每个权重引入一个连续辅助变量 $V_{i,j}$，通过 $h(V_{i,j})\in[0,1]$ 表示从向下网格点走向向上网格点的程度：0 对应向下舍入，1 对应向上舍入，中间值仅用于优化。固定原权重与网格，学习的是这些辅助变量（论文 §3.3）：
 
 $$\arg\min_{\mathbf V}\ \left\|\mathbf W\vec x-\widetilde{\mathbf W}\vec x\right\|^2_F+\lambda f_{\mathrm{reg}}(\mathbf V),\qquad
 \widetilde{\mathbf W}=s\cdot\mathrm{clip}\left(\left\lfloor\frac{\mathbf W}{s}\right\rfloor+h(\mathbf V),n,p\right).$$

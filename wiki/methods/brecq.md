@@ -13,7 +13,7 @@ updated: 2026-10-23
 
 # BRECQ：块级重构与二阶误差的粒度选择
 
-低位宽下，逐层输出重构未必能充分控制整网误差。BRECQ 比较一层、一个基本模块（block）、一个 stage 和整个网络四种重构粒度，以二阶代理解释层间依赖，并在少样本实验中选择块级重构。
+BRECQ 用少量校准数据逐块调整量化结果，使每个量化块的输出接近浮点参考。它在残差块等基本模块内优化权重的舍入决策，启用激活量化时也学习激活步长，并用输出梯度的平方给重构误差加权。块级目标保留块内层间依赖，又把优化范围限制在局部，缓解少样本下整网重构的过拟合风险。论文通过逐层、块级、stage级和整网四种粒度的对照选择这一方案。
 
 本页依据 BRECQ: Pushing the Limit of Post-Training Quantization by Block Reconstruction（arXiv:2102.05426v2，ICLR 2021，下称论文；既有研读覆盖全文，结果表已按作者 TeX 核对）。所有数字均为作者报告，未在本项目复现。
 
@@ -25,15 +25,15 @@ updated: 2026-10-23
 
 ## 2. 二阶误差的两个极端
 
-论文先用 Gauss–Newton 近似，把参数空间的二阶误差转换到网络输出。链式求导给出
+论文先用 Gauss–Newton 近似，把参数扰动造成的损失变化转写为输出误差。令 $\theta$ 为网络参数，$z$ 为网络输出，$J=\partial z/\partial\theta$ 为输出对参数的 Jacobian；$H^{(\theta)}$ 和 $H^{(z)}$ 分别表示损失对参数和输出的 Hessian。链式求导给出
 
 $$H^{(\theta)}=J^{\mathsf T}H^{(z)}J+\sum_k\frac{\partial L}{\partial z_k}\nabla_\theta^2 z_k.$$
 
-这里 $z$ 是网络输出。忽略后一项才得到下面的近似；参数梯度 $J^{\mathsf T}\nabla_zL$ 接近零，本身不保证输出梯度或被忽略项小。论文 §3.1 用收敛后的输出梯度较小来支持这一步，属于额外近似条件。
+忽略后一项才得到下面的近似；参数梯度 $J^{\mathsf T}\nabla_zL$ 接近零，本身不保证输出梯度或被忽略项小。论文 §3.1 用收敛后的输出梯度较小来支持这一步，属于额外近似条件。
 
 $$\mathbf H^{(\theta)}\approx\mathbf G^{(\theta)}=\mathbf J_{\vec z^{(n)}}(\theta)^{\mathsf T}\mathbf H^{(\vec z^{(n)})}\mathbf J_{\vec z^{(n)}}(\theta),$$
 
-其中 $\vec z^{(n)}$ 是网络输出、$\mathbf J$ 是输出对参数的 Jacobian。利用 $\Delta\vec z^{(n)}\approx\mathbf J\Delta\theta$，论文证明（附录给出完整推导）
+下标 $n$ 指网络最终输出。利用 $\Delta\vec z^{(n)}\approx\mathbf J\Delta\theta$，论文进一步得到以下代理目标（附录给出完整推导）：
 
 $$\arg\min_{\widehat\theta}\Delta\theta^{\mathsf T}\overline{\mathbf H}^{(\theta)}\Delta\theta\approx\arg\min_{\widehat\theta}\mathbb E\left[\Delta\vec z^{(n),\mathsf T}\mathbf H^{(\vec z^{(n)})}\Delta\vec z^{(n)}\right].$$
 
@@ -65,7 +65,7 @@ $$\arg\min_{\widehat\theta}\Delta\theta^{\mathsf T}\overline{\mathbf H}^{(\theta
 
 ## 4. 预激活 Hessian 的近似
 
-块级重构仍然需要块之后的信息，即预激活 Hessian $\mathbf H^{(\vec z^{(\ell)})}$。AdaRound 假设它是常数对角（$c\cdot\mathbf I$），目标退化为输出变化的平方范数。BRECQ 改用对角 Fisher 信息矩阵：
+块级重构仍然需要块之后的信息，即预激活 Hessian $\mathbf H^{(\vec z^{(\ell)})}$。AdaRound 假设它是常数对角（$c\cdot\mathbf I$），目标退化为输出变化的平方范数。BRECQ 改用对角 Fisher 信息矩阵（FIM）：
 
 $$\overline{\mathbf F}^{(\theta)}=\mathbb E\left[\nabla_\theta\log p_\theta(y|x)\nabla_\theta\log p_\theta(y|x)^{\mathsf T}\right],$$
 
@@ -77,13 +77,15 @@ $$\min_{\widehat{\mathbf w}}\ \mathbb E\left[\Delta\vec z^{(\ell),\mathsf T}\mat
 
 ## 5. 算法与实现
 
+对一个待量化的块，先准备校准输入和浮点参考输出，再以第4节的加权输出误差评价量化结果。块内的两类参数分工不同：舍入变量改变固定权重选哪个网格点，激活步长改变输入相关张量的量化网格。两者都由当前块的重构目标决定，完成该块后继续处理后续单元。
+
 **权重侧用自适应舍入。** 论文直接沿用 [AdaRound](adaround.md) 的做法：权重先向下取整，再由可学习变量经 sigmoid 决定是否进位，配合退火的正则项迫使变量收敛到 0 或 1。BRECQ 的增量在于把它放在块级目标与 FIM 加权之下。
 
 **激活侧学习步长。** 激活随输入变化，BRECQ 选择学习每层激活量化器的步长，而权重侧为每个固定权重学习舍入变量。激活步长使用 [LSQ](lsq.md) 式代理梯度：未饱和区的梯度取决于舍入残差，饱和区的梯度由量化端点决定。BRECQ 用块重构目标联合更新块内的激活步长。
 
-**实现设置（论文实现细节一节）：** 校准集为 ImageNet 中 1024 张 224×224 图像；量化前把 BN 折叠进卷积并冻结统计量；Adam 优化，舍入变量学习率 $10^{-3}$、激活步长学习率 $4\times10^{-5}$，每个块迭代 $2\times10^{4}$ 次、batch size 32；不使用 LSQ 的步长梯度缩放。不属于任何块的层（第一个卷积、最后一个全连接，以及 MobileNetV2 的最后一个卷积）退回逐层重构。重构后把每层的敏感度与硬件性能存进查找表，2 bit 时额外保存块内敏感度。
+**实现设置（论文实现细节一节）。** 校准集为 ImageNet 中 1024 张 224×224 图像；量化前把 BN 折叠进卷积并冻结统计量。每个块用 Adam 迭代 $2\times10^{4}$ 次、batch size 32；舍入变量学习率为 $10^{-3}$，激活步长学习率为 $4\times10^{-5}$，不使用 LSQ 的步长梯度缩放。不属于任何块的层退回逐层重构，包括第一个卷积、最后一个全连接，以及 MobileNetV2 的最后一个卷积。
 
-**混合精度。** 论文用遗传算法在查找表上搜索满足时延或体积约束的位宽配置：种群 50、进化 100 代、变异概率 0.1，通常约 3 秒完成；候选位宽为 2、4、8 bit。硬件性能来自自研的精度可变加速器模拟器（周期级仿真）与移动 ARM CPU 上的低位宽 GEMM 实现，后者在 Raspberry Pi 3B 上验证。
+**混合精度是重构之后的配置搜索。** 重构后，把每层的敏感度与硬件性能存进查找表，2 bit 时额外保存块内敏感度。论文再用遗传算法，从2、4、8 bit候选中搜索满足时延或体积约束的配置：种群 50、进化 100 代、变异概率 0.1，通常约 3 秒完成。硬件性能来自自研的精度可变加速器模拟器（周期级仿真）与移动 ARM CPU 上的低位宽 GEMM 实现，后者在 Raspberry Pi 3B 上验证。
 
 ## 6. 实验
 

@@ -8,16 +8,18 @@ tags:
   - memory
 sources:
   - raw/papers/2026-09-21/coopq
-updated: 2026-10-12
+updated: 2026-10-23
 ---
 
 # CoopQ：联合量化的边际贡献、交互代理与预算求解
 
 CoopQ 给 Transformer 层选择2或4 bit。它先沿随机顺序把层逐个从4降到2，观察当前其他层状态下的最终语言模型损失，再用平均边际量与协方差构建二次代理，在内存约束下求分配。主要增量是把联合量化状态纳入评分；它并未实际计算完整 Hessian，也没有证明代理最优等于模型质量最优。本文依据固定论文 v2（`https://arxiv.org/abs/2509.15455v2`），没有核作者实现或运行模型/GPU。
 
-与[CMPQ](cmpq.md)按输入通道范数分配不同，CoopQ 的玩家是整层、评分来自模型 NLL，代价是重复整模型评价。[公共混合精度页](../theory/mixed-precision-allocation.md#10.%20%E8%81%94%E5%90%88%E9%87%8F%E5%8C%96%E7%9A%84%E8%BE%B9%E9%99%85%E8%B4%A1%E7%8C%AE%E4%B8%8E%E4%BA%A4%E4%BA%92%E4%BB%A3%E7%90%86)解释边际量、协方差和真实交互为何不能等同。
+与[CMPQ](cmpq.md)按输入通道范数分配不同，CoopQ 每次改变一整个 Transformer 层的精度，以模型负对数似然（NLL，越小越好）测量影响；博弈表述中的一个“玩家”就是一层。它需要反复评价模型，换来同一层在不同联合量化状态下的记录。[公共混合精度页](../theory/mixed-precision-allocation.md#10.%20%E8%81%94%E5%90%88%E9%87%8F%E5%8C%96%E7%9A%84%E8%BE%B9%E9%99%85%E8%B4%A1%E7%8C%AE%E4%B8%8E%E4%BA%A4%E4%BA%92%E4%BB%A3%E7%90%86)解释边际量、协方差和真实交互为何不能等同。
 
 ## 1. SPQE 怎样得到层的边际量
+
+SPQE 是产生这些评分记录的步骤。每次随机排列层的顺序，从全4-bit模型开始，逐层降到2 bit，并记录每次降位前后的NLL差。重复多次后，同一层会在不同的先后顺序中被评价：它前面已经降位的层不同，测得的边际影响也可能不同。
 
 设 $T=\{1,\ldots,L\}$，$S\subseteq T$ 为保持4 bit的层，其余为2 bit。论文式3定义 $v(S)$ 为语料上的平均逐 token NLL，而非准确率或越大越好的效用。对排列 $\pi$，从全4开始，依次降低 $\pi_\ell$；$S_\ell$ 与 $S_{\ell+1}=S_\ell\setminus\{\pi_\ell\}$ 是降精度前后保留的高精度层。式5–6为
 
@@ -32,17 +34,28 @@ $$\Delta v_{\pi_\ell}^{(m)}=v(S_\ell)-v(S_{\ell+1}),\qquad
 
 ## 2. 从边际分布到二次代理
 
-把按层对齐的边际量排为 $D\in\mathbb R^{M\times L}$，每行一个排列，均值为 $\hat\phi$。按式8–10，形状一致的记法是
+记录完成后，CoopQ 用两个统计量压缩这些评价结果：每层的平均边际量描述它在随机顺序中的平均影响，层间协方差描述两层的边际量是否随顺序一起变化。后者提供了构造交互项的线索，但并非直接测得两层一起量化的额外损失。
 
-$$C=\frac1M(D-\mathbf1\hat\phi^\top)^\top(D-\mathbf1\hat\phi^\top)\in\mathbb R^{L\times L},\quad
-K=(1-\alpha)C+\alpha\operatorname{Diag}(C),\quad
+把边际量按层对齐，排成 $D\in\mathbb R^{M\times L}$：每行是一个排列，每列始终对应同一层。列均值为 $\hat\phi$，协方差为
+
+$$C=\frac1M(D-\mathbf1\hat\phi^\top)^\top(D-\mathbf1\hat\phi^\top)\in\mathbb R^{L\times L}.$$
+
+论文再缩小非对角项，减弱估计出的层间联系，保留各层自身的波动：
+
+$$K=(1-\alpha)C+\alpha\operatorname{Diag}(C),\qquad
 a_i=\hat\phi_i-\sum_{j\ne i}K_{ij}.$$
 
-这里 $\operatorname{Diag}(C)$ 保留对角元素、清零非对角。原文把 $C$ 的形状写成 $M\times L$，但其乘积及后续层间 $K_{ij}$ 要求 $L\times L$；这是公式形状澄清。主配置 $\alpha=0.5$，只将非对角缩半，不改对角。它用边际量随排列共同变化的协方差代理层间影响；协方差不是 Hessian，也不是严格的 Shapley 交互指标。
+$\operatorname{Diag}(C)$ 保留对角、清零非对角；主配置 $\alpha=0.5$，因此非对角缩半，对角不变。式中$a_i$从平均边际量扣除非对角交互项之和，意图将单层项与交互项分开。令$q_i=1$表示第$i$层用2 bit、$q_i=0$表示4 bit，最终配置评分为
+
+$$F(q)=a^\top q+q^\top Kq.$$
+
+第一项逐层相加，第二项让两层是否同时处于低精度也影响评分；第3节把这个评分交给整数求解器，第4节给出可用预算。以上按论文式8–10整理，仍须保留第1节的NLL符号问题。
+
+**公式与解释的边界。** 原文把$C$的形状写成$M\times L$，但矩阵乘积与层间$K_{ij}$要求$L\times L$。协方差也不是 Hessian 或严格的 Shapley 交互指标；它在这里是经验代理。
 
 原文式7用真 Hessian 定义 $H_{ij}=\nabla^2_{W_i,W_j}\mathcal L$，双重求和却未写通常的 $1/2$。标准二阶展开为 $\Delta\mathcal L\approx\sum_i g_i^\top\epsilon_i+\frac12\sum_{ij}\epsilon_i^\top H_{ij}\epsilon_j$；这是解释交叉项的数学背景，不能直接用来证明 $C$ 与该 Hessian 相等。（式7–10。）
 
-对称 $K$ 下，代理 $F(q)=a^\top q+q^\top Kq$ 的二进制玩家 Shapley 值实际是 $a_i+K_{ii}+\sum_{j\ne i}K_{ij}$。代入论文的 $a_i$ 得 $\hat\phi_i+K_{ii}$，而非严格恢复 $\hat\phi_i$。除非再约定去除对角等处理，式10应理解为经验构造，不是已证明“恰好隔离一阶贡献”。这一代数关系为整理者推导，未据此补造作者实现。
+对称 $K$ 下，$F(q)$的二进制玩家 Shapley 值实际是 $a_i+K_{ii}+\sum_{j\ne i}K_{ij}$。代入论文的 $a_i$ 得 $\hat\phi_i+K_{ii}$，而非严格恢复 $\hat\phi_i$。除非再约定去除对角等处理，式10应理解为经验构造，不是已证明“恰好隔离一阶贡献”。这一代数关系为整理者推导，未据此补造作者实现。
 
 ## 3. 选择变量、线性化与求解保证
 

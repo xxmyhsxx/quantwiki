@@ -39,7 +39,7 @@ updated: 2026-10-23
 
 ## 3. 方法一：逐组权重与逐 token 激活
 
-**逐组权重量化。** 把权重矩阵划分成若干组、每组单独量化，这一想法此前已有（作者引用 Shen 等的 QAT 工作），但论文强调两点不同：按 Ampere 架构的张量核心分块（WMMA tiling）选择分组，使其保持硬件加速性质；以及配套的系统后端。粒度越细精度越好，但元数据与访存代价上升，分组大小因此是硬件约束下的取舍——这与 [均匀量化与分组](../fundamentals/quantization/uniform-quantization-and-groups.md) 中「组越小越贴合局部分布、元数据越多」的关系一致。
+**逐组权重量化。** 把权重矩阵划分成若干组、每组单独量化，这一想法此前已有（作者引用 Shen 等的 QAT 工作）。ZeroQuant 按 Ampere 张量核心的计算分块（WMMA tiling）选择分组，并提供配套后端。缩小共享同一量化网格的权重组，可以更贴合局部分布，同时增加元数据与访存成本，因此组长需要兼顾误差与硬件执行；关系见 [均匀量化与分组](../fundamentals/quantization/uniform-quantization-and-groups.md)。
 
 **逐 token 激活量化。** 对每个 token 动态计算 min–max 范围，而不是用离线校准得到的静态范围。因为范围是实时算出来的，这一方案**不需要激活校准阶段**；论文因此把 INT8 方案的成本记为 0，并称其比标准 PTQ 更便宜。代价是需要额外的归约操作，论文用第 5 节的算子融合把它压掉，并指出：用现成框架直接做逐 token 量化会因数据在计算单元与主存之间来回搬运而变慢。
 
@@ -51,13 +51,9 @@ updated: 2026-10-23
 
 $$\mathcal L_{\mathrm{LKD},k}=\mathrm{MSE}\left(L_k\cdots L_1(\mathbf X)-\widehat L_k\cdots L_1(\mathbf X)\right).$$
 
-论文说明损失也可换成 KL 等其它形式。三条直接推论：
+两条路径共享前层计算，额外的教师权重只需保存当前块；学生训练仍需当前块的梯度、优化器状态及反向所用的中间量。这样降低的是同时训练整网、同时保存完整教师副本的开销，不是消除全部训练内存。论文还说明损失可以换成 KL 等形式。
 
-1. 不需要单独的教师模型，教师用的就是同一批前层，额外显存只有当前这一层；
-2. 优化器状态只覆盖 $L_k$ 的参数，因此十亿级模型的蒸馏在有限 GPU 预算内可行；
-3. 目标只对齐中间层输出、不含标签，因此训练数据可以不是原始训练集。
-
-第 3 条的边界在第 7 节用实验检验。LKD 属于逐块校准路线，但它与 [层输出重构](../theory/layer-reconstruction-second-order-compensation.md) 中其它逐块方法的目标函数不同：这里比较的是同一层原件与量化件在相同输入下的输出，并且会更新该层参数，而不是只做解析补偿。
+当前目标不含任务标签，所以数据可以来自原始训练集之外。输入是否足够有代表性仍需检验，第 7 节给出相应实验。这里的 MSE 是[层输出重构](../theory/layer-reconstruction-second-order-compensation.md)的一种具体配置：教师与量化学生接收相同输入，训练更新当前块参数。与其他逐块方法比较时，要同时看输入路径、优化变量和损失，而不能仅凭“逐层蒸馏”这个名称判断异同。
 
 ## 5. 方法三：把量化开销融进算子
 
@@ -115,7 +111,7 @@ $$\mathcal L_{\mathrm{LKD},k}=\mathrm{MSE}\left(L_k\cdots L_1(\mathbf X)-\wideha
 
 与 [LLM.int8()](llm-int8.md) 同期且目标相同，但机制互补：LLM.int8() 通过把离群维度拆到 16 bit 来保住 8 bit 计算，ZeroQuant 通过更细的量化粒度与可选逐层蒸馏恢复精度，并用后端融合减少细粒度量化的执行开销。其 W4/8 与 20B 保留部分 FP16 激活的配置也属于混合精度，不能把它概括为从不混合精度。两者都要区分激活统计、整数矩阵乘和保留的浮点计算；LLM.int8() 的对象是 FFN 与注意力投影的线性层，并不把注意力函数本身全改成 INT8。
 
-与 [SmoothQuant](smoothquant.md) 的关系有直接的历史联系：SmoothQuant 论文的基线表列出了 ZeroQuant，并说明其自身实现为该基线保留了自注意力输入的 FP16——本页第 7 节的 GPT-NeoX 归因正好解释了这类保留为什么必要。两者的差别在于 SmoothQuant 用等价缩放改变量化难度、不需要额外训练，而 ZeroQuant 用蒸馏更新层参数。
+与 [SmoothQuant](smoothquant.md) 的关系有直接的历史联系：SmoothQuant 论文的基线表列出了 ZeroQuant，并说明其自身实现为该基线保留了自注意力输入的 FP16——本页第 7 节的 GPT-NeoX 归因正好解释了这类保留为什么必要。两者的差别在于 SmoothQuant 用等价缩放改变量化难度，不需要额外训练；ZeroQuant 先改变网格粒度，再按低位宽配置的需要选择是否用 LKD 更新当前块参数。
 
 与 [GPTQ](gptq.md)、[AWQ](awq.md) 相比，ZeroQuant 的主要量化对象包含激活，需处理动态范围、整数累加后的反量化及后继激活量化；第 5 节的 GEMM 融合输出为 FP16。后两者以权重量化为主：GPTQ 做二阶补偿，AWQ 做等价缩放与裁剪。执行侧的分类见 [执行路径](../implementation/quantized-matmul-scaling-execution.md)，位宽组合在部署框架里的表达见 [部署框架与后端支持](../implementation/quantized-llm-deployment-backends.md)。
 

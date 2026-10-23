@@ -7,18 +7,18 @@ tags:
   - calibration
 sources:
   - raw/papers/2026-09-26/quantization-price-prediction
-updated: 2026-09-28
+updated: 2026-10-23
 ---
 
 # Quantization Price：用输出分布代价选择 PTQ 配置
 
-这篇论文研究的是配置选择：将位宽、粒度、量化格式和等价变换视为不同的误差生成器，由浮点模型的下游曲率给误差定价，再在预算内选择配置。它不是新的整数舍入算法，也不要求对每个完整模型都做一次端到端试验。
+Quantization Price 用预测的模型损失选择 PTQ 配置。不同位宽、粒度、格式和等价变换会产生不同的局部误差；方法先测量这些误差，再用浮点模型对误差的敏感程度给它们评分，最后在预算内选配置。这里的“价格”是质量损失的代理值，存储和运行成本另算。已有量化器负责生成候选，选择器无需对每个完整模型组合都做一次端到端试验。
 
 本页依据 arXiv:2609.28270v1，覆盖 §2–4、附录 B 的推导、C–D 的实验与实现说明。与 [CASA](casa.md) 相比，其选择变量不限于位宽，理论起点是浮点到量化模型的 forward KL；但实际实验进一步标量化，不能因此理解为已经完整测得所有候选的方向代价。本次无模型复现、无本地作者代码。
 
 ## 1. 从配置到误差，再到价格
 
-层参考计算为 $z=Wx$。候选 $\alpha$ 必须给出四件事：浮点等价的坐标 $(W(\alpha),x(\alpha))$、有限格式替代 $\widehat W(\alpha)$、合法后端及成本 $\kappa(\alpha)$。有
+层参考计算为 $z=Wx$，其中$x\in\mathbb R^n$、$W\in\mathbb R^{m\times n}$、$z\in\mathbb R^m$。候选 $\alpha$ 必须给出四件事：浮点等价的坐标 $(W(\alpha),x(\alpha))$、有限格式替代 $\widehat W(\alpha)$、合法后端及成本 $\kappa(\alpha)$。有
 
 $$W(\alpha)x(\alpha)=Wx,\qquad
 \Delta(\alpha)=\widehat W(\alpha)-W(\alpha),\quad e_z=\Delta(\alpha)x(\alpha).$$
@@ -28,6 +28,8 @@ $$W(\alpha)x(\alpha)=Wx,\qquad
 $$\Sigma(\alpha)=\Delta(\alpha)C(\alpha)\Delta(\alpha)^\top.$$
 
 原文称其 covariance，但若误差均值非零，它是二阶矩而非中心化协方差；二阶损失需要的正是这个量，不能无依据减去均值项。候选可以先生成局部量化权重，无需组装全部层的组合；因此“部署前预测”不等于完全不生成候选误差。
+
+从这些量到最终配置，有三步：先在浮点模型上估计各层对输出扰动的敏感度，再逐个生成局部候选并计算价格，最后结合候选成本选择配置。敏感度统计可供候选复用；候选误差和成本则随位宽、变换或粒度改变。第2–4节解释完整的曲率价格及其近似，第5节说明实验怎样进一步简化成标量评分，第6节连接预算与评测结果。
 
 ## 2. 为什么 forward KL 没有一阶项
 
@@ -87,6 +89,8 @@ $$\min_P\lambda_{max}(PCP^\top)=(\det C)^{1/n}=\lambda_g,$$
 
 ## 5. trace 价格的成立条件与实际实现差别
 
+完整价格需要知道误差落在哪个输出方向、该方向有多敏感。trace 版本把方向信息压成一个层级标量：用曲率矩阵的迹表示该层总敏感度，再乘候选误差能量。这样更便于缓存和比较，代价是不能再区分同样大小、不同方向的误差。
+
 若候选输入 $C=\sigma^2I$，且输出侧残差矩 $\mathbb E[\Delta\Delta^\top]=\omega I+A$，有
 
 $$\rho=\tfrac12\sigma^2\omega\operatorname{tr}H
@@ -95,12 +99,13 @@ $$\rho=\tfrac12\sigma^2\omega\operatorname{tr}H
 
 候选噪声接近各向同性，为只保留 $\operatorname{tr}H$ 提供充分依据；其他情形需直接检查省略项。“H 接近对角”不等于其对角元素相等。正文式 17–18 用 $\widehat\sigma^2=\operatorname{tr}C/n$、$\widehat\omega=\|\Delta\|_F^2/m$、$\widehat\tau=\operatorname{tr}\widehat H$，缓存 $\widehat\rho=\widehat\sigma^2\widehat\omega\widehat\tau/2$。
 
-附录 D.2 给出的实测流程更具体，也存在需要保留的差别：
+附录 D.2 描述的 Llama 实验按下面的方式计算，而非直接计算完整曲率矩阵：
 
-- Llama 的 $\widehat\tau=\mathbb E\|\nabla_z\ell\|^2$ 由前反向求得，**没有用 Hessian-vector probe**。正文建议 Hutchinson 并非这里的实际执行流程。
-- 若这些梯度来自真实 token 标签，它是经验梯度外积 trace；与参考分布下的 Fisher/GN 相等需要标签采样/期望条件。原文没有足够细节确认该一致性。
-- 变换和粒度候选用 $\widehat\tau\,\mathrm{MSE}(z,\widehat z)/2$，至多 512 个监督 token/层。这保留实际输入作用后的总误差能量，通常不同于正文两个归一化 trace 的乘积；输入与残差近各向同性且归约一致时才对应。
-- 对单层候选，固定 $\widehat\tau>0$ 不改变输出 MSE 排名；下游曲率 trace 的额外作用主要出现在跨层预算权衡。不能仅因评分乘了 trace 就声称单层候选已按输出方向区分。
+1. 在浮点模型上做前向与反向，收集各层输出梯度，得到$\widehat\tau=\mathbb E\|\nabla_z\ell\|^2$。这里没有使用正文建议的 Hessian-vector probe 或 Hutchinson 估计。
+2. 对变换和粒度候选，比较参考输出$z$与候选输出$\widehat z$，用至多512个监督token/层计算MSE。
+3. 以$\widehat\tau\,\mathrm{MSE}(z,\widehat z)/2$评分，再按候选成本选择配置。固定单层且$\widehat\tau>0$时，它与输出MSE给出相同排序；曲率trace主要改变跨层预算的权衡。
+
+这条实际流程还含两项近似。若梯度来自真实token标签，$\widehat\tau$是经验梯度外积的迹，与参考分布下的Fisher/GN一致需要标签采样或期望条件，原文未充分确认。实际输出MSE也通常不同于正文两个归一化trace的乘积；只有输入与残差近各向同性且归约一致时，两种评分才对应。因此实验中的标量评分不能被解释为已测得所有候选的完整方向代价。
 
 ## 6. 预算、协议与证据
 

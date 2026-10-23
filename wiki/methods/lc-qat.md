@@ -8,7 +8,7 @@ tags:
   - weight-quantization
 sources:
   - raw/papers/2026-09-21/lc-qat
-updated: 2026-10-11
+updated: 2026-10-23
 ---
 
 # LC-QAT：仿射整数网格的向量量化训练
@@ -78,7 +78,7 @@ $$
 
 ### 4.1 DGE 的公式与未明确的数值处理
 
-式9–10给出一个区间上的代理
+DGE 是论文为舍入节点设计的反向代理：前向仍使用第 3 节的硬量化 $Q$，反向借助另一个函数 $f$ 的导数传递梯度。式9–10在一个区间内给出
 
 $$
 f(x)=\frac\delta2\left[1+\operatorname{sign}\left(\frac{2x}\delta-1\right)
@@ -86,7 +86,7 @@ f(x)=\frac\delta2\left[1+\operatorname{sign}\left(\frac{2x}\delta-1\right)
 f'(x)=\frac1k\left|\frac{2x}\delta-1\right|^{1/k-1}.
 $$
 
-实验取 $\delta=1,k=5$。在远离区间中点的位置，上式导数可由链式法则得到；$k>1$ 时在 $x=\delta/2$ 发散。区间内 $k\to\infty$ 的值趋于两端阶跃，中点仍为 $\delta/2$；不是处处光滑且有界的梯度。论文以“smooth gradients”解释其稳定性，图5则报告 DGE 比 STE 的训练曲线更稳定；后者是实验观察，不能代替前者的数学条件。
+这里 $x$ 是该区间内的局部坐标，$\delta$ 是区间宽度，$k$ 控制函数靠近阶跃的程度；实验取 $\delta=1,k=5$。区间内 $k\to\infty$ 时，函数值趋于两端阶跃，中点仍为 $\delta/2$。远离中点时，上式导数由链式法则得到；$k>1$ 时，导数在 $x=\delta/2$ 发散。因而论文所称的“smooth gradients”不能理解为处处光滑且有界。图5报告 DGE 比 STE 的训练曲线更稳定，这是实验观察，尚不能说明中点处采用了什么数值处理。
 
 原文未完整交代多个整数区间的局部坐标归一化、中点防发散、clamp 外梯度等实现细节。没有作者实现时，不补写 epsilon 或把它当成真实舍入导数。公共页[代理函数与坐标变换](../fundamentals/quantization/post-training-and-quantization-aware-training.md#3.3%20%E4%BB%A3%E7%90%86%E5%87%BD%E6%95%B0%E5%92%8C%E5%9D%90%E6%A0%87%E5%8F%98%E6%8D%A2%E8%A6%81%E5%88%86%E5%88%AB%E6%A0%B8%E5%AF%B9)给出为何这些条件影响反向的说明。
 

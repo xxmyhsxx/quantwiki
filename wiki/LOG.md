@@ -3,6 +3,12 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-23 · 第29–42批独立表达与结构复核
+
+- 三个独立子代理全文复核66页，修正17页、保留49页；主代理检查改稿和必要上下文。具体范围与判断见项目根目录的 `REVIEW.md`。
+- 主要调整为先讲整体过程、再展开变量与局部计算：补清舍入与反向代理、连续与离散更新、分组恢复与累加、评分与预算求解的关系；将妨碍主线的原文纠错和配置例外移到相应过程之后。保留事实、公式条件与未验证边界。
+- 层重构页的向量扩展移至逐列更新之后，同步GPTVQ、VPTQ和READING的5处入链；69页1601处链接及静态锚点检查通过。项目约定新增大批完成后的独立表达复核要求。无模型、GPU或性能实验，未扩大为全面科学复审。
+
 ## 2026-10-21 · DeepInfer DeepEP combine与shared out_acc数值
 
 - 新增[分段DeepEP与shared out_acc](implementation/deepinfer-moe-combine-paths.md)，核expanded贡献的owner/域BF16部分和、无bias至多两项的BF16 pair bypass/有bias的FP32归约、最高top-k lane去重后按slot递增、shared作为bias_0及wait后延迟设备epilogue；保留项目关闭多次归约的实际条件，不混同库默认值。
