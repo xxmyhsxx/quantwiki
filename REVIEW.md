@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–24 批已完成内容审核、必要正文改善和改后阅读复核，共 81/213 页、24/54 批。全清单剩余 132 页、30 批；用户本次要求接续至第28批，本次目标还剩 12 页、4 批，下一批为25。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–25 批已完成内容审核、必要正文改善和改后阅读复核，共 85/213 页、25/54 批。全清单剩余 128 页、29 批；用户本次要求接续至第28批，本次目标还剩 8 页、3 批，下一批为26。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -485,10 +485,18 @@ GB300 页复用第22批已核PAX commit的 fast.cu `2dfe5e26` 临时归档，未
 
 重点：算子在模型中的作用、数值语义及线程分工，区分必要例子和重复基础。
 
-- [ ] [LayerNorm、RMSNorm 与部分统计：归一化和不变性的条件](wiki/fundamentals/operators/layernorm-rmsnorm-and-partial-statistics.md)
-- [ ] [RMSNorm 的 CUDA 与 Triton 实现：行归约、残差与舍入](wiki/implementation/rmsnorm-cuda-triton-kernels.md)
-- [ ] [CUDA softmax：线程分工、局部统计与两级归约](wiki/implementation/cuda-softmax-row-reductions.md)
-- [ ] [门控激活的 CUDA 与 Triton 实现：工作映射、向量化与融合](wiki/implementation/gated-activation-cuda-triton-kernels.md)
+- [x] [LayerNorm、RMSNorm 与部分统计：归一化和不变性的条件](wiki/fundamentals/operators/layernorm-rmsnorm-and-partial-statistics.md)
+- [x] [RMSNorm 的 CUDA 与 Triton 实现：行归约、残差与舍入](wiki/implementation/rmsnorm-cuda-triton-kernels.md)
+- [x] [CUDA softmax：线程分工、局部统计与两级归约](wiki/implementation/cuda-softmax-row-reductions.md)
+- [x] [门控激活的 CUDA 与 Triton 实现：工作映射、向量化与融合](wiki/implementation/gated-activation-cuda-triton-kernels.md)
+
+审核与复核（2026-10-23）：四页完整阅读，现有正文能接通统计定义、线程分工、数值转换与接口边界，均保留。核对 RMSNorm v1 源文的归一化、不变性与梯度、固定前缀部分统计，以及正文所引任务和耗时条件；正尺度、非零范数与 ε 的限制已充分说明。
+
+固定源码核验：vLLM `568afb3a` 的 IR/native、C 实现选择、CUDA norm 与 batch-invariant Triton，SGLang `2f730e29` 的 JIT fused norm、宽度条件与双残差路径，支持正文对低精度残差和、FP32 统计、乘权重前转换的区分。两库门控激活核对输出映射、向量宽度、裁剪顺序与专家过滤；cudacodes `9a459b10` 归档哈希匹配，核对 softmax 0–5、归约 helper、Makefile、测试和计时/绘图数据，确认 float4 行首对齐、版本5缺陷与不可直接比较的计时边界。
+
+独立教学算术复核 RMS 正尺度/Jacobian、ε 与部分统计反例、half 舍入、线程补齐、softmax 分块重缩放、float4 对齐与错误行映射、激活裁剪反例，均通过。四页本地链接检查通过，差异空白检查通过。复用已有模型调用和归档身份核验；未逐一重核所有模型调用、全部 norm/激活后端或基准图片，未运行上游代码、模型、GPU 或性能实验，raw 未修改。
+
+提交：`docs: record normalization activation and reduction review`，仅本记录。累计85页中，35页修改正文，50页确认已有解释充分。
 
 ## 26 · FlashAttention 原理与实现（3 页）
 
