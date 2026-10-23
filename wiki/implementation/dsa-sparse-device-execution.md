@@ -10,7 +10,7 @@ sources:
   - raw/repositories/2026-09-21/vllm
   - raw/repositories/2026-10-07/deepgemm
   - raw/repositories/2026-10-07/flashmla
-updated: 2026-10-07
+updated: 2026-10-23
 ---
 
 # DSA 的设备执行：DeepGEMM logits 与 FlashMLA sparse attention
@@ -72,7 +72,7 @@ $$\begin{aligned}
 
 非 paged prefill 取每个 Q tile 的 start 最小值与 end 最大值，扫描覆盖各行合法区间并集的 KV tiles；$I=64$ 时每 tile 两条 query、每 KV tile 256 列。设备可以写到某行 start/end 之外的 tile 列。Paged decode 同样按分段/64-key tile 写出，尾部列不保证已按真实 context length 设成 $-\infty$。
 
-vLLM 两个 caller 都传 `clean_logits=False`，再把每行合法范围交给 top-k：令 $a_i$ 为该请求在收集 workspace 的起点，$L$ 为写入后完整长度，$M$ 为本轮 query 数，$u$ 为当前 query 的段内零基位置；prefill 为 $[a_i,a_i+(L-M)+u+1)$，decode 为 $[0,L)$。因此应读成 **logits 计算加 top-k 合同共同排除未来/其他请求列**，不能承诺整张 allocation 已经是一份可直接 softmax 的因果矩阵。（DeepGEMM 非 paged device `load_schedule/store`、paged device `346–349`；vLLM `sparse_attn_indexer.py`。）
+vLLM 两个 caller 都传 `clean_logits=False`，再把每行合法范围交给 top-k：令 $a_i$ 为该请求在收集 workspace 的起点，$L$ 为写入后完整长度，$M$ 为本轮 query 数，$u$ 为当前 query 的段内零基位置；prefill 为 $[a_i,a_i+(L-M)+u+1)$，decode 为 $[0,L)$。因此应读成 **logits 计算范围与 top-k 的合法区间共同排除未来位置和其他请求的列**，不能承诺整张 allocation 已经是一份可直接 softmax 的因果矩阵。（DeepGEMM 非 paged device `load_schedule/store`、paged device `346–349`；vLLM `sparse_attn_indexer.py`。）
 
 固定库的非 paged `clean_logits=True` 会另 launch 清理 kernel，将每行区间外设成 $-\infty$；当前 paged API 强制二维 context lens，却在 clean 分支要求非二维，所以所读版本的 paged clean 选项不可用。所选 caller 的二维 lens 与 `False` 符合实际接口，未发现由 wrapper 旧注释导致的运行调用不匹配。（`attention.hpp:213–215,400–407,435–437`、`impls/smxx_clean_logits.cuh`。）
 

@@ -8,12 +8,12 @@ tags:
   - calibration
 sources:
   - raw/papers/2026-09-21/nova-kv
-updated: 2026-10-06
+updated: 2026-10-23
 ---
 
 # NOVA-KV：查询加权变换与等体积分组向量量化
 
-NOVA-KV 用校准 query 的二阶矩把 K 的量化误差映射为 attention logit 误差，再通过混合高低方差坐标，让每个小组都使用固定宽度的码本索引。实际方案是 K 的 4 维 VQ 与 V 的旋转后 INT2 SQ，另保留 BF16 的开头和近期 token；“2-bit”只描述主 payload。
+NOVA-KV 用校准 query 的二阶矩把 K 的量化误差映射为 attention logit 误差，再通过混合高低方差坐标，让每个小组都使用固定宽度的码本索引。实际方案对 K 使用 4 维向量量化（VQ），对 V 旋转后使用 INT2 标量量化（SQ），另保留 BF16 的开头和近期 token；“2-bit”只描述主 payload。
 
 本页核对 v1 正文、算法与系统附录 B、理论 E–H、混合架构 J 和 chunked prefill 实验 K，并参照附录 I 的 LooGLE 对照；没有运行作者服务或独立核对其代码。前置见 [KV 对象与粒度](../theory/kv-cache-quantization-objects-and-granularity.md)、[码本与位宽预算](../theory/codebook-quantization-and-bit-budget.md)。
 

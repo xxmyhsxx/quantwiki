@@ -20,7 +20,7 @@ updated: 2026-10-23
 
 ## 1. 固定一条可连通的执行路径
 
-选择 BF16、单设备 TP1、普通全注意力 GQA，K/V head dimension 均128，组长128，即每个token/KV head的K与V各保存一对scale/zero。量化区用 affine INT2；sink 与 recent 区用 BF16；元数据保存 FP32。预计算的 K/V 旋转矩阵已提供，V 旋转折入投影，采用旋转暂存与裁剪/量化/打包kernel分开的普通路径，关闭 Lloyd-Max 及 fused rotate/clip/quant。[1–4][9][10][15]
+选择 BF16、单设备 TP1、普通全注意力 GQA，K/V head dimension 均128，组长128，即每个token/KV head的K与V各保存一对scale/zero。量化池（QP）用 affine INT2；高精度池（HP）保存 BF16 的开头保护区 sink 与最近窗口 recent；元数据保存 FP32。预计算的 K/V 旋转矩阵已提供，V 旋转折入投影，采用旋转暂存与裁剪/量化/打包kernel分开的普通路径，关闭 Lloyd-Max 及 fused rotate/clip/quant。[1–4][9][10][15]
 
 `rotation/eval_oscar_gpqa.sh` 的 recipe 选择 FA3 prefill、Triton decode、sink64/recent256、K clip0.96/V clip0.92、FP32 元数据和 V absorption。这里沿其量化/Attention 接口，收窄到 TP1、单步每请求一个新 token、fresh 非 chunked prefill；不延伸到 CUDA graph、共享 Radix 前缀、MLA/SWA、推测执行、CP 或分离服务。作为读取形状例，取32个 Query head、8个 KV head，GQA 比率4。[2][6–8][12][17][18]
 
@@ -150,7 +150,7 @@ backend分配FP32局部输出 `[batch,Hq,HPcap+QPcap,128]` 与FP32局部LSE，wr
 
 $$\Lambda=\operatorname{logsumexp}_s\lambda_s,\qquad O'=\sum_s e^{\lambda_s-\Lambda}O_s.$$
 
-它需要用局部分母恢复全历史的softmax质量，**不能将HP与QP各自归一化输出直接相加**。这个公式的共同推导见[在线 softmax 与分段 Attention](sglang-attention-operator-design.md#4.%20Decode%EF%BC%9A%E6%8A%8A%E5%8E%86%E5%8F%B2%E7%BB%B4%E6%8B%86%E5%BC%80%EF%BC%8C%E5%86%8D%E6%8C%89%20LSE%20%E5%90%88%E5%B9%B6)。此处wrapper不要求最终LSE输出；stage2先将结果存成BF16，再由backend执行独立BF16 `O'@Rv.T` 恢复Value坐标并返回模型输出dtype。V absorption仍保留这一输出逆旋转。[18:2265–2367][17:1848–1856]
+它需要用局部分母恢复全历史的 softmax 归一化权重，**不能将HP与QP各自归一化输出直接相加**。这个公式的共同推导见[在线 softmax 与分段 Attention](sglang-attention-operator-design.md#4.%20Decode%EF%BC%9A%E6%8A%8A%E5%8E%86%E5%8F%B2%E7%BB%B4%E6%8B%86%E5%BC%80%EF%BC%8C%E5%86%8D%E6%8C%89%20LSE%20%E5%90%88%E5%B9%B6)。此处wrapper不要求最终LSE输出；stage2先将结果存成BF16，再由backend执行独立BF16 `O'@Rv.T` 恢复Value坐标并返回模型输出dtype。V absorption仍保留这一输出逆旋转。[18:2265–2367][17:1848–1856]
 
 ## 8. 来源定位与未覆盖范围
 

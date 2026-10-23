@@ -31,11 +31,13 @@ W4A16 的执行可以概括成一句话：权重以低比特打包存放，内�
 | 线程与分块 | block/grid 维度、每线程工作量、与形状的整除关系 |
 | 模板与分派 | 哪些位宽/分组/类型有实例，运行时如何选中 |
 
-下面两节按这四类逐项对照两种实现。
+先看一个码怎样恢复成浮点值，再看 AWQ 怎样把这些值用于 GEMV/GEMM；随后说明 SGLang 的 JIT、重排和模板选择，最后分别展开对称 GPTQ 与非对称 AWQ 的现代 Marlin 设备路径。
 
 ## 2. AWQ：反量化的位技巧
 
-`dequantize.cuh` 的 `dequantize_s4_to_fp16x2(uint32_t)` 把一个 int32 里的 8 个 4 位权重转成 4 个 half2。它不逐元素取位，而是三步打包完成（文件内注释自述思路）：
+反量化先恢复整数码 q，再施加量化参数：旧版以 `(q-z)*s` 恢复权重，新版把 `-z*s` 预存为 `scaled_zeros`，计算 `q*s+scaled_zeros`。两者的实数公式相同，元数据表示与浮点舍入阶段仍要按各自实现核对。
+
+本节的 `dequantize.cuh:dequantize_s4_to_fp16x2(uint32_t)` 只做第一步：把一个 int32 中的 8 个 4 位码转换为 4 个 half2，即四对 FP16 数。它一次处理多个码，利用 FP16 位模式先构造带固定偏移的整数，再用减法或乘加消去偏移；scale 与 zero-point 由调用方接续。具体过程如下（文件内注释自述思路）：
 
 1. **用 `lop3` 一次完成掩码与或操作。** 四个常量是 `immLut = (0xf0 & 0xcc) | 0xaa`、`BOTTOM_MASK = 0x000f000f`、`TOP_MASK = 0x00f000f0`、`I4s_TO_F16s_MAGIC_NUM = 0x64006400`。它把每组 4 位放进 fp16 的尾数位，同时用魔数给出一个合法指数，于是这个半精度数成为「偏移后的整数」。
 2. **只做一次移位。** 代码注释写明：整个序列只需要一条移位指令（`top_i4s = i4s >> 8`），因为寄存器打包格式允许低位与高位两组元素分别处理。
@@ -45,24 +47,11 @@ W4A16 的执行可以概括成一句话：权重以低比特打包存放，内�
 
 ## 3. AWQ：GEMV 与 GEMM 的约定
 
-本节先解释 `quantization/gemv_cuda.cu` 的**旧版**契约，再区分当前 WQLinear 所走的新路径；同名文件所在目录不能省略。旧文件头注释给出：
-
-```text
-_in_feats:        [B, IC]
-_kernel:          int32 [OC, IC // 8]
-_zeros:           int32 [OC, IC // G // 8]
-_scaling_factors: half  [OC, IC // G]
-```
-
-要点有三：**权重按 8 个一组打包**（`IC // 8`）；**零点与尺度按分组维给出**，且零点本身也被打包（额外除以 8）；**group_size 是模板参数**——主机端按 `group_size == 64` 或 `== 128` 分别启动 `gemv_kernel_g64` 与 `gemv_kernel_g128`，注释特别提醒「无法从尺度张量的形状推断 group size」。此外，`zeros_w` 与 `sf_w` 都用两层 `make_divisible` 对齐（先把组数对齐到 `PACK_FACTOR`，再对齐到 2），源码里还留着一条 TODO 说明对齐处理曾导致地址错位——元数据的宽度对齐是这类格式最容易出错的地方。
-
-线程与分块：`dim3 num_blocks(1, num_out_channels / 4, num_out_feats)`、`dim3 num_threads(32, 4)`，注释说明 `blockDim_x * workload_per_thread = IC`、`blockDim_y * gridDim_y = OC`。`grid.y` 枚举每 4 个输出通道组成的组，`grid.z` 枚举输入行；每个 block 用 4 个 warp 处理同一输入行的 4 个输出通道。
-
-`gemm_cuda_gen.cu` 走另一套分块：`num_blocks((num_out_feats + 128 - 1) / 128 * j_factors1 * split_k_iters)`、`threads_per_block(32, 4)`，即输出方向按 128 切块，并带有 split-K 因子——与 [Marlin](marlin-batched-w4a16-gemm.md) 用 split-K/条带划分解决形状不整除的思路同源，只是实现方式更简单。
+WQLinear 按输入行数 M 选择计算方式：M=1–7 使用 GEMV，M≥8 使用 GEMM。两条新版路径都读取打包权重及分组元数据，在设备内恢复浮点权重并乘激活；GEMV 用线程局部乘加与归约，GEMM 用矩阵片段和 MMA。先沿当前调用解释，再回看旧版契约。
 
 ### 当前 WQLinear 的新版路径
 
-`qmodule.py:WQLinear.forward` 实际调用 `gemv_forward_cuda_new` / `gemm_forward_cuda_new`，经 pybind 进入 `quantization_new/`，并不进入上述旧内核。新版采用 int16 qweight 与浮点 `scales`、`scaled_zeros=-scale*zero`；反量化为 `q*scale+scaled_zeros`。旧版打包 qzeros 的契约不能拿来解释这些参数。
+`qmodule.py:WQLinear.forward` 实际调用 `gemv_forward_cuda_new` / `gemm_forward_cuda_new`，经 pybind 进入 `quantization_new/`；旧版位于 `quantization/`，留到本节末尾对照。新版采用 int16 qweight 与浮点 `scales`、`scaled_zeros=-scale*zero`；反量化为 `q*scale+scaled_zeros`。旧版打包 qzeros 的契约不能拿来解释这些参数。
 
 新版 GEMV 主机端只有 g128 分支，按 M=1–7 实例化；每 block 256 线程，输出通道按 `N_PER_BLOCK=2`、`K_INTERLEAVE=4` 组织。新版 GEMM 在已读主机分支固定 `G=128`，按 token 数选择 CTA/SPLITK 配置。上层构造器允许某个 group size，不保证这条执行路径支持它：必须沿实际调用检查分派，而不能从旧文件的 g64 分支推断新版可运行。新版 GEMV 文件头仍有旧布局注释，判断应以 qmodule 的缓冲、主机端 dtype 检查和实际指针访问为准。
 
@@ -94,6 +83,23 @@ _scaling_factors: half  [OC, IC // G]
 已读数据路径用 `cp.async` 搬运到分阶段共享内存，`ldmatrix` 获取矩阵片段，在 B 的共享内存到寄存器阶段解包并应用组尺度，然后进入 MMA；不需要先写出整个浮点权重矩阵。具体 MMA 按 T 区分：half 路径为 `mma.sync...f16.f16.f16.f16`，bfloat16 路径为 `...f32.bf16.bf16.f32`。后者的 MMA 累加为 FP32，但输出和部分后续归约会转换回 BF16，不能把整条路径视为全程 FP32。
 
 启动代码沿 N 使用 `N // CTA_N`，只在 M 上做向上取整；所以 N=136 虽满足 WQLinear 的 N%8 检查，也不能据此认为 GEMM 已覆盖最后 8 列。这是源码可见的形状边界，不是本轮实测故障。M=8–32 的 split-K 分支还有 semaphore 控制的跨块合并；其同步、初始化、所有尾块和数值行为仍需运行测试，表中的线程配置不是性能保证。
+
+### 旧版 GEMV/GEMM：用于版本对照
+
+`quantization/gemv_cuda.cu` 是**旧版**，当前 WQLinear 不进入它。以下用于对照旧元数据和分派约定；同名文件所在目录不能省略。旧文件头注释给出：
+
+```text
+_in_feats:        [B, IC]
+_kernel:          int32 [OC, IC // 8]
+_zeros:           int32 [OC, IC // G // 8]
+_scaling_factors: half  [OC, IC // G]
+```
+
+要点有三：**权重按 8 个一组打包**（`IC // 8`）；**零点与尺度按分组维给出**，且零点本身也被打包（额外除以 8）；**group_size 是模板参数**——主机端按 `group_size == 64` 或 `== 128` 分别启动 `gemv_kernel_g64` 与 `gemv_kernel_g128`，注释特别提醒「无法从尺度张量的形状推断 group size」。此外，`zeros_w` 与 `sf_w` 都用两层 `make_divisible` 对齐（先把组数对齐到 `PACK_FACTOR`，再对齐到 2），源码里还留着一条 TODO 说明对齐处理曾导致地址错位——元数据的宽度对齐是这类格式最容易出错的地方。
+
+线程与分块：`dim3 num_blocks(1, num_out_channels / 4, num_out_feats)`、`dim3 num_threads(32, 4)`，注释说明 `blockDim_x * workload_per_thread = IC`、`blockDim_y * gridDim_y = OC`。`grid.y` 枚举每 4 个输出通道组成的组，`grid.z` 枚举输入行；每个 block 用 4 个 warp 处理同一输入行的 4 个输出通道。
+
+`gemm_cuda_gen.cu` 走另一套分块：`num_blocks((num_out_feats + 128 - 1) / 128 * j_factors1 * split_k_iters)`、`threads_per_block(32, 4)`，即输出方向按 128 切块，并带有 split-K 因子——与 [Marlin](marlin-batched-w4a16-gemm.md) 用 split-K/条带划分解决形状不整除的思路同源，只是实现方式更简单。
 
 ## 4. AWQ：内核不是孤立的
 

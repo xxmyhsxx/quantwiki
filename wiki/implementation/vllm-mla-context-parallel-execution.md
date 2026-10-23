@@ -10,7 +10,7 @@ sources:
   - raw/articles/2026-09-21/vllm-release-notes
   - raw/articles/2026-09-21/flashinfer-release-notes
   - raw/repositories/2026-09-21/vllm
-updated: 2026-10-14
+updated: 2026-10-23
 ---
 
 # vLLM MLA 的 DCP 执行：缓存分片、局部 Attention 与跨 rank 合并
@@ -158,8 +158,6 @@ A2A 也清理无效 LSE，并把 NaN weight 改为 0，但累加式仍是 `load(
 
 历史 metadata 将原始 workspace 行容量 $W$ 分给 $N_{\rm ctx}$ 个有 context 的请求，并向下取整，得到全局 chunk 容量 $C=P\lfloor W/(N_{\rm ctx}P)\rfloor$。每 rank 的 padded 历史长度为 $I\lceil L_a^{\rm hist}/(DI)\rceil$，local chunk 容量为 $J=I\lceil C/(DI)\rceil$，第 $n$ 次 local 起点为 $nJ$。builder 要求 $W\bmod D=0,C\bmod D=0$；通信后的重排还检查有效总行数与最大请求长度等于全局 metadata。所选主例的 $C$ 为 16 的倍数，也为 $DI=8$ 的倍数；不据这些公式宣称所有可填入配置的 $D/I/P$ 组合均能完成 prefill。（`mla_attention.py::build_mla_chunked_context_metadata/MLACommonMetadataBuilder.__init__`。）
 
-一个静态边界是 $P=16,D=4,I=8,C=16,L^{\rm hist}=32$：它满足上述 $I\mid P,C\bmod D=0$，但 $J=8$，孤立看每请求的重排算术，四 rank 的首轮有效片段合计 32 行，全局 metadata 却要求 16 行。真实流程还有更早的容量检查：由 $C=16$ 得 $W<32N_{\rm ctx}$，首轮每个有 context 的请求至少预留 8 个 local padded 行，故 `toks`=$8N_{\rm ctx}>W/4$，会先触及 `_context_parallel_compute_prefill_context` 的 `toks<=W/D` assert，尚未到 all-gather/reorg。默认 $I=1$ 的对应算术相符；本教学主例 $I=4,D=2$ 也有完整轮转对齐。这个例子只核对整数算术与源码条件，未复现真实运行，也未声称其他上层条件已全部排除。配置合法性和一条完整执行链的成立需要分别核查。
-
 每个历史 chunk 依次执行：
 
 1. `cp_gather_cache` 按本 rank 页表、local 起点和 padded offsets，把 paged 联合 cache 复制成 $[T_{\rm pad},d_c+d_R]$。BF16 主线源/目标 dtype 相同，复制不作反量化，local 起点不要求整页对齐。
@@ -170,6 +168,8 @@ A2A 也清理无效 LSE，并把 NaN weight 改为 0，但累加式仍是 `load(
 （`mla_attention.py::_context_parallel_compute_prefill_context/reorg_kvcache/forward_mha`、`cache_kernels.cu::cp_gather_cache`、`FlashAttnPrefillBackend`。）
 
 此处跨 rank 通信是 **历史 latent cache all-gather**；每 rank 已拿到完整有效历史 chunk，不再跨 rank 归约 O/LSE。历史 chunk 间，以及历史与当前 causal 新段之间，用 §6 同样的分母恢复规则在本 rank 合并。Prefill 最终逐头 O 为 $[N_p,h,d_V]$，LSE 为 $[h,N_p]$、自然底；需要 V padding 的分支可在历史 chunk 合并期间保留较宽 O，公共层最后截回 $d_V$。空历史 chunk 经 `mask_empty_context` 清零 O、LSE 置 −∞。没有历史的请求直接使用新段结果。（公共 `forward_mha`、`ops/merge_attn_states.py`、CUDA/Triton merge/mask。）
+
+一个静态边界是 $P=16,D=4,I=8,C=16,L^{\rm hist}=32$：它满足上述 $I\mid P,C\bmod D=0$，但 $J=8$，孤立看每请求的重排算术，四 rank 的首轮有效片段合计 32 行，全局 metadata 却要求 16 行。真实流程还有更早的容量检查：由 $C=16$ 得 $W<32N_{\rm ctx}$，首轮每个有 context 的请求至少预留 8 个 local padded 行，故 `toks`=$8N_{\rm ctx}>W/4$，会先触及 `_context_parallel_compute_prefill_context` 的 `toks<=W/D` assert，尚未到 all-gather/reorg。默认 $I=1$ 的对应算术相符；本教学主例 $I=4,D=2$ 也有完整轮转对齐。这个例子只核对整数算术与源码条件，未复现真实运行，也未声称其他上层条件已全部排除。配置合法性和一条完整执行链的成立需要分别核查。
 
 普通 FP8 cache 的历史分支在 **本地 gather 时**用 `_k_scale` 反量化到工作 dtype，再通信恢复值。当前新段仍使用前向输入，不先经历相同 cache 舍入。不能把该路径写成通信 FP8 展开 K/V，也不能推广到 packed `fp8_ds_mla`。（`gather_and_maybe_dequant_cache` 与公共 CP prefill。）
 

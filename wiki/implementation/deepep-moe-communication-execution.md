@@ -11,12 +11,12 @@ sources:
   - raw/repositories/2026-09-21/vllm
   - raw/repositories/2026-10-07/deepep-sglang
   - raw/repositories/2026-10-07/deepep-vllm
-updated: 2026-10-07
+updated: 2026-10-23
 ---
 
 # DeepEP 的 MoE 通信执行：去重、FP8 布局与输出回传
 
-DeepEP 接收模型路由给出的专家 ID，把隐藏状态送到对应 rank，再把专家输出还给原 token。**normal/HT 按目的 rank 去重隐藏状态，接收侧完成专家配对和加权；LL 按选中的专家发送，返程 combine 才施加 gate。** 复制单元不同，接收行、scale、handle 和返回归约的含义也不同。
+DeepEP 接收模型路由给出的专家 ID，把隐藏状态送到对应 rank，再把专家输出还给原 token。**normal/HT（高吞吐路径）按目的 rank 去重隐藏状态，接收侧完成专家配对和加权；LL（低延迟路径）按选中的专家发送，返程 combine 才施加 gate。** 复制单元不同，接收行、scale、handle 和返回归约的含义也不同。
 
 本页接续 [MoE EP 框架链](moe-expert-parallel-execution.md)，解释固定外部库的 Python → C++ → CUDA 通信路径。模型路由、框架 group、专家 GEMM、routed scaling $\rho$ 和 shared MLP 仍由该页承接。前置是 [MoE 路由](../fundamentals/model/mixture-of-experts-and-routing.md)、[张量布局](../fundamentals/operators/tensor-layout-and-kernel-contracts.md)与[低精度累加](../fundamentals/numeric-formats/floating-point-and-accumulation.md)。
 
@@ -69,7 +69,7 @@ $$e'_{t,j}=\begin{cases}e_{t,j}-rL,&rL\le e_{t,j}<(r+1)L,\\-1,&\text{其余},\en
 
 normal/HT 接收框架预量化的 `(x_fp8,x_scale)`，本页 $G=D/128$。C++ 读取输入 scale 的 token/group strides，CUDA 原样复制 FP32 数值，不在 dispatch 中重新量化。返回 `recv_scale:[R_r,G]` 行连续，strides 为 $(G,1)$，没有再给每个 scale 行补 128 元素。
 
-NVLink arena 分别保存 hidden、int32 源行号、top-k ID、gate 与 scale 队列。所选 int64 ID 下，每 token/目的 rank 的数据平面槽位合计
+NVLink arena 是供 GPU 间通信使用的共享存储区，分别保存 hidden、int32 源行号、top-k ID、gate 与 scale 队列。所选 int64 ID 下，每 token/目的 rank 的数据平面槽位合计
 
 $$B_{\mathrm{normal}}=D+4+8K+4K+4G.$$
 

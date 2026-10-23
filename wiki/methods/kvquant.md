@@ -8,7 +8,7 @@ tags:
   - sparsity
 sources:
   - raw/papers/2026-09-22/kvquant
-updated: 2026-09-28
+updated: 2026-10-23
 ---
 
 # KVQuant：RoPE 前缓存、敏感度码本与稀疏离群值
@@ -31,7 +31,7 @@ $$\widehat\ell_{mn}=\widetilde q_m^TR_n\widehat k_n/\sqrt d.$$
 
 ## 2. 固定码本如何支持动态缓存
 
-每层分别为 K/V 学一套 $2^b$ 个标量 signpost。令激活元素 $A_i$ 所属通道/向量的尺度与偏移为 $s_i,z_i$，归一化 $u_i=(A_i-z_i)/s_i$。存索引 $j(i)$ 后，恢复值
+每层分别为 K/V 学一套含 $2^b$ 个标量重构值的码本，原文将这些重构值称为 signpost。令激活元素 $A_i$ 所属通道/向量的尺度与偏移为 $s_i,z_i$，归一化 $u_i=(A_i-z_i)/s_i$。存索引 $j(i)$ 后，恢复值
 
 $$\widehat A_i=s_ic_{j(i)}+z_i.$$
 

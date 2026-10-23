@@ -17,7 +17,7 @@ updated: 2026-10-23
 
 # MoE 专家并行执行：映射、通信与输出回传
 
-专家并行（EP）把专家参数放在不同 rank 上。路由仍给出每个 token 的专家 ID 和 gate，但完整执行必须把隐藏状态送到拥有这些专家的 rank，将收到的行转成专家 GEMM 的输入，再把贡献送回原 token。本页沿固定 SGLang/vLLM 的 CUDA FP8 分支解释这条链，区分 normal/HT 与 low-latency 的布局和加权职责。
+专家并行（EP）把专家参数放在不同 rank 上。路由仍给出每个 token 的专家 ID 和 gate，但完整执行必须把隐藏状态送到拥有这些专家的 rank，将收到的行转成专家 GEMM 的输入，再把贡献送回原 token。本页沿固定 SGLang/vLLM 的 CUDA FP8 分支解释这条链。通信分为两类：normal/HT（high throughput，高吞吐）按目的 rank 汇集输入；LL（low latency，低延迟）直接按专家组织输入。两类路径的布局和 gate 加权位置不同，下面先用一次往返说明共同目标，再分别展开。
 
 前置是 [MoE 结构与路由](../fundamentals/model/mixture-of-experts-and-routing.md)及[单设备 FP8 专家执行](moe-routing-and-quantized-expert-execution.md)。这里不重新定义 sigmoid/grouped top-k，也不把实现类支持的配置改写成 DeepSeek-V2 论文的路由公式。$M_r$ 表示源 rank $r$ 本轮进入 MoE 的隐藏状态行数；它不同于请求数、全局 token 总数，也不同于某个专家的 GEMM 行数。
 
@@ -71,7 +71,15 @@ LL 则按专家组织四个输入副本，返程交付四项未加权专家结�
 
 ## 2. SGLang：固定分支、group 与专家映射
 
-本节选择 `DeepseekV2MoE` 所承接的 DeepSeek 分组 noaux_tc 路由，CUDA SM90、BF16 hidden states、普通 E4M3 FP8 专家权重、128×128 权重块与动态激活量化，隐藏宽度 $D$ 与专家中间宽度 $I$ 均可被 128 整除。MoE A2A backend 为 `deepep`，runner 为 `deep_gemm`，JIT DeepGEMM 条件成立；共享专家融合关闭，独立 shared MLP 保留。关闭 EPLB、冗余专家、非 trivial placement、Waterfill、LoRA、TBO/SBO、辅助 stream 和 CUDA graph；不采用 FP4/MXFP8、V4 的 clamped SwiGLU。为固定可核读的第二次激活量化实现，选 `SGLANG_OPT_USE_JIT_EP_ACTIVATION=False`、`SGLANG_MASKED_GEMM_FAST_ACT=False`、`SGLANG_OPT_FIX_MEGA_MOE_MEMORY=False`。这是供解释的源码分支条件，不表示已经在这种配置上运行通过。[S1][S3][S6][S7][S8][S12]
+本节选择 `DeepseekV2MoE` 所承接的 DeepSeek 分组 noaux_tc 路由，CUDA SM90、BF16 hidden states、普通 E4M3 FP8 专家权重、128×128 权重块与动态激活量化，隐藏宽度 $D$ 与专家中间宽度 $I$ 均可被 128 整除。MoE A2A backend 为 `deepep`，runner 为 `deep_gemm`，JIT DeepGEMM 条件成立；共享专家作为独立 MLP 处理原输入，再与回传结果相加。[S1][S3][S6][S8][S12]
+
+为明确下文的编号、数值和执行顺序，另固定三组条件：
+
+- **专家位置固定。** 采用连续放置（trivial placement），关闭专家负载均衡 EPLB、冗余专家和 Waterfill，因而不涉及运行时副本选择或搬迁。
+- **计算格式固定。** 不采用 LoRA、FP4/MXFP8 或 V4 的 clamped SwiGLU；设置 `SGLANG_OPT_USE_JIT_EP_ACTIVATION=False`、`SGLANG_MASKED_GEMM_FAST_ACT=False`、`SGLANG_OPT_FIX_MEGA_MOE_MEMORY=False`，由此确定后文第二次激活量化的具体实现。
+- **按普通调用顺序解释。** 关闭共享专家融合、TBO/SBO 重叠执行、辅助 stream 和 CUDA graph。这些分支不并入下面的通信往返。[S1][S3][S6][S7][S8][S12]
+
+以上是源码分支条件，本次没有在该配置上运行模型。
 
 记全局 routed 专家数为 $E$、每 token 的 routed top-k 数为 $K$、EP rank 数为 $P$，要求 $E\bmod P=0$。固定 `moe_dp_size=1`、无 CP，`server_args` 对 DeepEP 将 `ep_size` 调整为 `tp_size`；因此这条路径中 $P=\text{tp\_size}$、MoE TP size 为 1。`FusedMoE` 的局部专家宽度仍由 `I / moe_tp_size` 得出，但这里每个局部专家保存完整 $I$，不是只保存 $I/P$。[S2，197–217 行][S14，5549–5557 行][S15，2198–2200、2231–2232 行]
 
@@ -159,7 +167,7 @@ $$y_t=\rho\sum_{j=1}^{K}g_{t,j}\widetilde f_{e_{t,j}}(x_t)+y_t^{(s)}.$$
 
 选 `DeepseekV2MoE` / CUDA 普通 BF16 输入、已序列化 E4M3 专家权重、`weight_block_size=[128,128]` 与 dynamic activation；专家数量 $E$ 能被 EP rank 数 $P$ 整除，中间维 $I$ 是 128 的整数倍。全局配置取 `data_parallel_size=P>1`、TP=PCP=SP=1，开启 expert parallel，显式 `moe_backend="triton"`，并关闭 DeepGEMM E8M0 scale 模式（`VLLM_USE_DEEP_GEMM_E8M0=0`），使本页 HT/设备内 group scale 使用普通 FP32数值。先按 linear 专家放置、没有 EPLB/冗余/融合共享专家/LoRA/DBO/特殊 graph/latent transform 分支解释。共享专家仍为单独 MLP。设备必须满足被选 FP8 kernel 的源码支持检查，DeepEP 依赖也必须可用；这些是代码前提，本次没有验证真实环境满足它们。[VEP1–VEP4][VEP6–VEP10][VEP29]
 
-本页对照三条平行路线，每次只选择其中一条：
+vLLM 把专家计算前后的工作拆成 prepare/finalize（下称 P/F）：prepare 准备或分发输入，finalize 汇合并返回结果。下面三条路线使用不同 P/F，每次只选择其中一条：
 
 | all2all backend | prepare/finalize | 输入专家的布局 | `moe_backend="triton"` 实际选择 | 专家本地输出的权重/归约职责 |
 | --- | --- | --- | --- | --- |

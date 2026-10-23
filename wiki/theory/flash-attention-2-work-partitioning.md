@@ -11,7 +11,7 @@ sources:
   - raw/repositories/2026-09-21/flash-attention
   - raw/papers/2026-09-21/flashattention-2
   - raw/papers/2026-09-21/flashattention
-updated: 2026-10-15
+updated: 2026-10-23
 ---
 
 # FlashAttention-2：累计状态、序列并行与warp分工
@@ -38,12 +38,6 @@ A'=\operatorname{diag}(\alpha)A+E_jV_j.$$
 $L=m+\log\ell$。初值$m=-\infty,\ell=0,A=0$，首个有效块建立状态；空tile与全行无有效key仍须专门处理。这里$E_j$未归一化，不能在每块除自己的分母后再直接相加。
 
 [FA1页](flash-attention-tiling-and-recomputation.md)的$A$只是对保存归一化$O$的等价教学表达；FA2把未归一化累计作为片上循环状态，免去每块对完整向量的归一化。反向由最终全行$L$恢复$P_{ij}=e^{S^{\rm masked}_{ij}-L_i}$，不必另保存$m,\ell$两个向量。（§3.1，算法1–2。）
-
-### v1原件的重缩放式不能直接照抄
-
-PDF p6算法1第10行、同页两块推导和同版TeX，将旧累计前的$\operatorname{diag}(e^{m_{\rm old}-m_{\rm new}})$写成取逆。按累计定义，当最大值增大时，旧项必须缩小，正确关系是乘$\alpha$，不能乘$1/\alpha$。PDF p5的“un-scaled”式也把旧分母因子写成取逆并漏掉最大值重缩放；p4背景的输出/在线更新有归一化因子不一致。本页使用上述推导，不把原伪码改写成已核作者实现。
-
-**教学反例。** 两个key的score为$0,\log3$、value为$1,0$。第一个块$m=0,\ell=A=1$，第二块使$\alpha=1/3$，故$A'=1/3,\ell'=4/3$，输出$1/4$。若按取逆旧缩放，$A'=3$，输出$9/4$，与整行softmax不符。这是代数核对，不证明发布代码也执行了该错误式。
 
 ## 2. 前向沿query块并行，反向保留共享归约
 
@@ -87,7 +81,7 @@ PDF p6 causal第2点把无需mask的行/列不等式方向写反，与第1点跳
 
 MQA/GQA使多个query heads使用同一KV head。§3.1说明可通过head索引避免实际复制K/V，反向则把共享KV的$dK,dV$跨query heads相加。已有[模型形状与共享](../fundamentals/model/transformer-autoregressive-inference.md)承接基本映射；head整除/排列、dtype、head dim和现代库支持仍需固定源码核验。它减少逻辑KV头数，不等于移除了每个query head的归一化或全部读取。
 
-其余v1差异也需保留：
+v1还有以下公式与形状差异：
 
 | 原件位置 | 原写法与问题 | 本页采用的关系 |
 | --- | --- | --- |
@@ -95,7 +89,13 @@ MQA/GQA使多个query heads使用同一KV head。§3.1说明可通过head索引�
 | p7算法2第4行 | 行归约$D$标为$\mathbb R^d$ | 每query行一个值，$D\in\mathbb R^N$ |
 | p3缩放脚注 | 将常见缩放写为$1/d$，基本伪码省略缩放 | 常见模型取$1/\sqrt d$；若加入固定$\tau$，score及$dQ,dK$必须一致乘它 |
 
-这些是对固定v1表达的核对。它不授权替换归档版本，也不证明作者代码、后来版本或全部dtype的前向/反向已验证。
+### v1原件的重缩放式不能直接照抄
+
+PDF p6算法1第10行、同页两块推导和同版TeX，将旧累计前的$\operatorname{diag}(e^{m_{\rm old}-m_{\rm new}})$写成取逆。按累计定义，当最大值增大时，旧项必须缩小，正确关系是乘$\alpha$，不能乘$1/\alpha$。PDF p5的“un-scaled”式也把旧分母因子写成取逆并漏掉最大值重缩放；p4背景的输出/在线更新有归一化因子不一致。本页第1节使用按定义推导的更新式，不把原伪码改写成已核作者实现。
+
+**教学反例。** 两个key的score为$0,\log3$、value为$1,0$。第一个块$m=0,\ell=A=1$，第二块使$\alpha=1/3$，故$A'=1/3,\ell'=4/3$，输出$1/4$。若按取逆旧缩放，$A'=3$，输出$9/4$，与整行softmax不符。这是代数核对，不证明发布代码也执行了该错误式。
+
+这些差异限定于固定 v1 的论文表达；作者代码、后来版本和全部 dtype 的前向/反向仍需分别核验。
 
 ## 5. 性能数字要与计数口径一起读
 

@@ -38,10 +38,6 @@ updated: 2026-10-23
 
 ## 1. 为什么 KV cache 要单独讨论
 
-[MLA 缓存与 Attention 执行](../implementation/mla-cache-and-attention-execution.md)进一步连接这些结构对象与 SGLang、FlashInfer、vLLM 的具体持久池和读取接口。选择 cache 精度时，还要查清该固定版本在何处恢复尺度、生成什么工作张量，以及 Attention 返回的中间量约定。
-
-[vLLM packed 缓存与 DSA](../implementation/vllm-mla-packed-cache-and-dsa-execution.md)进一步区分混合精度记录、独立选择缓存与按 query 选择的候选集合。表示的位宽、选择数量、实际恢复范围和持久容量是不同对象；减少当前候选不能直接推导历史缓存已被删除，scale 的编码约束也不能代替其物理存储布局。[DSA 设备执行](../implementation/dsa-sparse-device-execution.md)进一步核对同一记录在 decode 与 prefill 中的尺度恢复、候选范围和 LSE 约定，说明存储位宽还需与实际算术接口一起阅读。
-
 设解码阶段当前查询为 $\vec q$，历史键值分别为 $\mathbf X_K,\mathbf X_V$，注意力为
 
 $$\vec o=\mathrm{softmax}\left(\frac{\vec q\,\mathbf X_K^{\mathsf T}}{\sqrt d}\right)\mathbf X_V .$$
@@ -53,6 +49,10 @@ $$\vec o=\mathrm{softmax}\left(\frac{\vec q\,\mathbf X_K^{\mathsf T}}{\sqrt d}\r
 3. **与注意力结构耦合。** 键和值进入注意力的方式不同（一个进 softmax 前的分数，一个进加权求和），因此它们的误差传播路径不同——这是粒度选择的根本依据。
 
 缓存规模随批量与上下文线性增长，这也是它在长上下文与高并发下成为瓶颈的原因。KIVI 引用的量级是 PaLM 540B 在 batch 512、上下文 2048 时约 3 TB；SAW-INT4 引用 Llama 4 Scout 在 1000 万 token 上下文下单请求 KV 约 1.8 TiB。
+
+[MLA 缓存与 Attention 执行](../implementation/mla-cache-and-attention-execution.md)进一步连接这些结构对象与 SGLang、FlashInfer、vLLM 的具体持久池和读取接口。选择 cache 精度时，还要查清该固定版本在何处恢复尺度、生成什么工作张量，以及 Attention 返回的中间量约定。
+
+[vLLM packed 缓存与 DSA](../implementation/vllm-mla-packed-cache-and-dsa-execution.md)进一步区分混合精度记录、独立选择缓存与按 query 选择的候选集合。表示的位宽、选择数量、实际恢复范围和持久容量是不同对象；减少当前候选不能直接推导历史缓存已被删除，scale 的编码约束也不能代替其物理存储布局。[DSA 设备执行](../implementation/dsa-sparse-device-execution.md)进一步核对同一记录在 decode 与 prefill 中的尺度恢复、候选范围和 LSE 约定，说明存储位宽还需与实际算术接口一起阅读。
 
 ## 2. 对象：键与值的误差传播不同
 
@@ -111,7 +111,7 @@ FlashInfer 0.6.14的`append_paged_kv_cache`原位写入已有页，调用方须�
 
 ## 6. 旋转：不改布局的精度补偿
 
-对缓存施加正交变换再量化，是这两页讨论的一种精度补偿手段：
+对缓存施加正交变换再量化，可以改善量化前的数值分布：
 
 $$\widetilde{\mathbf K}=\mathrm{quant}(\mathbf K\mathbf H),\qquad \mathbf H\ \text{正交}.$$
 

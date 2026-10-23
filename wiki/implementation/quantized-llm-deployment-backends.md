@@ -17,7 +17,7 @@ sources:
   - raw/repositories/2026-09-21/omniserve
   - raw/repositories/2026-09-21/sglang
   - raw/repositories/2026-10-20/deepinfer
-updated: 2026-10-20
+updated: 2026-10-23
 ---
 
 # 量化模型的部署框架与后端支持
@@ -29,8 +29,6 @@ updated: 2026-10-20
 部署时还需核对 [张量并行的分片与量化元数据](tensor-parallel-quantization.md)。后端能够加载后，按 [模型质量协议](model-quality-evaluation.md)与 [服务性能协议](serving-performance-evaluation.md)分别确认质量和收益，不能只用“支持该格式”作为完成依据。
 
 多个引擎组成在线服务后，框架/格式之外还要核请求路由、阶段副本和 KV 传输依赖；[分布式服务编排](distributed-llm-serving-orchestration.md)说明这些责任及文档版本配套，具体格式/加载/内核仍按本页的固定来源判断。
-
-DeepInfer `8b161497` 提供另一条面向 DeepSeek-V4.1-Flash 的执行链：[模型实现](deepseek-v41-model-implementation.md)先解释 PyTorch 参数/模块怎样接到专用算子，[推理执行](deepinfer-inference-execution.md)再解释请求调度、设备缓存、异步 Decode 与 MoE 调用。该版本声明支持 NVIDIA SM100 与 Ascend 950，开源入口为离线推理；设备缓存和阶段接口不等于完整服务级 KV 系统或已提供分离部署。其 FP8/FP4 专家与缓存格式由具体模型配置决定，本页不将其列为任意 W4 模型的通用加载后端。（固定根 README；`models/__init__.py`；`engine/llm_engine.py`。）
 
 ## 1. 部署链路的环节
 
@@ -45,14 +43,6 @@ DeepInfer `8b161497` 提供另一条面向 DeepSeek-V4.1-Flash 的执行链：[�
 
 ModelOpt的recipe、校准尺度、搜索恢复状态与导出checkpoint各有什么作用，见[ModelOpt PTQ与消费接口](modelopt-ptq-calibration-and-checkpoint.md)。该页用固定vLLM静态FP8实例解释加载后准备，支持范围仍按各自版本核对。
 
-### 1.1 统一配置、模块 prefix 与初始化分片
-
-固定官方架构文档用 `VllmConfig` 统一承载engine、executor、worker、runner和模型需要的配置，模型constructor接收 `vllm_config` 与 `prefix`。Prefix标识checkpoint里的模块位置，可以让不同子模块采用不同量化配置；以所选Llama/AutoAWQ为例，prefix传给线性层的 `get_quant_method`，被排除的模块返回非量化方法。共享配置结构不等于不同进程共享同一个Python内存对象。（文档Class Hierarchy；源码 `models/llama.py:LlamaForCausalLM`、`layers/linear.py:LinearBase`、`quantization/auto_awq.py:AutoAWQConfig.get_quant_method`。）
-
-初始化先建立本rank所需的参数表示，避免先在每张GPU构造完整浮点权重再切分。普通列并行的 `ColumnParallelLinear` 先确定输出分片尺寸，再由量化方法 `create_weights` 建立存储；loader根据参数轴加载对应分片，详细码值/尺度/零点分片见[张量并行](tensor-parallel-quantization.md)。这是参数存储设计的理由，不是对全部加载瞬时内存的保证；文档405B/810GB/16卡例子为理想容量说明，并非本轮测量。
-
-这里的“初始化量化”不表示loader重跑AWQ校准搜索，也不表示全部转换都在constructor完成。所选 `model_loader/utils.py:process_weights_after_loading` 仍调用量化方法处理加载后的repack/quantization；具体AWQ格式链见[AWQ实现](awq-implementation.md)。同文件 `initialize_model` 对旧constructor还保留warning和参数猜测兼容分支，文档的keyword-only说明不能推成所有旧签名模型必然被拒收。
-
 ## 2. 各框架的支持面
 
 | 框架 | 主要存储与格式 | 典型位宽配置 | 加载方式 |
@@ -62,6 +52,8 @@ ModelOpt的recipe、校准尺度、搜索恢复状态与导出checkpoint各有�
 | vLLM | 框架内定义的多种量化配置 | 由方法名决定，含 W4A16、W8A8、FP8、MXFP4 等 | 方法名或自动探测 |
 | TensorRT-LLM | ModelOpt checkpoint；旧版文档另有 checkpoint → 引擎流程 | 格式、W/A/KV组合与设备按对应版本核对 | `a6f41514`默认PyTorch后端直接加载；`d567f924`所述引擎路径经`trtllm-build` |
 | MLC-LLM | 转换后的参数缓存与包含推理逻辑的模型库，配置记录模型与量化模式 | 权重 q3f16／q4f16／q4f16_awq，W/A 为 FP8 | 配置与权重转换配合模型编译；Python 引擎未指定模型库时可走 JIT |
+
+DeepInfer `8b161497` 提供另一条面向 DeepSeek-V4.1-Flash 的执行链：[模型实现](deepseek-v41-model-implementation.md)先解释 PyTorch 参数/模块怎样接到专用算子，[推理执行](deepinfer-inference-execution.md)再解释请求调度、设备缓存、异步 Decode 与 MoE 调用。该版本声明支持 NVIDIA SM100 与 Ascend 950，开源入口为离线推理；设备缓存和阶段接口不等于完整服务级 KV 系统或已提供分离部署。其 FP8/FP4 专家与缓存格式由具体模型配置决定，本页不将其列为任意 W4 模型的通用加载后端。（固定根 README；`models/__init__.py`；`engine/llm_engine.py`。）
 
 ## 3. vLLM：方法名清单
 
@@ -83,7 +75,15 @@ online（含 fp8_per_tensor、fp8_per_block 等在线量化简写）
 
 同一tag的v0.26.0发布说明还列出 `head_dtype` 配置FP32 `lm_head`（含LoRA路径），以及sampler不再把logits升为FP32（Highlights/Engine Core/Hardware & Performance，#48390/#48525/#48641）。两项改动分别作用于输出head与采样阶段，head精度不能替代采样dtype记录，取消sampler转换也不能反推head精度。作者称FP32 head改善generation head精度，但没有给出统一任务、模型配置或收益幅度。
 
-### 3.1 已核对到实现的算法与表示
+### 3.1 统一配置、模块 prefix 与初始化分片
+
+固定官方架构文档用 `VllmConfig` 统一承载engine、executor、worker、runner和模型需要的配置，模型constructor接收 `vllm_config` 与 `prefix`。Prefix标识checkpoint里的模块位置，可以让不同子模块采用不同量化配置；以所选Llama/AutoAWQ为例，prefix传给线性层的 `get_quant_method`，被排除的模块返回非量化方法。共享配置结构不等于不同进程共享同一个Python内存对象。（文档Class Hierarchy；源码 `models/llama.py:LlamaForCausalLM`、`layers/linear.py:LinearBase`、`quantization/auto_awq.py:AutoAWQConfig.get_quant_method`。）
+
+初始化先建立本rank所需的参数表示，避免先在每张GPU构造完整浮点权重再切分。普通列并行的 `ColumnParallelLinear` 先确定输出分片尺寸，再由量化方法 `create_weights` 建立存储；loader根据参数轴加载对应分片，详细码值/尺度/零点分片见[张量并行](tensor-parallel-quantization.md)。这是参数存储设计的理由，不是对全部加载瞬时内存的保证；文档405B/810GB/16卡例子为理想容量说明，并非本轮测量。
+
+这里的“初始化量化”不表示loader重跑AWQ校准搜索，也不表示全部转换都在constructor完成。所选 `model_loader/utils.py:process_weights_after_loading` 仍调用量化方法处理加载后的repack/quantization；具体AWQ格式链见[AWQ实现](awq-implementation.md)。同文件 `initialize_model` 对旧constructor还保留warning和参数猜测兼容分支，文档的keyword-only说明不能推成所有旧签名模型必然被拒收。
+
+### 3.2 已核对到实现的算法与表示
 
 下表限定 vLLM `568afb3a` 和 SGLang `2f730e29` 的内置代码，并区分算法名与消费格式。有论文、有官方仓库、有注册项、能够实际运行，是四种不同证据；本表不宣称已完成最后一项。
 

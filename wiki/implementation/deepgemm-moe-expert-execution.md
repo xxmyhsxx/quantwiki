@@ -9,12 +9,12 @@ tags:
 sources:
   - raw/repositories/2026-10-07/deepgemm-sglang
   - raw/repositories/2026-09-21/sglang
-updated: 2026-10-14
+updated: 2026-10-23
 ---
 
 # DeepGEMM 的 MoE 专家执行：行布局、块尺度与 SM90 计算
 
-所选 SGLang FP8 专家链把接收行整理成 contiguous 或 masked 布局，DeepGEMM 据此选择专家权重，以 TMA 读取 FP8 值和激活尺度，用 WGMMA 计算局部点积，再乘恢复尺度累入 FP32，最终写 BF16。**专家行选择、块尺度修正和有效输出范围是三个不同契约。** 对齐 padding 可以参与设备计算，只有被框架后续消费的有效行代表模型贡献。
+所选 SGLang FP8 专家链把接收行整理成 contiguous 或 masked 布局，DeepGEMM 据此选择专家权重，以 TMA（由硬件批量搬运张量）读取 FP8 值和激活尺度，用 WGMMA（由一组 warp 协作的矩阵乘指令）计算局部点积，再乘恢复尺度累入 FP32，最终写 BF16。**专家行选择、块尺度修正和有效输出范围是三个不同契约。** 对齐 padding 可以参与设备计算，只有被框架后续消费的有效行代表模型贡献。
 
 本页接续 [MoE EP 框架链](moe-expert-parallel-execution.md)和 [DeepEP 通信链](deepep-moe-communication-execution.md)。前者承接模型 gate、group、参数轴、SiLU 与汇合，后者承接 dispatch/回源；这里解释两次专家 GEMM 的设备边界。前置是[矩阵乘尺度](quantized-matmul-scaling-execution.md)、[Tensor Core 数据流](tensor-core-quantized-gemm.md)和[浮点累加](../fundamentals/numeric-formats/floating-point-and-accumulation.md)。
 
@@ -77,7 +77,7 @@ SGLang execution hook 可按 kernel 类型、N/K/group 暖编译一批 M，conti
 
 本核的 math warp-group 是 128 个线程，负责 64 行 WGMMA；所选 `BLOCK_M=64` 使用一组，`BLOCK_M=128` 使用两组。这与传统 warp32 的 `mma.sync` collective 不同。依据：`heuristics/sm90.hpp` 的 math thread 配置与设备核的 `threadIdx.x/128`。
 
-共享 scheduler 使用 persistent CTA：第 $t$ 个迭代的任务号由 $t\times\text{numSMs}+\text{blockIdx.x}$ 得到，再映射到 M/N tile。cluster/swizzle 影响任务排列和 multicast，行的来源由以下布局规则决定。依据：`deep_gemm/scheduler/gemm.cuh` 的 `get_next_block/get_global_idx/is_computation_valid`。
+共享 scheduler 使用 persistent CTA：启动有限数量的线程块，每个线程块在循环中处理多个矩阵 tile。第 $t$ 个迭代的任务号由 $t\times\text{numSMs}+\text{blockIdx.x}$ 得到，再映射到 M/N tile。cluster/swizzle 影响任务排列和 multicast，行的来源由以下布局规则决定。依据：`deep_gemm/scheduler/gemm.cuh` 的 `get_next_block/get_global_idx/is_computation_valid`。
 
 ### contiguous：专家 ID 在 tile 首行
 
