@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–31 批已完成内容审核、必要正文改善和改后阅读复核，共 103/213 页、31/54 批。用户本次要求完成至第42批（包含42），当前继续第32–42批，剩余56页；全清单剩余110页、23批。第43批以后不在本次接续范围内。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–32 批已完成内容审核、必要正文改善和改后阅读复核，共 107/213 页、32/54 批。用户本次要求完成至第42批（包含42），当前继续第33–42批，剩余52页；全清单剩余106页、22批。第43批以后不在本次接续范围内。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -600,10 +600,18 @@ vLLM 568afb3a与SGLang 2f730e29定向核配置覆盖、Dense格式标准化、�
 
 重点：等价变换解决什么问题，怎样落到表示与算子；比较离线和在线成本。
 
-- [ ] [对角缩放与等价变换](wiki/theory/diagonal-scaling-equivalent-transform.md)
-- [ ] [SmoothQuant：迁移激活量化难度的 W8A8 方法](wiki/methods/smoothquant.md)
-- [ ] [SmoothQuant 的实现核对：平滑融合、INT8 接口与离线边界](wiki/implementation/smoothquant-implementation.md)
-- [ ] [SmoothQuant+：全模型平滑搜索与 W4A16 部署](wiki/methods/smoothquant-plus.md)
+- [x] [对角缩放与等价变换](wiki/theory/diagonal-scaling-equivalent-transform.md)
+- [x] [SmoothQuant：迁移激活量化难度的 W8A8 方法](wiki/methods/smoothquant.md)
+- [x] [SmoothQuant 的实现核对：平滑融合、INT8 接口与离线边界](wiki/implementation/smoothquant-implementation.md)
+- [x] [SmoothQuant+：全模型平滑搜索与 W4A16 部署](wiki/methods/smoothquant-plus.md)
+
+审核与复核（2026-10-23）：四页完整阅读，正文已区分等价变换、有限精度误差、平滑统计、量化网格和服务接口，均保留。复用第29批白皮书的BN/CLE条件；SmoothQuant v7源包、SmoothQuant+ v1 PDF与登记哈希匹配，回查缩放式、消费者融合、O1–O3粒度、校准与代表质量/延迟条件。SmoothQuant+表3/4及图7回查确认评测输入参与配方选择、较低代理loss不保证更高pass@1、均值/中位和单卡/双卡比较的既有解释。
+
+固定SmoothQuant `c61476d7` 的平滑、两阶段校准、OPT导出与attention路径，以及torch-int `65266db1` 的线性层和LayerNormQ入口，与正文相符；缺失文件按固定commit取到临时目录。Q缩放、INT8 KV、FP32 QK及概率再量化的条件明确，不能外推到任意模型。服务后端W8A8部分复用第23批证据，未重核全部CUDA实现、GLM裁剪分支或未入库的SmoothQuant+作者集成。
+
+已读CPU教学脚本4项通过，四页45项本地链接与静态锚点检查通过。沿共享消费者→离线融合→整数网格→后端消费复核无新增解释断点；无上游、模型、GPU或性能实验，raw未修改。
+
+提交：`docs: record smoothing and W8A8 review in batch 32`，仅本记录。累计107页中，38页修改正文，69页确认已有解释充分。
 
 ## 33 · 早期混合精度与系统协同（6 页）
 
