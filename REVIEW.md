@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–32 批已完成内容审核、必要正文改善和改后阅读复核，共 107/213 页、32/54 批。用户本次要求完成至第42批（包含42），当前继续第33–42批，剩余52页；全清单剩余106页、22批。第43批以后不在本次接续范围内。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–33 批已完成内容审核、必要正文改善和改后阅读复核，共 113/213 页、33/54 批。用户本次要求完成至第42批（包含42），当前继续第34–42批，剩余46页；全清单剩余100页、21批。第43批以后不在本次接续范围内。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -617,12 +617,20 @@ vLLM 568afb3a与SGLang 2f730e29定向核配置覆盖、Dense格式标准化、�
 
 重点：高精度分支、通道重排、量化设置和服务路径是否围绕共同目标解释。
 
-- [ ] [LLM.int8()：向量级量化与混合精度分解](wiki/methods/llm-int8.md)
-- [ ] [ZeroQuant：逐组权重、逐 token 激活与逐层蒸馏](wiki/methods/zeroquant.md)
-- [ ] [Atom：离群通道重排、分组整数 GEMM 与服务成本](wiki/methods/atom.md)
-- [ ] [Atom 的混合整数 GEMM 与分页 KV 读取](wiki/implementation/atom-mixed-gemm-and-paged-kv.md)
-- [ ] [QServe：W4A8KV4 量化与系统协同](wiki/methods/qserve.md)
-- [ ] [QServe/QoQ 的实现核对：两级编码、离线重排与 SGLang W4A8](wiki/implementation/qserve-implementation.md)
+- [x] [LLM.int8()：向量级量化与混合精度分解](wiki/methods/llm-int8.md)
+- [x] [ZeroQuant：逐组权重、逐 token 激活与逐层蒸馏](wiki/methods/zeroquant.md)
+- [x] [Atom：离群通道重排、分组整数 GEMM 与服务成本](wiki/methods/atom.md)
+- [x] [Atom 的混合整数 GEMM 与分页 KV 读取](wiki/implementation/atom-mixed-gemm-and-paged-kv.md)
+- [x] [QServe：W4A8KV4 量化与系统协同](wiki/methods/qserve.md)
+- [x] [QServe/QoQ 的实现核对：两级编码、离线重排与 SGLang W4A8](wiki/implementation/qserve-implementation.md)
+
+审核与复核（2026-10-23）：六页完整阅读。LLM.int8()速度表的维度改为原表的模型维度，说明前馈输出隐藏维度是其4倍；ZeroQuant删去LKD消除全部三项开销的说法，明确当前块的教师副本、梯度与优化器状态仍在。其余四页已区分模拟、真实编码、内核与服务基准，保留。
+
+LLM.int8() v2、ZeroQuant v1、QServe v3源包及Atom v3 PDF哈希与登记一致。回查向量尺度/离群集合、代表质量与速度表、LKD共同输入/局部状态、成本冲突、QServe保护范围/RoPE约束，以及Atom逐组恢复、消融和不含排队的服务口径。OmniServe `02b2925a`归档哈希匹配，核converter输入、两级编码、119断言和负缩放零点；Atom `7e3618b1`固定归档回查FP16尺度乘积/FP32累加、输出abs范围/低位截取及共享缓存基准。SGLang QoQ设备流水和静态边界复用第23批证据，未重复全部内核核验。
+
+已读QoQ CPU教学脚本5项通过，六页52项本地链接与静态锚点检查通过。改后重读两处上下文，区分矩阵宽度与保留的训练成本；其他历史图表和vendor路径未全部重核，无上游、模型、GPU或性能实验，raw未修改。
+
+提交：`docs: correct dimension and distillation scope in batch 33`。累计113页中，40页修改正文，73页确认已有解释充分。
 
 ## 34 · 可学习变换与比较（4 页）
 

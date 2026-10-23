@@ -9,7 +9,7 @@ tags:
   - outliers
 sources:
   - raw/papers/2026-09-21/llm-int8
-updated: 2026-10-13
+updated: 2026-10-23
 ---
 
 # LLM.int8()：向量级量化与混合精度分解
@@ -115,9 +115,9 @@ $$\mathbf C_{f16}\approx\sum_{h\in O}\mathbf X^h_{f16}\mathbf W^h_{f16}+\mathbf 
 | 付费云 | Colab Pro | 15 GB | OPT-13B | GPT-J-6B |
 | 免费云 | Colab | 12 GB | T0/T5-11B | GPT-2 1.3B |
 
-**速度。** 论文附录 D「Inference Speedups and Slowdowns」的单层前馈基准（表 5）显示加速只在矩阵足够大时出现：
+**速度。** 论文附录 D「Inference Speedups and Slowdowns」的单层前馈基准（表 5）显示加速只在矩阵足够大时出现。下表列的是模型维度，即前馈第一层的输入宽度；该层输出的隐藏维度为它的4倍：
 
-| 隐藏维度 | 768 | 1024 | 2048 | 4096 | 12288 |
+| 模型维度 | 768 | 1024 | 2048 | 4096 | 12288 |
 |---|---:|---:|---:|---:|---:|
 | Int8 无额外开销 | 0.99× | 1.08× | 1.61× | 1.67× | 2.29× |
 | Vector-wise，通用库算子 | 0.21× | 0.22× | 0.41× | 0.65× | 1.50× |
