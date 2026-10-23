@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–23 批已完成内容审核、必要正文改善和改后阅读复核，共 79/213 页、23/54 批。全清单剩余 134 页、31 批；用户本次要求接续至第28批，本次目标还剩 14 页、5 批，下一批为24。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–24 批已完成内容审核、必要正文改善和改后阅读复核，共 81/213 页、24/54 批。全清单剩余 132 页、30 批；用户本次要求接续至第28批，本次目标还剩 12 页、4 批，下一批为25。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -468,8 +468,18 @@ CUTLASS GEMM API、CUDA 9 Tensor Core 博客及 H100 worklog 本地正文为占�
 
 重点：硬件接口与算法计算的对应，输入尺度、累加与输出的完整流程。
 
-- [ ] [GB300 NVFP4 GEMM：输入双环、TMEM 累加与输出复用](wiki/implementation/blackwell-nvfp4-tmem-execution.md)
-- [ ] [CUTLASS SM100 块缩放 GEMM：指令选择、协作分块与尺度布局](wiki/implementation/cutlass-blackwell-block-scaled-gemm.md)
+- [x] [GB300 NVFP4 GEMM：输入双环、TMEM 累加与输出复用](wiki/implementation/blackwell-nvfp4-tmem-execution.md)
+- [x] [CUTLASS SM100 块缩放 GEMM：指令选择、协作分块与尺度布局](wiki/implementation/cutlass-blackwell-block-scaled-gemm.md)
+
+改善与复核（2026-10-23）：两页完整阅读，现有解释已充分，正文均保留。
+
+CUTLASS 页按低精度元素/尺度→布局和对齐→指令族→整体/每SM tile→尺度物理块→输出表示复核。保存正文SHA-256与登记一致；定向回查块缩放定义、类型表、表3/11及builder例、auto policy、epilogue/SFD、尺度布局与SM120边界。两张尺度图因本地占位另取临时副本，SHA-256均与登记一致并目视核对；图示的16r+4u+v与K组优先块次序支持正文推导，未用现行网页覆盖旧正文。
+
+GB300 页复用第22批已核PAX commit的 fast.cu `2dfe5e26` 临时归档，未声称新归档压缩字节与原包哈希相同。本轮读GB300 README、Makefile和benchmark shell，定向核 `main.cu` 的FP4/尺度编码、pack、cuBLASLt参数、small/user gate、三类计时与slot预算；`gemm9.cuh` 的shared/TMEM几何、K768主循环、producer/MMA/epilogue与teardown、owned分区/验证、auto选择和route上传；以r0完整组及输出等待对照。源码确认跨窗步骤为编号2/5，三个A/B槽最后reader为2/5/7；r9第二band后的wait/free只支持重叠边缘释放，正文对其余band值可用性和128-bit尾store行对齐保留的限制仍成立。小gate只覆盖所列K尾、用户shape依赖vendor对照、fallback不突破4096 tile容量等边界保留。
+
+独立教学算术枚举512个尺度字节并检查多块/非整边缘坐标唯一性，复算36列交集、两端先读64列覆盖、K窗口最后reader、65536/9216传输字节及230400B shared占用，全部通过。两页10项链接和差异空白检查通过；两页相互引用的正文均已读，其他存量目标未逐篇重读。未重新核全部r1–8、r9深层尾分支、L2探测或CUTLASS设备实现，也未编译、执行上游、运行GPU或测量性能；raw未修改。
+
+提交：`docs: record Blackwell block-scaled GEMM review`，仅本记录。累计81页中，35页修改正文，46页确认已有解释充分。
 
 ## 25 · 归一化、激活与归约（4 页）
 
