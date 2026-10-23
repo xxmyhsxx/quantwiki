@@ -9,7 +9,7 @@ tags:
 sources:
   - raw/repositories/2026-09-21/triton
   - raw/articles/2026-09-21/triton-introduction
-updated: 2026-10-15
+updated: 2026-10-23
 ---
 
 # Triton 语言与编译语义：从逻辑张量到 GPU Kernel
@@ -89,7 +89,9 @@ v = tl.load(X + offs, mask=offs < n, other=0.0)
 
 ### 字面量不保证提高计算精度
 
-固定版本的 `triton-semantics.rst:Type Promotion` 将 tensor 类型按 bool、整数、浮点的类别，再按位宽等规则提升；与数字字面量或 `tl.constexpr` 标量运算时，较低或同类别的标量不参与提升。例如 FP16 tensor 加 `1.0` 仍是 FP16，而不是因 Python 的浮点字面量变成 FP32。FP16/BF16 混合 tensor 运算在该规则中优先 FP16，不能照搬 PyTorch 的提升规则。
+固定版本的 `triton-semantics.rst:Type Promotion` 用 bool、整数、浮点类别及位宽描述一般提升规则，并区分 tensor 与数字字面量或 `tl.constexpr` 标量。普通加法中，较低或同类别的标量不参与提升：例如 FP16 tensor 加 `1.0` 仍是 FP16，不会因 Python 的浮点字面量变成 FP32。FP16 与 BF16 tensor 做普通加法或乘法时，源码选择 FP16，不能照搬 PyTorch 的提升规则。
+
+还要看具体运算的源码分支。`semantic.py:computation_type_impl` 在两侧 tensor 均为 FP16/BF16 时，将 `/`、`%` 的计算类型提升到 FP32；FP16/BF16 tensor 与同类别字面量做这两种运算也会提升。所以 FP16 的 `x + 1.0` 与 `x / 1.0` 不能推定为相同结果类型。同一函数还将 BF16 tensor 与整数 tensor 的混合加乘提升到 FP32，与该版本文档的 `(int32, bfloat16) -> bfloat16` 示例不一致；BF16 tensor 加整数**字面量**则先命中标量规则，仍保持 BF16。这里按固定源码说明，未执行后端或 interpreter，不把文档中的简化层级当作全部运算的保证。
 
 希望平方在 FP32 完成时，应先转换，再计算：
 

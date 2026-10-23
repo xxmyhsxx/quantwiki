@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–20 批已完成内容审核、必要正文改善和改后阅读复核，共 69/213 页、20/54 批。全清单剩余 144 页、34 批；用户本次要求接续至第28批，本次目标还剩 24 页、8 批，下一批为21。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–21 批已完成内容审核、必要正文改善和改后阅读复核，共 72/213 页、21/54 批。全清单剩余 141 页、33 批；用户本次要求接续至第28批，本次目标还剩 21 页、7 批，下一批为22。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -409,9 +409,19 @@ CUDA SIMT/编程模型及浮点本地历史正文为占位文件，本轮以官�
 
 重点：从逻辑计算到线程、地址和编译产物，避免术语与接口罗列。
 
-- [ ] [GPU 算子的计算模式：逐元素、归约与分块矩阵乘](wiki/fundamentals/operators/gpu-kernel-computation-patterns.md)
-- [ ] [张量布局与算子接口：从逻辑下标到内存地址](wiki/fundamentals/operators/tensor-layout-and-kernel-contracts.md)
-- [ ] [Triton 语言与编译语义：从逻辑张量到 GPU Kernel](wiki/fundamentals/operators/triton-language-and-compilation.md)
+- [x] [GPU 算子的计算模式：逐元素、归约与分块矩阵乘](wiki/fundamentals/operators/gpu-kernel-computation-patterns.md)
+- [x] [张量布局与算子接口：从逻辑下标到内存地址](wiki/fundamentals/operators/tensor-layout-and-kernel-contracts.md)
+- [x] [Triton 语言与编译语义：从逻辑张量到 GPU Kernel](wiki/fundamentals/operators/triton-language-and-compilation.md)
+
+改善与复核（2026-10-23）：三页完整阅读。计算模式与布局页已有从数据依赖、工作分配到地址、边界和调用条件的解释，保留正文。Triton 语言页补上运算相关的类型提升：FP16/BF16 的除法与取模有 FP32 分支；BF16 tensor 与整数 tensor 混合加乘也按源码提升到 FP32，与同版文档示例不同。区分 tensor 与字面量，避免把普通加法的规则推广到所有运算；改后重读数值章节，保留先转换再平方、归约和点积精度各自判断的条件。
+
+本轮依据：固定 Triton `81a46fa0` 的向量加法、softmax、矩阵乘与 LayerNorm 前向，语言文档、`semantic.py` 类型检查/提升、descriptor 与 where 接口、JIT 启动缓存及调试文档；Hugging Face kernels `5c2cf07f` 的 CUDA 初始化模板与注册，源包哈希核对后只提取所需文件。回查保存的 Group GEMM 普通/TMA kernel 与包装、CUTLASS Layout/TensorRef/View 和旧 iterator 定义、CUDA Tile 的启动/边界/归约/atomic，以及 softmax worklog 的在线与并行片段、warp 同址聚合。不可读占位原件用固定版本临时副本核验，raw 未修改。
+
+CUTLASS 历史博客与 Efficient GEMM 的本地正文为占位文件，以官方现行页补核 SIMT 外积/寄存器复用与 epilogue 交换，不据此声称与历史快照逐字一致或重核所有配图。复用第20批 CUDA Samples 双屏障、第16批 FlashAttention 的有效核验；定向读 RMSNorm 与门控实现页衔接工作分配，完整实现审核留在第25批。本轮未重核课程全部图示、CuTe 完整代数、两库全部源码及所有存量链接目标全文。
+
+独立复算 stride/容量、CuTe 16 个坐标、向量尾块、1920 组含末组的 grouped 映射、softmax 共同基准与错误填充反例、归一化有效分母、GEMM 流量及同址 atomic 预留；均通过。三页40项链接及差异空白检查通过。改后沿布局→计算模式→语言与启动重新阅读，未发现其他解释断点；这些是静态核读与教学算术，没有执行上游、interpreter、模型、GPU 或性能实验。
+
+提交：`docs: clarify Triton operation-specific type promotion`，仅语言页与本记录。累计72页中，31页修改正文，41页确认已有解释充分。
 
 ## 22 · Tensor Core、流水与 CUTLASS（4 页）
 
