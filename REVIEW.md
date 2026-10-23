@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–19 批已完成内容审核、必要正文改善和改后阅读复核，共 65/213 页、19/54 批。剩余 148 页、35 批，下一批为20，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–20 批已完成内容审核、必要正文改善和改后阅读复核，共 69/213 页、20/54 批。全清单剩余 144 页、34 批；用户本次要求接续至第28批，本次目标还剩 24 页、8 批，下一批为21。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -390,10 +390,20 @@ SAW-INT4 v1 核对系统约束、KMeans残差与Hessian方法、精度对照及�
 
 重点：概念在算子执行中的作用、必要前置和示例，检查基础页是否被具体实现细节淹没。
 
-- [ ] [GPU 的执行模型与存储层次](wiki/fundamentals/hardware/gpu-execution-and-memory-hierarchy.md)
-- [ ] [算术强度与 roofline 分析](wiki/fundamentals/hardware/arithmetic-intensity-and-roofline.md)
-- [ ] [浮点表示与累加：范围、精度和舍入顺序](wiki/fundamentals/numeric-formats/floating-point-and-accumulation.md)
-- [ ] [FP8 与 Microscaling 数值格式](wiki/fundamentals/numeric-formats/fp8-and-mx-data-formats.md)
+- [x] [GPU 的执行模型与存储层次](wiki/fundamentals/hardware/gpu-execution-and-memory-hierarchy.md)
+- [x] [算术强度与 roofline 分析](wiki/fundamentals/hardware/arithmetic-intensity-and-roofline.md)
+- [x] [浮点表示与累加：范围、精度和舍入顺序](wiki/fundamentals/numeric-formats/floating-point-and-accumulation.md)
+- [x] [FP8 与 Microscaling 数值格式](wiki/fundamentals/numeric-formats/fp8-and-mx-data-formats.md)
+
+改善与复核（2026-10-23）：四页完整阅读。GPU 执行与存储页已能接通线程组织、同步、存储访问与量化成本，保留正文。roofline 页保留讲义的运算量/流量算例，补清峰值必须匹配运算和执行单元、Bytes 与带宽必须对应同一级存储；删除仅用 BF16 Tensor Core 峰值即可确认逐元素算子瓶颈的概括，表格改为有条件的模型提示。浮点页限定 FP16/BF16/FP32 的特殊值规则，并为非结合反例明确最近偶数舍入。FP8/MX 页区分共享尺度与元素编码，修正特殊值和末尾比较表对 MXINT8 的过度概括；区分保持原尺度分组的转置与沿新归约维重新量化，限定两份量化权重的需求；说明七个新增 E4M3 幅值属于同一 binade。
+
+核验：CS336 `8b59b507` 的格式、算术强度、峰值与 MFU 算例；MARLIN v1 的 SM/执行单元、异步搬运、布局及 A10 临界批量，QServe v3 的 A100 规格、W4A16/W8A8 交叉点与部分和寄存器开销；Marlin `1f25790b` 的反量化常量及 MMA 类型；CUDA Samples `b7c5481c` 的双屏障和转置 padding；warp 原语归档的成员集合、active mask、共享内存读写和锁步限制。FP8 Formats v2 核编码表、缩放、模拟训练、正文所列质量表及限制，Microscaling v3 核值语义、具体格式、转换和训练流程；Llama 3 v3 核选择性 FP8 与尺度上界，V3 v2 核 FP8 节的分组/累加/状态/缓存/通信，ggml `b820cc8e` 核两种 FP4 块结构。不可直接读取的占位原件未触发下载回填；固定版本源包取到临时目录后核对归档哈希。
+
+CUDA SIMT/编程模型及浮点本地历史正文为占位文件，本轮以官方现行页面补核访存、cluster、统一地址/内存、FMA 与舍入规则；这不证明现行页面与历史快照逐字一致。原页对图注、课程死锁示例、旧 shared 反转示例及源码保存缺口的既有核读记录保留，本轮未重核这些图或全部细节；未复核 MX 全部质量表、完整 OCP 规范或运行硬件。
+
+改后复读三页修改处及相关前后文，格式、运算、计费和执行条件分工一致。四页32项链接检查通过；独立枚举 FP8 有限正值与 binade 数，核 FP16 中点/非结合与16种 INT4 嵌入、32-bank 步长和32-byte事务计数、4.25/4.5 bit预算、32×32 MX 转置重分组反例及50/约74临界批量，均通过。差异空白检查通过；无模型、GPU、编译或性能实验。
+
+提交：`docs: clarify roofline and low-precision format assumptions`，三篇正文与本记录。累计69页中，30页修改正文，39页确认已有解释充分。
 
 ## 21 · 算子映射、布局与编译（3 页）
 
