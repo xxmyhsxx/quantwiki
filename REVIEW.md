@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–11 批已完成内容审核、必要正文改善和改后阅读复核，共 40/213 页、11/54 批。剩余 173 页、43 批，下一批为12，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–12 批已完成内容审核、必要正文改善和改后阅读复核，共 43/213 页、12/54 批。剩余 170 页、42 批，下一批为13，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -234,9 +234,21 @@ DBW 的成对因子、零位删除、原权重/因子预算、训练分配和实
 
 重点：通信产物怎样成为专家计算输入；布局细节和性能边界是否有必要且相互一致。
 
-- [ ] [DeepEP 的 MoE 通信执行：去重、FP8 布局与输出回传](wiki/implementation/deepep-moe-communication-execution.md)
-- [ ] [DeepGEMM 的 MoE 专家执行：行布局、块尺度与 SM90 计算](wiki/implementation/deepgemm-moe-expert-execution.md)
-- [ ] [vLLM W4A16 MoE：AWQ 专家格式、配对读取与低精度加权](wiki/implementation/w4a16-moe-expert-execution.md)
+- [x] [DeepEP 的 MoE 通信执行：去重、FP8 布局与输出回传](wiki/implementation/deepep-moe-communication-execution.md)
+- [x] [DeepGEMM 的 MoE 专家执行：行布局、块尺度与 SM90 计算](wiki/implementation/deepgemm-moe-expert-execution.md)
+- [x] [vLLM W4A16 MoE：AWQ 专家格式、配对读取与低精度加权](wiki/implementation/w4a16-moe-expert-execution.md)
+
+审核与复核（2026-10-23）：三页完整阅读，确认现有正文已接通通信产物、专家行选择、量化恢复及输出汇合，保留正文。DeepEP 区分 rank 行/专家配对、消息长度/预留容量、普通与 LL 回传加权；DeepGEMM 将行布局、有效任务、尺度恢复和 padding 写回分别解释；W4A16 用配对索引、专家 stride 和 BF16 反例说明两次 GEMM 及 gate 的真实执行次序。三页与第11批框架页的分工、输入输出和 gate/rho/shared 归属一致，没有发现需补写或重组的解释断点。
+
+本轮回查固定原件的重点：
+
+- DeepEP S `9af0e0d0` 的 layout 逐槽专家计数与 rank presence、normal notify 的 prefix/alignment、LL 每 token 量化后按专家发送、接收 segment/scale strides、源端逐 top-k FP32 加权及 BF16 写回；C++ 的容量、scale 分配、SEND/RECV hook 与 stream 依赖；S launcher 的 rank/hidden 特化。另核 V `73b6ea4a` 的 LowLatencyLayout 消息容量与 odd/even 区域、hierarchical 两段 combine 及 helper 的 FP32 sum→BF16。默认 pin 与 Buffer 接口证据复用第11批及 raw 身份记录。
+- SGLang 定制 DeepGEMM `b4296edc` 的 init/host masked API、contiguous tile 首行专家选择、masked_m 调度与 warp-group 起始行条件、无逐行有效前缀保护的 TMA store；SM90 核中的 B scale 装载、每128通道 WGMMA 局部点积、两侧尺度乘积、FP32 final_accum 与 BF16 转换。框架的 scatter/gather 与两次 GEMM 之间的数据转换沿用第11批核验。
+- vLLM `568afb3a` 的 AWQ oracle repack/scale/zero-point 调用与 w13 的 size_k 条件、Marlin block 选择、配对 p 的两次读取、FP32 reduce 参数、workspace 与实际 moe_sum callback；设备模板的专家基址、有效配对计数、gate 转 T、结果转 T 后 __hmul2，以及普通 SiLU 的 T 中间舍入。已由正文保留的单组边界和其他分支限制不扩大为普遍支持。
+
+三页18项链接检查通过。独立算术核对 BF16 gate 反例、配对表与16行 padding/20行容量、专家/组 stride、65有效行的 masked 尾 tile、分组尺度恢复、rank/专家计数、normal/internode/LL 载荷公式与 LL 预留容量、QP depth 边界，均通过。部分占位原件改从同 commit 上游读取到临时目录，未修改 raw。无 GPU、模型、JIT、网络或性能实验；没有重做 wheel/子模块逐文件身份比较，也未全面复审全部 kernel、heuristic、同步竞争、故障处理、外部 NVSHMEM/IBGDA 或未选分支。正文既有核读表与本轮回查范围分别保留。
+
+提交：`docs: record batch 12 communication and expert kernel review`，仅本记录。累计43页中，20页修改正文，23页确认已有解释充分。
 
 ## 13 · MLA 基础与缓存执行（2 页）
 
