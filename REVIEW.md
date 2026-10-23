@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–22 批已完成内容审核、必要正文改善和改后阅读复核，共 76/213 页、22/54 批。全清单剩余 137 页、32 批；用户本次要求接续至第28批，本次目标还剩 17 页、6 批，下一批为23。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–23 批已完成内容审核、必要正文改善和改后阅读复核，共 79/213 页、23/54 批。全清单剩余 134 页、31 批；用户本次要求接续至第28批，本次目标还剩 14 页、5 批，下一批为24。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -448,9 +448,21 @@ CUTLASS GEMM API、CUDA 9 Tensor Core 博客及 H100 worklog 本地正文为占�
 
 重点：打包、反量化、块尺度和硬件执行之间的关系，公共内容与实现专属条件是否分开。
 
-- [ ] [权重量化反量化内核的契约：AWQ 与 marlin 两种实现](wiki/implementation/weight-only-dequant-kernels.md)
-- [ ] [Marlin：批处理 W4A16 GEMM 内核](wiki/implementation/marlin-batched-w4a16-gemm.md)
-- [ ] [W8A8 算子：激活量化、整数 GEMM 与输出校正](wiki/implementation/w8a8-quantization-gemm-kernels.md)
+- [x] [权重量化反量化内核的契约：AWQ 与 marlin 两种实现](wiki/implementation/weight-only-dequant-kernels.md)
+- [x] [Marlin：批处理 W4A16 GEMM 内核](wiki/implementation/marlin-batched-w4a16-gemm.md)
+- [x] [W8A8 算子：激活量化、整数 GEMM 与输出校正](wiki/implementation/w8a8-quantization-gemm-kernels.md)
+
+改善与复核（2026-10-23）：三页完整阅读，修改 Marlin 与反量化契约页，保留 W8A8 已充分的正文。
+
+- Marlin：以实际参数表替换易混淆的接口摘录，区分逻辑 K×N 权重与 `[K/16,2N]` INT32 存储，补齐尺度置换、Layer 的 G/K/N 限制与锁缓冲要求，指出原尺度注释的 M/K 笔误。明确流量式未含尺度与归约，按图1撤回所有单 token 内核都近理想线的概括，区分四位 PyTorch 对照与 FP16 分母；端到端结果补上64输入/64输出的短序列条件。
+- 反量化契约：注册清单只能证明扩展提供入口，不能证明模型调用了融合算子或把加速归因于融合；改为沿实际调用核对，并区分矩阵乘与完整 Linear 的计时。保留已有 AWQ 新旧布局、SGLang GPTQ 与 vLLM 非对称 Marlin 的版本边界。
+- W8A8：表示公式、两种舍入与零行处理、SM80 流水和输出校正均可沿正文连接，核对后无需改写。
+
+本轮原件范围：MARLIN v1 PDF 下载副本 SHA-256 与登记一致，目视图1、图6/7，并定向读作者 TeX 的设计、基准条件、质量表及端到端解释；原始 Marlin `1f25790b` 的 `mul/Layer/pack`，位转换和 MMA 复用第20/22批核验。AWQ `d6e797a4` 回查 qmodule、新 GEMV 的局部累加/归约及新 GEMM 主机分派；SGLang `2f730e29` 回查 INT8 quantizer、SM80 shape、SM90 EVT、自定义 epilogue、GPTQ repack 与 Marlin 流水；vLLM `568afb3a` 回查对称/非对称量化、CUTLASS wrapper/校正 visitor 和 Marlin 零点列坐标、共同基底、缩放与输出转换。另定向取得 CUTLASS `57e3cfb4` 的三个模板文件，核对 DefaultGemm→DefaultMma→MmaMultistage 的预热、等待、寄存器轮换与排空。未重核所有上层加载器、iterator、其他模板或架构；既有细节保留原核验范围，不把本轮定向检查表述为全部源码审计。
+
+现有 CPU 教学脚本9项检查全部通过，覆盖舍入、零尺度、整数校正范围、FP32结合次序、repack与部分和；其输出日期字段沿用脚本固定的2026-09-22，本轮未改写固定结果。三页34项链接和差异空白检查通过。改后沿逻辑矩阵→打包/元数据→寄存器恢复→累加/输出与测量条件重新阅读；没有新增链接或移动标题，存量链接目标未逐篇重读。未执行上游、模型、GPU 或性能实验，raw未修改。
+
+提交：`docs: clarify Marlin storage contracts and benchmark scope`，两篇正文与本记录。累计79页中，35页修改正文，44页确认已有解释充分。
 
 ## 24 · Blackwell 块缩放执行（2 页）
 

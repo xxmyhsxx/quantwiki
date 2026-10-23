@@ -11,7 +11,7 @@ sources:
   - raw/repositories/2026-09-21/vllm
   - raw/repositories/2026-09-21/sglang
   - raw/repositories/2026-09-21/llm-awq
-updated: 2026-10-15
+updated: 2026-10-23
 ---
 
 # 权重量化反量化内核的契约：AWQ 与 marlin 两种实现
@@ -99,7 +99,7 @@ _scaling_factors: half  [OC, IC // G]
 
 `pybind.cpp` 的注册清单说明这套内核是一个完整推理端的一部分，而不是单一的矩阵乘：除量化 GEMV/GEMM（新旧两套）外，还注册了 layer norm、NeoX 风格 RoPE、单查询注意力、融合 RoPE、W8A8 GEMM 与带偏置版本，以及 `invoke_quant`（fp16→int8 量化）、`rms_norm_general`、`silu_and_mul`、`gelu_and_quant` 等融合算子。
 
-对复现的含义是：**量化内核的收益经常来自与相邻算子的融合**（激活函数与量化合并、归一化与量化合并），单独移植矩阵乘内核而不移植这些融合，端到端差异会被算到「量化没用」上。这与 [量化误差诊断与验证](quantization-error-diagnosis.md) 中「单算子加速不等于端到端收益」是同一件事的两面。
+注册清单说明扩展提供哪些入口，不能证明某条模型调用链已使用它们，也不能据此把速度收益归因于融合。移植时应继续核对激活、归一化和量化由哪些调用完成：若实际采用融合入口，拆开后会增加启动或中间张量读写；若未采用，则不能假定已有这项收益。矩阵乘自身与完整 Linear 应分别计时，相关判断见 [量化误差诊断与验证](quantization-error-diagnosis.md)。
 
 ## 5. SGLang：JIT 内核怎样被构造
 
