@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–15 批已完成内容审核、必要正文改善和改后阅读复核，共 48/213 页、15/54 批。剩余 165 页、39 批，下一批为16，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–16 批已完成内容审核、必要正文改善和改后阅读复核，共 53/213 页、16/54 批。剩余 160 页、38 批，下一批为17，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -302,11 +302,25 @@ DBW 的成对因子、零位删除、原权重/因子预算、训练分配和实
 
 重点：区分训练分片、推理并行和服务编排，解释各产物和通信的实际用途。
 
-- [ ] [多 GPU 集合通信：归约、分片与 ring 成本](wiki/fundamentals/hardware/gpu-collectives-and-communication-cost.md)
-- [ ] [张量并行与量化：分片、通信和元数据](wiki/implementation/tensor-parallel-quantization.md)
-- [ ] [分布式 LLM 服务编排：路由、副本与 KV 交接](wiki/implementation/distributed-llm-serving-orchestration.md)
-- [ ] [FSDP2：参数分片、计算期聚合与checkpoint](wiki/implementation/fsdp2-parameter-lifecycle-and-checkpoint.md)
-- [ ] [DeepSeek-V3的FP8训练：GEMM、缓存与通信](wiki/implementation/deepseek-v3-fp8-training.md)
+- [x] [多 GPU 集合通信：归约、分片与 ring 成本](wiki/fundamentals/hardware/gpu-collectives-and-communication-cost.md)
+- [x] [张量并行与量化：分片、通信和元数据](wiki/implementation/tensor-parallel-quantization.md)
+- [x] [分布式 LLM 服务编排：路由、副本与 KV 交接](wiki/implementation/distributed-llm-serving-orchestration.md)
+- [x] [FSDP2：参数分片、计算期聚合与checkpoint](wiki/implementation/fsdp2-parameter-lifecycle-and-checkpoint.md)
+- [x] [DeepSeek-V3的FP8训练：GEMM、缓存与通信](wiki/implementation/deepseek-v3-fp8-training.md)
+
+改善与复核（2026-10-23）：完整阅读五页，确认已有解释充分，保留正文。集合通信页已分清归约/拼接/交换及每rank/全组字节口径；TP页将数学切片、bias、GQA复制和量化元数据接通；FSDP2页追踪持久分片、临时参数、梯度和保存；服务页区分路由、容量、缓存状态与传输完成；V3页分别说明计算输入、局部累加、激活缓存、通信和优化器状态。跨页前置能承接这些不同职责，未发现需要新增的正文修正。
+
+本轮依据与范围：
+
+- 集合通信：IIT第6讲第15–24页及第8讲第31–44页，回看第36页原图，确认2p−1原语步骤与2(p−1)传输的区别。复算发送/接收/全组字节与延迟式的假设；未重新核读全部RDMA/rail讲义页或NCCL实现。
+- TP：固定vLLM `568afb3a`、SGLang `2f730e29` 的并行线性层，回查行并行切片、rank0 bias、归约条件、KV head复制与SGLang受条件控制的量化通信；核SGLang AWQ输入group/输出pack对齐与参数shape，并复用第13批AutoAWQ→Marlin的形状和分组检查。未重核所有Llama调用、加载分支或通信设备实现。
+- FSDP2：保存教程的参数组/DTensor、优化器构造、预取、混合精度、state dict与migration段落。两处最终torch.save仍没有单writer guard，与正文已有静态风险一致；不扩大为当前库故障。未重新核原图、外部example或保存恢复运行。
+- 服务编排：Dynamo保存的分离路径、xPyD、代际namespace、N−2范围及1.4.2配套表；Ray固定`642b00f8`的模型/副本路由、Po2/10%阈值/KV事件、资源单位、DP gang伸缩与失败、decode发起P/D及预热。KVBM原图确认QPS=2时0.269s/3.223s和约12倍TTFT比；其他两张性能图、Dynamo总体稿和Ray core全文本轮未重新取得/复核，保留正文已有版本与图文差异边界。未核匹配实现、connector同步与故障恢复。
+- V3：同版v2 PDF重新取得，SHA-256与归档一致；回查图6/7原页、§3.2–3.3和附录B的精度、128元素/4次WGMMA、FP32主权重/累积梯度、BF16 moments、E5M6特例、FP8 dispatch/BF16 combine、训练并行与loss/发散条件。未重核全部训练/评测表、调度图或HAI-LLM/PTX实现。
+
+独立算术核对TP结果17、GQA的2 query heads/每KV head复制2份、AWQ两种切片与跨group反例、DP组计数、TTFT比，以及按128维分组恢复的精确分数恒等式，均通过。五页31处链接与差异空白检查通过；本批互链与已审MLA/引擎关系已读，其余存量链接目标全文未逐一重读。占位源码与论文使用同版本临时副本，raw未改；没有运行上游、训练、模型、GPU、checkpoint或性能实验。
+
+提交：`docs: record batch 16 distributed execution review`，仅本记录。累计53页中，21页修改正文，32页确认已有解释充分。
 
 ## 17 · KV 量化的公共解释（3 页）
 
