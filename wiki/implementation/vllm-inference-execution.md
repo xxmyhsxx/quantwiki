@@ -10,7 +10,7 @@ sources:
   - raw/articles/2026-09-24/vllm-v1-architecture
   - raw/articles/2026-09-24/vllm-v1-zhihu-source-reading
   - raw/repositories/2026-09-21/vllm
-updated: 2026-10-15
+updated: 2026-10-23
 ---
 
 # vLLM 推理执行：从 token 调度到变长批次
@@ -69,7 +69,7 @@ $$N_{\rm proc}=A+DP+N+\mathbf1[DP>1].$$
 
 $$0\le q_i\le n_i-c_i,\qquad \sum_iq_i\le T.$$
 
-这是对源码主线的简化表达。实际代码还处理并发请求数上限、最大模型长度、encoder 预算、推测 token 与其他状态。`num_computed_tokens` 在 `_update_after_schedule` 中就会前推，异步时还会登记 `num_in_flight_tokens`；因此这个字段不是“GPU 已经完成”的同步凭据。
+这是对源码主线的简化表达。实际代码还处理并发请求数上限、最大模型长度、encoder 预算、推测 token 与其他状态。这里的 $c_i$ 始终指本轮输入区间的起点：调度器先把这个值写入 `SchedulerOutput` 的请求数据，再在 `_update_after_schedule` 中把自身请求的 `num_computed_tokens` 加上 $q_i$，同时增加 `num_in_flight_tokens`。worker 按输出中保留的起点准备本轮输入；调度器提前推进自己的进度，以便继续安排后续工作。因此，调度进度、GPU 完成 KV 写入、采样结果被接收是不同的时点，不能把该字段的增加当作 GPU 已完成的凭据。
 
 | 请求状态 | 简化下的待做工作 | 一轮之后 |
 | --- | --- | --- |
@@ -96,9 +96,14 @@ $$\Delta B=\left\lceil\frac{c+q}{b}\right\rceil-\left\lceil\frac{c}{b}\right\rce
 
 watermark 为接纳请求留下块余量。配置比例 $w\in[0,1)$，管理池共 N 个块时，余量为 $W=\lfloor wN\rfloor$；默认 w=0。所选 `allocate_slots` 仅在 `has_scheduled_reqs` 为真且请求处于 WAITING/PREEMPTED 时加入 W，其余情况取 W=0。waiting 接纳路径实际传入 `bool(self.running)`，因此判断依据是 running 队列非空，不能仅按参数名解释为本轮已安排了 GPU 工作。（`config/scheduler.py`；`v1/core/sched/scheduler.py:Scheduler.schedule`。）
 
-令 D 为 coordinator 算出的本次空闲块需求（含将移出空闲队列的命中块）、F 为检查时空闲块数、R 为 `reserved_blocks`，本轮容量检查要求 $D+W\le F-R$；相等可通过，只有 $F>W$ 并不足够。异步 KV 接收可传入其他在途请求的预留块；本页普通无远程接收的路径取 R=0。
+容量检查分两步。令 F 为检查时空闲块数，D 为 coordinator 算出的空闲块需求：它既包括新分配的块，也包括命中后要移出空闲队列的块。后者虽然不必重新计算 KV，仍会减少可供其他请求分配的空间。
 
-另在 `full_sequence_must_fit=True` 时，管理器先按完整已知序列（`min(request.num_tokens, max_model_len)`）计算 $D_{\rm full}$，检查 $D_{\rm full}+W\le F$，之后仍要通过本轮检查。预检查只判断容量，不会分配整段序列。两次 F 各取检查时的值，中间释放不再参与 Attention 的块可改变 F；前一个检查不在该处扣 R，两个条件不能混成一条公式。waiting 路径默认启用全输入预检查。（`v1/core/kv_cache_manager.py:allocate_slots`。）
+| 检查 | 使用的需求与条件 | 通过后意味着什么 |
+| --- | --- | --- |
+| 完整输入预检查 | 按 `min(request.num_tokens, max_model_len)` 计算 $D_{\rm full}$，要求 $D_{\rm full}+W\le F$ | 当前容量能容纳完整已知输入；尚未为整段分配块 |
+| 本轮分配检查 | 按本轮计算范围得到 D，要求 $D+W\le F-R$，R 为 `reserved_blocks` | 扣除预留后，剩余空闲容量仍满足本轮需求，才能继续实际分配 |
+
+第一步由 `full_sequence_must_fit=True` 启用，waiting 路径默认开启。它使“一个 chunk 放得下”不足以成为接纳完整输入的理由，但不保证未来生成到最大长度也一定放得下。第二步中的 R 可用于异步 KV 接收时其他在途请求的预留，本页普通无远程接收路径取 R=0。两次 F 各取检查时的值，中间释放不再参与 Attention 的块可改变 F；第一步不在该处扣 R，不能将两次检查合成同一条件。两式相等均可通过，只有 $F>W$ 则不足以说明请求能放入。（`v1/core/kv_cache_manager.py:allocate_slots`。）
 
 这解释了两个限制为何独立：有 token 预算的请求仍可能没有 KV 空间；有 KV 空间也不代表适合无限增大本轮计算量。内存容量、每轮时间和调度公平性需要共同考虑。
 
@@ -126,7 +131,7 @@ watermark 为接纳请求留下块余量。配置比例 $w\in[0,1)$，管理池�
 
 ## 5. 从请求列表变成紧凑张量
 
-`GPUModelRunner._prepare_inputs` 根据本轮各请求的 q 拼接输入，并生成位置、累积 query 起点和序列长度。普通主线的关系为：
+`GPUModelRunner._prepare_inputs` 根据本轮各请求的 q 拼接输入，并生成位置、累积 query 起点和序列长度。沿用调度输出保存的本轮起点 c，而非调度器已经前推的请求字段，普通主线的关系为：
 
 $$Q_0=0,\quad Q_{i+1}=Q_i+q_i,\quad p_{i,j}=c_i+j,\quad \ell_i=c_i+q_i.$$
 

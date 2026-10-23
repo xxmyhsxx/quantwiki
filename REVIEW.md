@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–07 批已完成内容审核、必要正文改善和改后阅读复核，共 29/213 页、7/54 批；本阶段完成后统一推送。剩余 184 页、47 批，下一批为08，按用户安排推进。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–08 批已完成内容审核、必要正文改善和改后阅读复核，共 33/213 页、8/54 批。剩余 180 页、46 批，下一批为09，按用户安排推进。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -169,10 +169,18 @@ DBW 的成对因子、零位删除、原权重/因子预算、训练分配和实
 
 重点：请求、调度、缓存、前向和返回之间的关系；区分各框架的版本与职责。
 
-- [ ] [nano-vllm 离线推理：token 进度、分页缓存与模型执行](wiki/implementation/nano-vllm-inference-execution.md)
-- [ ] [vLLM 推理执行：从 token 调度到变长批次](wiki/implementation/vllm-inference-execution.md)
-- [ ] [SGLang 推理执行：Radix 缓存、批次调度与重叠执行](wiki/implementation/sglang-inference-execution.md)
-- [ ] [结构化语言模型程序：依赖、前缀共享与约束解码](wiki/implementation/structured-language-model-program-execution.md)
+- [x] [nano-vllm 离线推理：token 进度、分页缓存与模型执行](wiki/implementation/nano-vllm-inference-execution.md)
+- [x] [vLLM 推理执行：从 token 调度到变长批次](wiki/implementation/vllm-inference-execution.md)
+- [x] [SGLang 推理执行：Radix 缓存、批次调度与重叠执行](wiki/implementation/sglang-inference-execution.md)
+- [x] [结构化语言模型程序：依赖、前缀共享与约束解码](wiki/implementation/structured-language-model-program-execution.md)
+
+改善与复核（2026-10-23）：四页全文完成阅读。vLLM 页补清调度输出保留的输入起点与调度器提前推进的进度，区分 GPU 写入和结果接收；按检查顺序解释完整输入预检查、本轮分配及命中块对空闲容量的占用。SGLang 页重写重叠执行段，沿连续轮次解释设备端 token 转交、当前前向与上一批 CPU 结果处理的重叠，以及依赖 grammar 更新的延迟采样。nano-vllm 的状态→块池→输入→模型主线和论文页的程序依赖→前缀复用→约束解码主线已充分，保留正文。
+
+原件核验：nano-vllm `bb823b3e` 的调度/postprocess、块分配/哈希/释放、runner 输入与 Graph 分支、采样；vLLM `568afb3a` 的调度输出及进度更新、watermark/完整输入与本轮容量检查、前缀命中上限、块池引用与空闲队列、runner 位置和分段采样丢弃；SGLang `2f730e29` 的 prefill/decode 选择、PrefillAdder 预算及锁后复查、Radix 分裂/保护/淘汰/请求缓存、overlap 循环与 FutureMap。论文 v2 核对非阻塞解释器、Radix 共享与淘汰、DFS 最优性的容量条件与边下界、compressed FSM 和全历史重分词，以及代表缓存命中与维护开销报告。部分本地原件为云端占位文件，改用同 commit 的 nano-vllm 本地归档、上游固定 commit 源码和 arXiv v2 HTML 核验；临时材料未写入 raw。
+
+改后依据正文复核请求进度、KV 生命周期与采样依赖，保留普通自回归主线及各版本边界。定向阅读两篇 Attention 设计页的元数据/槽位章节，与本批例子一致，不将其计入完整内容审核。四页链接检查 39 项通过，差异空白检查通过。没有运行框架、模型或性能实验；未全面重核所有模型层/TP/初始化、进程部署分支、历史文档图示、论文全部附表和其他存量链接目标。
+
+提交：`docs: clarify batch 08 scheduling and overlap execution`，仅两篇正文与本记录。累计 33 页中，16 页修改正文，17 页确认解释充分。
 
 ## 09 · 服务内存与 Attention 接口（4 页）
 

@@ -8,7 +8,7 @@ tags:
   - performance
 sources:
   - raw/repositories/2026-09-21/sglang
-updated: 2026-10-14
+updated: 2026-10-23
 ---
 
 # SGLang 推理执行：Radix 缓存、批次调度与重叠执行
@@ -105,11 +105,17 @@ out_cache_loc: [20,21,30]
 
 ## 6. 重叠执行怎样保留自回归依赖
 
-`event_loop_overlap` 维护结果队列：准备并提交当前批次，将批次副本与结果入队，再处理上一批次结果。`run_batch` 使用 forward stream 等待 schedule stream 的准备工作；结果的主机拷贝与处理另有完成事件和时序。CPU 可以提前做部分调度准备，但同一请求的下一次前向仍依赖上一次采样的 token。
+重叠执行把“GPU 已产生 token”与“CPU 已处理该结果”分开。同一请求的下一次前向必须取得上一次采样的 token，但不必总等它先拷回 CPU、由 CPU 处理后再送回 GPU。`overlap_utils.FutureMap` 用请求池索引保存设备端采样结果，普通 decode 的 `resolve_forward_inputs` 从 `output_tokens_buf` 取下一轮 token；prefill 从 pinned CPU 输入复制，MIXED 将这两部分拼接。每轮批成员和顺序会变，因此跨轮转交按请求池身份定位，不能沿用上一批的位置。
 
-`overlap_utils.FutureMap` 用请求池索引保存跨轮结果。普通 decode 的 `resolve_forward_inputs` 从设备端 `output_tokens_buf` 取下一轮 token；prefill 从 pinned CPU 输入复制，MIXED 将这两部分拼接。这个机制减少了“先把 token 拷回 CPU、再构造 GPU 输入”的依赖，不是预测尚未生成的真实 token。
+以普通、未关闭 overlap 的连续生成轮次为例，`event_loop_overlap` 的顺序是：
 
-重叠还要求延长张量生命周期并防止调度修改 GPU 正在读取的状态。所读 `run_batch` 的 `_forward_isolation` 与 `record_batch_in_overlap` 保留 forward 所需引用、隔离相应状态；完成事件用于约束结果读取。按位置识别请求不可靠，因为每轮批成员和顺序会变，跨轮转交以请求池身份为基础。
+1. 上一轮已提交前向和采样。本轮 CPU 准备当前批次，`run_batch` 在 forward stream 上接入上一轮设备端 token 并提交前向；流顺序保留先采样、后使用的依赖，不要求 CPU 在提交时就读到 token 值。
+2. 当前批次的副本与结果进入队列，CPU 随后取出上一批结果，推进请求状态、处理结束条件及输出。当前 GPU 计算可与这些 CPU 工作重叠。
+3. 若当前批次使用延迟采样，`launch_batch_sample_if_needed` 在上一批 CPU 结果处理之后才提交它，因为采样约束可能依赖刚更新的 grammar 状态。未使用延迟采样时，这一步不再重复采样。
+
+这解释了为何“先提交当前前向、再处理上一批结果”不违反自回归依赖，也说明模型前向与采样不能一概视为不可分的单步。（`scheduler.py:event_loop_overlap/run_batch/launch_batch_sample_if_needed`；`overlap_utils.py:resolve_forward_inputs/FutureMap.stash`。）
+
+重叠还要求准备好的输入可见、张量仍有效，而且调度不能修改 GPU 正在读取的状态。`run_batch` 用 forward stream 等待 schedule stream 的准备工作；`_forward_isolation` 与 `record_batch_in_overlap` 保留 forward 所需引用、隔离相应状态；完成事件约束主机结果读取。这些条件共同保证提前准备和提交不会读到未完成或已被复用的数据。
 
 一个忽略同步与准备依赖的理想流水教学模型：若每轮 CPU 准备耗时 C、GPU 执行耗时 G，串行 N 轮约为 $N(C+G)$；能充分重叠时约为 $C+G+(N-1)\max(C,G)$。这仅说明减少空隙的机会，不是 SGLang 的实测速度。采样约束、内存资源和首 token 延迟目标都可能限制重叠；源码也允许特定批次关闭 overlap。
 
