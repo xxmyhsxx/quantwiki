@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–35 批已完成内容审核、必要正文改善和改后阅读复核，共 120/213 页、35/54 批。用户本次要求完成至第42批（包含42），当前继续第36–42批，剩余39页；全清单剩余93页、19批。第43批以后不在本次接续范围内。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–36 批已完成内容审核、必要正文改善和改后阅读复核，共 126/213 页、36/54 批。用户本次要求完成至第42批（包含42），当前继续第37–42批，剩余33页；全清单剩余87页、18批。第43批以后不在本次接续范围内。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -669,12 +669,18 @@ OmniQuant教学脚本在临时副本执行通过，另独立核对矩阵方向�
 
 重点：训练目标、变换位置、子空间划分和真实执行边界是否明确。
 
-- [ ] [SpinQuant：用最终模型损失学习正交旋转](wiki/methods/spinquant.md)
-- [ ] [OSTQuant：正交与缩放联合学习、QSUR 与 KL-Top](wiki/methods/ostquant.md)
-- [ ] [ConQuR：顶点对齐、Procrustes 更新与逐批旋转校准](wiki/methods/conqur.md)
-- [ ] [ResQ：高精度子空间、组内旋转与混合精度执行](wiki/methods/resq.md)
-- [ ] [ResQ 实现：未中心化基底、权重融合与浮点模拟量化](wiki/implementation/resq-basis-and-fake-quantization.md)
-- [ ] [激活引导补偿与正交残差：从误差分解到 L2-SmoothRot](wiki/methods/activation-guided-compensation.md)
+- [x] [SpinQuant：用最终模型损失学习正交旋转](wiki/methods/spinquant.md)
+- [x] [OSTQuant：正交与缩放联合学习、QSUR 与 KL-Top](wiki/methods/ostquant.md)
+- [x] [ConQuR：顶点对齐、Procrustes 更新与逐批旋转校准](wiki/methods/conqur.md)
+- [x] [ResQ：高精度子空间、组内旋转与混合精度执行](wiki/methods/resq.md)
+- [x] [ResQ 实现：未中心化基底、权重融合与浮点模拟量化](wiki/implementation/resq-basis-and-fake-quantization.md)
+- [x] [激活引导补偿与正交残差：从误差分解到 L2-SmoothRot](wiki/methods/activation-guided-compensation.md)
+
+审核与复核（2026-10-23）：六页完整阅读，学习目标、旋转位置、统计量与执行边界已充分，均保留。五篇固定版本论文的PDF或源包与登记哈希匹配。回查SpinQuant的训练变量、W16A4后GPTQ流程与Cayley符号，ConQuR的顶点目标、Procrustes方向及逐批校准；OSTQuant的QSUR轴端点问题、KL-Top定义歧义，ResQ的未平方范数问题和能量代理条件均已由正文明确处理。AGC的精确两项分解、含交叉项的上界、符号候选数量作用及筛选成本与原文一致。
+
+代码定向核验SpinQuant `8f47aa3f`的负梯度、五次定点与随机QR，ResQ `cb87`固定归档的未中心化二阶矩、共享归一化、eigh阻尼和示例位宽；没有把浮点模拟当作真实低位部署。OSTQuant已读CPU教学脚本6项通过，复用第35批Cayley与矩阵基础核验。六页39项链接与静态锚点检查通过。按用途、校准过程与代价复述无新增断点；其余历史图表、全部模型路径与kernel未重核，无模型/GPU/性能实验，raw未修改。
+
+提交：`docs: record learned rotation and subspace review`，仅本记录。累计126页中，40页修改正文，86页确认已有解释充分。
 
 ## 37 · 裁剪、步长与量化训练（6 页）
 
