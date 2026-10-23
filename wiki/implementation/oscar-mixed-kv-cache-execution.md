@@ -9,7 +9,7 @@ tags:
   - serving
 sources:
   - raw/repositories/2026-10-08/oscar
-updated: 2026-10-08
+updated: 2026-10-23
 ---
 
 # OSCAR 的混合 KV 缓存：INT2 格式、窗口更新与分层 Attention
@@ -142,7 +142,7 @@ FA3历史前缀的框架恢复helper则把码与s/z都转成FP32，先做 $(q-z)
 
 ## 7. 两种精度的局部结果怎样成为一次 Attention
 
-backend分配FP32局部输出 `[batch,Hq,HPcap+QPcap,128]` 与FP32局部LSE，wrapper接收这些scratch；每次先把全部LSE重置为 $-\infty$，空split虽可不写输出，却不会让旧scratch参与合并。实际Attention kernel调用为 **HP stage1、QP stage1、共同stage2三次**，另有Q旋转等操作；“unified”不表示三者同一次launch。[17:693–702][18:2370–2522]
+backend分配FP32局部输出 `[batch,Hq,HPcap+QPcap,128]` 与FP32局部LSE，wrapper接收这些scratch；每次先把全部LSE重置为 $-\infty$，空split虽可不写输出，却不会让旧scratch参与合并。当整个 batch 的 HP 与 QP 索引都非空时，Attention kernel 调用为 **HP stage1、QP stage1、共同 stage2 三次**；某一类索引为空就跳过该类 stage1，例如尚无量化历史的短请求 batch 会跳过 QP stage1。另有 Q 旋转等操作；“unified”不表示三者同一次 launch。[17:693–702][18:2370–2522]
 
 每tier内按索引分段；真实长度为n、split数k时，每段跨度向32对齐：$32\lceil\lceil n/k\rceil/32\rceil$，最后按n截断。GQA的HP与QP stage1都用FP32 dot accumulator与online softmax状态，但**softmax概率先转BF16再做PV dot**。因此“softmax FP32”不意味着PV的两边输入保持FP32。局部输出为归一化 $O_s=a_s/l_s$，局部LSE为 $\lambda_s=m_s+\log l_s$，两者写FP32scratch。[18:294–554,1363–1940]
 

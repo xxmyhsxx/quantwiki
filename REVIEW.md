@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–17 批已完成内容审核、必要正文改善和改后阅读复核，共 56/213 页、17/54 批。剩余 157 页、37 批，下一批为18，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–18 批已完成内容审核、必要正文改善和改后阅读复核，共 60/213 页、18/54 批。剩余 153 页、36 批，下一批为19，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -348,10 +348,25 @@ DBW 的成对因子、零位删除、原权重/因子预算、训练分配和实
 
 重点：方法改了存储、更新还是 Attention 计算；质量证据与服务代价是否区分。
 
-- [ ] [KIVI：键按通道、值按 token 的 2 bit KV cache 量化](wiki/methods/kivi.md)
-- [ ] [KVQuant：RoPE 前缓存、敏感度码本与稀疏离群值](wiki/methods/kvquant.md)
-- [ ] [SAW-INT4：面向真实服务约束的 4 bit KV cache 量化](wiki/methods/saw-int4.md)
-- [ ] [OSCAR 的混合 KV 缓存：INT2 格式、窗口更新与分层 Attention](wiki/implementation/oscar-mixed-kv-cache-execution.md)
+- [x] [KIVI：键按通道、值按 token 的 2 bit KV cache 量化](wiki/methods/kivi.md)
+- [x] [KVQuant：RoPE 前缓存、敏感度码本与稀疏离群值](wiki/methods/kvquant.md)
+- [x] [SAW-INT4：面向真实服务约束的 4 bit KV cache 量化](wiki/methods/saw-int4.md)
+- [x] [OSCAR 的混合 KV 缓存：INT2 格式、窗口更新与分层 Attention](wiki/implementation/oscar-mixed-kv-cache-execution.md)
+
+改善与复核（2026-10-23）：四页完整阅读并复核，修改 KIVI、SAW-INT4、OSCAR，保留 KVQuant 已充分的正文。
+
+- KIVI：补清普通 decode 先用全精度 K 尾部计算 logits、再保存量化 K，先算 Value 输出、再移出 V 的顺序，避免把调用结束后的缓存格式当成本步读取精度。将跨 token 的影响具体解释为共享尺度改变网格；效率段补上 R=32/128，修正“整机峰值”为含权重的 GPU 峰值显存，并区分已测负载和作者对其他负载/融合的预期。CoQA 指标保留论文自身的标注，未据此声称核过 harness 计分实现。
+- SAW-INT4：重写分页和内核限制段，将论文的“唯一兼容”限定在其页池与执行假设内；用已核 OSCAR 混合池承接另一条实现路径。补清 KMeans 对照实际保存质心索引加量化残差；指出论文的整数零点、clip、相邻打包描述与固定代码中的浮点零点及两半通道打包不同。保留第17批已经修正的剖析倍率和增量占比。
+- OSCAR：补上调用次数的条件：整个 batch 的两类索引均非空时才有两个 stage1 加一个 stage2；空 tier 跳过相应 stage1。现有格式、窗口和读写精度解释保持。
+- KVQuant：pre-RoPE 位置恢复、归一化后的敏感度尺度平方、固定 Key 阈值与在线 Value 参数、稀疏元数据和容量/质量/kernel 分别计量的解释已充分，无需改写。
+
+本轮依据与范围：KIVI v2 的 LM-Eval/LongBench/消融表及效率段，复用第17批分布与误差表核验；固定 `876b4d2d` 普通 `LlamaAttention_KIVI.forward` 的 prefill/decode 和 `new_pack.py` 量化包装。KVQuant v6 源包 SHA-256 与登记一致，核读方法、敏感度/归一化推导、校准与位宽假设、CSC/CSR/kernel/限制附录，并核 PPL、LongBench、RULER、CPU top-k 与16K kernel代表数值；未核全部评测表或百万 token 实际执行。
+
+SAW-INT4 v1 核对系统约束、KMeans残差与Hessian方法、精度对照及服务报告，沿用第17批剖析表复算；固定 fast-rotation `0fcc2419` 回查融合writer、pool分派、GQA恢复、split归约与FA3调用/flatten的坐标和暂存。OSCAR `41ebcdba` 回查独立arena、页几何、普通writer与flush裁剪、plan/apply次序、mixed GQA的元数据类型和分层wrapper、prefill恢复helper。未重新逐行核全部scheduler/allocator、离线旋转、V折叠或其他配置，保留正文已有静态范围与未验证边界。
+
+独立教学算术复核 KVQuant 的归一化敏感度等式、0.32 bit稀疏开销与kernel倍率；枚举INT2四码及INT4两码各256种打包；复算OSCAR排序/二分阈值122/121.046875、32步flush轨迹和KIVI的128步读写/位置守恒，以及6.4/3.56倍完整记录预算、129 KiB scratch和LSE合并，均通过。四页31处链接和差异空白检查通过；新增OSCAR链接的源段与目标全文已读，其他跨批存量目标未逐一重读。修改后沿写入→持久格式→窗口→读取→输出重新阅读，三个方法的精度边界可区分。占位材料以同版本临时副本核验，raw未修改；没有执行上游、模型、GPU或性能实验。
+
+提交：`docs: clarify KV cache update timing and serving constraints`，仅三篇正文与本记录。累计60页中，26页修改正文，34页确认已有解释充分。
 
 ## 19 · KV 变换与动态精度（5 页）
 
