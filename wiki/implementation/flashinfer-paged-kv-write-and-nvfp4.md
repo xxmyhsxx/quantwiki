@@ -12,12 +12,24 @@ sources:
   - raw/articles/2026-09-21/flashinfer-append-paged-kv-cache
   - raw/articles/2026-09-21/flashinfer-kv-cache-layout
   - raw/articles/2026-09-21/flashinfer-nvfp4-kv-cache
-updated: 2026-10-14
+updated: 2026-10-23
 ---
 
 # FlashInfer KV 接口：分页写入、单请求 attention 与 NVFP4 尺度
 
-这些0.6.14固定文档分别说明分页写入、索引/张量轴、单请求attention读取与NVFP4产物的尺度契约。页缓存的存储、数值写入和reader的输入准备各有职责，衔接时须核对具体接口。它们是接口参照，没有实现[CalibQuant](../methods/calibquant.md)或[VidKV](../methods/vidkv.md)的编码、保护和校准；本文未运行FlashInfer或核当前版本。
+FlashInfer 提供 KV 写入、格式转换和 Attention 计算接口，服务引擎仍负责决定哪些请求执行、分配哪些页，以及何时共享或回收缓存。模型层产生本轮 Q/K/V 后，调用方要把新 K/V 写到正确位置，并为 Attention 准备历史数据、长度、布局和尺度；只传一份名为 `kv_cache` 的张量不足以完成这些工作。
+
+本页采用标识为 0.6.14 的固定文档，区分三类入口：
+
+| 入口 | 调用方先准备什么 | 接口完成什么 |
+| --- | --- | --- |
+| `append_paged_kv_cache` | 足够的物理页、追加后的页表、每个新 token 的请求编号与位置 | 将新 K/V 原位写入页缓存，不计算 Attention 输出 |
+| `single_decode_with_kv_cache` / `single_prefill_with_kv_cache` | 单个请求的 Q 和三维 K/V，以及相应 mask、布局和数值参数 | 计算 Attention 输出及可选 LSE，不负责页分配或持久缓存追加 |
+| `nvfp4_quantize_paged_kv_cache` | BF16/FP16 四维分页 K/V | 生成面向 SM100 trtllm-gen MHA 的 FP4 数据与配套尺度 |
+
+分页写入之后若要直接按页表计算 Attention，布局文档列出的入口是 `BatchDecodeWithPagedKVCacheWrapper` 或 `BatchPrefillWithPagedKVCacheWrapper`。本页第 6–7 节的 single 接口不接收页表；使用它们时，调用方需要另外组织该请求的三维 K/V。第 5 节的 NVFP4 产物还有特定尺度布局，也不能直接视为第 7 节 reader 的输入。下面先说明页表和写入，再解释布局、量化产物与两种单请求计算接口。
+
+这些文档提供接口依据，没有实现[CalibQuant](../methods/calibquant.md)或[VidKV](../methods/vidkv.md)的编码、保护和校准；本文未核上述 batch wrapper 的完整协议、当前版本或 FlashInfer 运行行为。
 
 ## 1. 长度指针分别计 token、页与 mask 元素
 

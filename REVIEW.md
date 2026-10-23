@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–08 批已完成内容审核、必要正文改善和改后阅读复核，共 33/213 页、8/54 批。剩余 180 页、46 批，下一批为09，按用户安排推进。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–09 批已完成内容审核、必要正文改善和改后阅读复核，共 37/213 页、9/54 批。剩余 176 页、45 批，下一批为10，按用户安排推进。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -186,10 +186,20 @@ DBW 的成对因子、零位删除、原权重/因子预算、训练分配和实
 
 重点：缓存管理与数值计算的交接；接口字段是否服务于清楚的执行过程。
 
-- [ ] [推理服务的内存管理与批处理](wiki/implementation/serving-memory-and-batching.md)
-- [ ] [vLLM 算子设计：Attention 后端、分页计算与图执行](wiki/implementation/vllm-attention-operator-design.md)
-- [ ] [SGLang 算子设计：索引化 KV、Extend 与 Decode 归约](wiki/implementation/sglang-attention-operator-design.md)
-- [ ] [FlashInfer KV 接口：分页写入、单请求 attention 与 NVFP4 尺度](wiki/implementation/flashinfer-paged-kv-write-and-nvfp4.md)
+- [x] [推理服务的内存管理与批处理](wiki/implementation/serving-memory-and-batching.md)
+- [x] [vLLM 算子设计：Attention 后端、分页计算与图执行](wiki/implementation/vllm-attention-operator-design.md)
+- [x] [SGLang 算子设计：索引化 KV、Extend 与 Decode 归约](wiki/implementation/sglang-attention-operator-design.md)
+- [x] [FlashInfer KV 接口：分页写入、单请求 attention 与 NVFP4 尺度](wiki/implementation/flashinfer-paged-kv-write-and-nvfp4.md)
+
+改善与复核（2026-10-23）：四页全文完成阅读。内存管理页先解释物理池、逻辑块和块表，再引入公式；补齐 query/位置定义，用原论文的 7-token、4-token 块例子说明填满尾块后才申请新块，并沿两个采样分支解释尾块复制、块表更新和引用释放。FlashInfer 页按调用方准备、接口工作与结果组织开头，补清分页 writer、paged wrapper、single reader 和 NVFP4 转换之间的关系。vLLM/SGLang 算子页已能接通模型输入、KV 写读、在线归一化与分段归约，保留正文。
+
+原件核验：PagedAttention v1 的块公式、按需分配、并行采样 COW、块大小取舍与 20–26% kernel 延迟报告；DistServe v3 的 M/D/1 与 TP/PP 公式、配置搜索和 KV pull；Sarathi-Serve v3 的 decode 优先混合轮次、剩余 token 预算及历史 KV 重读。vLLM `568afb3a` 核 KV 更新的编译依赖、FlashAttention 缓存形状/stride 与写入、Triton GQA 行映射、在线 softmax、分段条件和归约；SGLang `2f730e29` 核 prefix/extend 元数据、两段读取共享累计、decode 的局部 O/LSE 和最终 value scale。FlashInfer 固定快照核页表/布局、single decode 输入返回及文档差异、NVFP4 两套尺度与全局倒数。FlashAttention 文件的本地副本为占位文件，改读同 commit 上游源码，未写入 raw。
+
+事实复核限制：FlashInfer append、single prefill、recursive attention 的历史快照为云端占位文件，本轮未能重读，保留已有证据和未核接口边界，未以当前网页替代历史版本。未重核全部历史性能表、来源配图、量化方法归因、模型/图执行分支或所有链接目标；SGLang 前缀生命周期复用第08批核验。未运行框架、模型、GPU 或性能实验。
+
+改后沿“谁分配、谁写入、谁读取、如何归一化”复述正文；本批互链与第08批的槽位/请求说明相符。独立算术核对分页边界、7.5/6.5 两个分段加权例子、NVFP4 的 144 B 记录预算和尾部对齐因果范围；这是教学核对，不是设备验证。四页链接检查 47 项通过，本轮三文件差异空白检查通过。
+
+提交：`docs: clarify batch 09 paged cache and attention interfaces`，仅两篇正文与本记录。累计 37 页中，18 页修改正文，19 页确认解释充分。
 
 ## 10 · MoE 路由与单设备执行（2 页）
 
