@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–27 批已完成内容审核、必要正文改善和改后阅读复核，共 91/213 页、27/54 批。全清单剩余 122 页、27 批；用户本次要求接续至第28批，本次目标还剩 2 页、1 批，下一批为28。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–28 批已完成内容审核、必要正文改善和改后阅读复核，共 93/213 页、28/54 批。全清单剩余 120 页、26 批；用户本次要求接续至第28批，现已完成。第29批以后不在本次接续范围内，未继续审核。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -534,8 +534,16 @@ Triton `81a46fa0` 核 `do_bench`/CUDA Graph 的预算、清缓存、同步和汇
 
 重点：瓶颈假设、测量证据与调参选择的关系，清除重复流程或无依据建议。
 
-- [ ] [GPU 算子性能分析：从时间线到瓶颈假设](wiki/implementation/gpu-kernel-performance-analysis.md)
-- [ ] [Kernel 配置选择与自动调优：资源、工作划分和测量](wiki/implementation/kernel-configuration-and-autotuning.md)
+- [x] [GPU 算子性能分析：从时间线到瓶颈假设](wiki/implementation/gpu-kernel-performance-analysis.md)
+- [x] [Kernel 配置选择与自动调优：资源、工作划分和测量](wiki/implementation/kernel-configuration-and-autotuning.md)
+
+审核与复核（2026-10-23）：两页完整阅读，已有正文将时间线、计数器、资源估算和独立计时分开，并能说明配置为何可能改变收益，均保留。Nsight Compute CLI 固定快照回查 NVTX push/pop 过滤、匹配 launch 数、replay/cache/clock 条件；Nsight Systems 快照回查 CUDA/NVTX 采集与报告名。CudaForge v2 回查短状态、正确候选保留、快慢候选选择与相关指标筛选，正文已保留算法2与文字协议的样本粒度差异。
+
+Triton `81a46fa0` 定向核 autotuner 的 key/dtype、计时选择、失败处理和自定义 hook 覆盖关系，以及 persistent descriptor、epilogue subtile 与 Hopper 组合限制；Group GEMM 保存快照核元数据表、group_size key、固定步长任务定位和两种 NUM_SM 条件。CUTLASS grouped scheduler 快照核 device/host 两种定位、任务分配和 K 排序例，原文216/256笔误已被正文正确区分。未把源码循环或相关指标当成实际编译资源、瓶颈或达速证据。
+
+复用第25–27批的 norm/量化接口、采集器完整阅读与9项CPU检查。另独立复算 shared/寄存器驻留上界、尾块面积、persistent唯一覆盖、三角任务枚举、grouped K负载平衡和split-K后处理反例，均通过。两页本地链接及差异空白检查通过；沿观测→候选解释→配置取舍→测量边界重读无新增断点。保留此前 Nsight Profiling Guide、Efficient GEMM、CUDA Tile/shared 等存量核验，本轮未重新核全部工具指标、编译器lowering、库调度实现或执行设备诊断；无GPU、模型、性能实验，raw未修改。
+
+提交：`docs: complete review through batch 28`，仅本记录。累计93页中，35页修改正文，58页确认已有解释充分；01–28批全部完成，第29批及以后保留未审核。 最终核对01–28共93项勾选、后续批次无勾选；本轮25–28批12页共99处本地链接及所含标题锚点全部通过。
 
 ## 29 · 量化与校准基础（3 页）
 
