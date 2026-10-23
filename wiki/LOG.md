@@ -1378,7 +1378,7 @@
 
 ## 2026-10-07 · 量化优化、变换与生成行为逐论文 ingest
 
-- 第一篇完成 RMSE v1：在[层输出重构](theory/layer-reconstruction-second-order-compensation.md#11.%20%E9%87%8D%E6%9E%84%E6%8D%9F%E5%A4%B1%E7%9A%84%E5%B0%BA%E5%BA%A6%E6%80%8E%E6%A0%B7%E5%BD%B1%E5%93%8D%E4%BC%98%E5%8C%96)补齐损失尺度、输出/参数梯度、等大小分组与四种归约、离线流程及实验条件。保留非零残差条件、分组改变目标、Qwen W3 表间变体映射差异和单任务反例。
+- 第一篇完成 RMSE v1：在[层输出重构](theory/layer-reconstruction-second-order-compensation.md#11.%20%E9%87%8D%E6%9E%84%E6%8D%9F%E5%A4%B1%E7%9A%84%E5%B0%BA%E5%BA%A6%E6%80%8E%E6%A0%B7%E5%BD%B1%E5%93%8D%E4%BC%98%E5%8C%96)补齐损失尺度、输出/参数梯度、等大小分组与四种归约、离线流程及实验条件。保留非零残差条件、分组改变目标和单任务反例。2026-10-23 复核更正：此前 Qwen W3 表间变体差异来自列错位，表1/3及附录表11的 Channel 均为72.79%，撤回矛盾判断。
 - 第二篇完成 Scale Sensitivity v1：在[校准页](theory/calibration-and-range-selection.md#10.%20%E6%9E%81%E4%BD%8E%E4%BD%8D%E5%AE%BD%E4%B8%BA%E4%BB%80%E4%B9%88%E6%9B%B4%E4%BE%9D%E8%B5%96%E5%B0%BA%E5%BA%A6%E9%80%89%E6%8B%A9)补齐奇数级网格、高斯 RTN 极限、相对尺度曲率、六种选择规则与 HIP/GPTQ 边界；保留解析尺度在原始权重上的失败，以及预测更准而重构更差的局部对照。
 - 第三篇完成 [ConQuR v2](methods/conqur.md)，新增方法解释，并补[公共旋转目标](theory/orthogonal-rotation-and-hadamard-quantization.md#9.%20%E4%BB%8E%E6%BF%80%E6%B4%BB%E5%87%A0%E4%BD%95%E7%9B%AE%E6%A0%87%E5%88%B0%E9%97%AD%E5%BC%8F%E6%97%8B%E8%BD%AC%E6%9B%B4%E6%96%B0)：顶点代理与 Procrustes 子问题、共享/头内旋转、逐批量化感知校准、质量与校准成本的条件。
 - 第四篇完成 [WUSH-KV v1](methods/wush-kv.md)，展开双侧统计的闭式可逆变换、GQA 局部代理/精确 Hessian、post-RoPE 位置与双窗口；同步公共误差与缓存页，区分 QuEST 近最优条件、模拟结果和 OSCAR 量化器的 SGLang 评测。
