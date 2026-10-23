@@ -11,7 +11,7 @@ sources:
   - raw/repositories/2026-09-21/sglang
   - raw/repositories/2026-09-21/flashinfer
   - raw/repositories/2026-09-21/vllm
-updated: 2026-10-14
+updated: 2026-10-23
 ---
 
 # MLA 缓存与 Attention 执行：SGLang、FlashInfer 与 vLLM
@@ -413,6 +413,8 @@ $$\mathrm{scratch}:[N_d,H,S,d_c+1],\qquad z_u=m_u+\ln\sum_{j\in u}e^{\ell_j-m_u}
 
 有已缓存前缀时，`MLACommonMetadataBuilder.build` 计算每请求的 context length：总有效长度减本轮 query length，再生成 `chunked_context`。`_compute_prefill_context` 按 chunk 的 request offsets、起点与 block table，通过 `gather_and_maybe_dequant_cache` 将**该 chunk 的有效历史行**复制到 $[T_{\rm chunk},d_c+d_R]$ 工作区。普通 FP8 在 gather 中用 `_k_scale` 反量化到工作 dtype；随后每个 chunk 再调用 `kv_b_proj`，恢复每头 K/V。这里会物化历史 chunk 的 latent 工作副本与展开 K/V，没有将整个预分配 cache 池 `.to(q.dtype)`。（`cache_kernels.cu::gather_and_maybe_dequant_cache`、`MLACommonBaseImpl._compute_prefill_context`。）
 
+这里还要求 `kv_b_proj` 的参数接口与输入转换代码相容。固定版本先以 `hasattr(kv_b_proj,"weight")` 选择 `.weight.dtype`，缺少该属性时退回 `params_dtype`；但后面的转换语句仍是 `kv_c_normed.to(self.kv_b_proj.weight.dtype)`。本节关闭 FP8 prefill，若该层没有 `.weight` 且 `params_dtype` 为普通 BF16/FP16，就会进入这条仍访问 `.weight` 的分支。AutoAWQ→Marlin 的线性层准备沿用 `qweight/qzeros/scales`，没有在此补出 `.weight`；`get_and_maybe_dequant_weights` 也只返回恢复后的矩阵，不为层添加这个属性。因此该条件下存在静态可见的属性访问缺口，不能因存在 `params_dtype` 回退就认为已兼容。这里未运行量化模型复现；第16节能准备吸收 BMM 权重，不足以证明该量化层已贯通历史前缀展开。（`mla_attention.py::_compute_prefill_context`；`quantization/auto_awq.py::AutoAWQMarlinLinearMethod`；`kernels/linear/mixed_precision/marlin.py::MarlinLinearKernel.process_weights_after_loading`；`quantization/utils/quant_utils.py::get_and_maybe_dequant_weights`。）
+
 `run_prefill_context_chunk` 对历史段使用 `causal=False`，因为所有历史位置都在当前 query 之前。它返回 output/LSE，逐 chunk 合并，再与本轮因果结果合并；公式仍是第 5.1 节的 LSE 权重归一化，不能简单相加。Prefill 的 LSE 接口采用 $[H,N_p]$；本版本 CUDA/Triton `merge_attn_states` 使用 `exp/log` 合并，要求自然对数约定，并处理无 prefix 的请求/空 context chunk。（`merge_attn_states.py::merge_attn_states`、`triton_merge_attn_states.py::mask_empty_context/merge_attn_states_kernel`、`csrc/libtorch_stable/attention/merge_attn_states.cu::merge_attn_states_kernel`。）
 
 这里还有一个数值生命周期差异：虽然所有本轮 latent 已先写 cache，prefill 的新 token 展开仍使用前向传入的 normalized latent/RoPE key；历史展开才读取、可能反量化 cache。Triton decode 则连当前 token 都通过刚写入的联合 cache 读取。因此普通 FP8 开启后，即便忽略实数下展开与吸收的等价式，当前 token 和历史 token 的舍入位置也不相同；不能仅根据持久 cache dtype 宣称 prefill 全部在使用同一低精度 K/V。
@@ -445,4 +447,4 @@ PCP=1 的普通 vLLM DCP 已在[分布式执行页](vllm-mla-context-parallel-ex
 | --- | --- | --- |
 | sgl-project/sglang（`https://github.com/sgl-project/sglang/tree/2f730e299f3b574e3bee2c6ef9669fa2a5b26dbc`） | `2f730e299f3b574e3bee2c6ef9669fa2a5b26dbc` | `deepseek_v2.py` 的 MLA 初始化/投影/分派；backend handler；普通 MHA/MLA forward mixin；`post_load_weights` 的 KV 上投影拆分；普通 MLA pool、读写 wrapper/Triton 地址；Radix/backend 接口；FlashInfer MLA 的 eager metadata、MHA chunk、paged extend/decode 与 indices updater；runner cache dtype 和 pyproject 依赖。相关文件与函数由正文就近定位。 |
 | flashinfer-ai/flashinfer（`https://github.com/flashinfer-ai/flashinfer/tree/a0a6b019b9b27d49d209f85d028a1ae5a9b347d7`） | v0.6.17，commit `a0a6b019b9b27d49d209f85d028a1ae5a9b347d7` | 标准 `BatchMLAPagedAttentionWrapper` 的 fa2/fa3 plan/run/JIT/C++ binding、共同工作规划、分页 latent/RoPE 读取、右对齐 mask、在线归一化、cooperative split/LSE 合并与 fa3 原生 FP8 tile 反量化；相关文件与函数由正文就近定位。与 SGLang 所声明 FlashInfer 0.6.12 依赖分开。 |
-| vllm-project/vllm（`https://github.com/vllm-project/vllm/tree/568afb3a13806beb53bb2e6bd518269357b237c0`） | `568afb3a13806beb53bb2e6bd518269357b237c0` | 普通 DeepSeek MLA 模型/wrapper、公共投影吸收和权重组织、cache spec、普通 CUDA 写入与 prefix gather、Triton grouped MLA decode 与两阶段合并、FlashAttention prefill 选择/调用与 CUDA/Triton LSE 合并；静态核读覆盖 19 个相关源码文件，正文就近定位。其他 backend 和分布式/稀疏路径不作运行结论。 |
+| vllm-project/vllm（`https://github.com/vllm-project/vllm/tree/568afb3a13806beb53bb2e6bd518269357b237c0`） | `568afb3a13806beb53bb2e6bd518269357b237c0` | 普通 DeepSeek MLA 模型/wrapper、公共投影吸收和权重组织、cache spec、普通 CUDA 写入与 prefix gather、Triton grouped MLA decode 与两阶段合并、FlashAttention prefill 选择/调用与 CUDA/Triton LSE 合并；另核 AutoAWQ→Marlin 的参数准备与通用权重恢复，说明历史前缀展开中的 `.weight` 属性条件；文件与函数由正文就近定位。其他 backend 和分布式/稀疏路径不作运行结论。 |

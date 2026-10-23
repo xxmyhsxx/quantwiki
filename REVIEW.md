@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–12 批已完成内容审核、必要正文改善和改后阅读复核，共 43/213 页、12/54 批。剩余 170 页、42 批，下一批为13，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–13 批已完成内容审核、必要正文改善和改后阅读复核，共 45/213 页、13/54 批。剩余 168 页、41 批，下一批为14，按清单持续接续。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -254,8 +254,16 @@ DBW 的成对因子、零位删除、原权重/因子预算、训练分配和实
 
 重点：压缩缓存的目的、位置分支和执行路径之间的关系，避免读者在多个框架间自行拼接。
 
-- [ ] [MLA：联合潜变量、位置分支与缓存表示](wiki/fundamentals/model/multi-head-latent-attention.md)
-- [ ] [MLA 缓存与 Attention 执行：SGLang、FlashInfer 与 vLLM](wiki/implementation/mla-cache-and-attention-execution.md)
+- [x] [MLA：联合潜变量、位置分支与缓存表示](wiki/fundamentals/model/multi-head-latent-attention.md)
+- [x] [MLA 缓存与 Attention 执行：SGLang、FlashInfer 与 vLLM](wiki/implementation/mla-cache-and-attention-execution.md)
+
+改善与复核（2026-10-23）：完整阅读两页。基础页已充分解释联合潜变量、吸收矩阵、位置分支、缓存容量与双重误差影响，保留正文。实现页保留三来源各自的调用链和版本边界，在 vLLM 历史前缀展开处补足量化层的参数接口限制：代码先以 params_dtype 兼容无 `.weight` 的层，随后仍访问 `.weight.dtype`；普通 BF16/FP16 条件会进入该分支。继续核对 AutoAWQ→Marlin 的 qweight/scales/qzeros 准备及通用反量化 helper，确认这些步骤不补出 `.weight`。正文将其限定为静态属性访问缺口，未宣称所有 AWQ 模型都运行失败，也未将吸收 BMM 准备推广为完整前缀 prefill 支持。改后重读前后文及来源表，缓存/工作 dtype、投影与量化层接口的职责已分清。
+
+依据：V2 v5 同版本原文式9–19、模型维度/RMSNorm/缩放、V2-Lite、D.1/D.2 的训练与比较条件、部署 FP8/平均6bit cache/8×H800/5.76倍吞吐。SGLang `2f730e29` 回查展开/吸收分派、普通 query/value BMM、联合池/view/cast 写入、paged 读取前整池转型和 page_size=1 的索引；FlashInfer `a0a6b019` 核标准 plan/run 的 dtype/FP8限制及尺度验证、fa2 右对齐 mask/base-2 LSE/cooperative 合并、Hopper tile FP8→BF16 与尺度乘法；vLLM `568afb3a` 核吸收 BMM/工作权重、一次性 latent absmax scale、联合 writer、Triton latent/RoPE 反量化与 latent 复用作 V、自然 LSE 两阶段合并、scratch/输出 dtype，以及历史 chunk 展开调用。部分占位源码改从同 commit 上游读取到临时目录，未改 raw。
+
+两页21项链接检查通过；精确分数核对 key/value 吸收，独立核算576元素/1152字节、物理页映射、右对齐可见范围与 base-2/自然 LSE 等价合并，均通过。差异空白检查通过。Git 中目标原始 blob 为占位文件，按修改前备份重算并匹配原 SHA-1 后恢复相同对象，再做差异核验；未改变历史。没有运行量化模型、GPU、编译或性能实验；未重核全部投影加载分支、planner/设备同步与寄存器细节、SGLang 声明依赖的 FlashInfer 0.6.12 底层、FlashAttention 设备核、FlashInfer 历史发布声明/PR 或分布式/稀疏分支。来源表的历史范围与本轮回查范围分开保留。
+
+提交：`docs: qualify batch 13 quantized MLA prefix execution`，仅实现页与本记录。累计45页中，21页修改正文，24页确认已有解释充分。
 
 ## 14 · MLA 上下文并行（1 页）
 
