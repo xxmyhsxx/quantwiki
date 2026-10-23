@@ -12,7 +12,7 @@ sources:
   - raw/papers/2026-09-21/integrated-gradients
   - raw/repositories/2026-09-21/qig
   - raw/articles/2026-09-21/wechat-qig
-updated: 2026-10-12
+updated: 2026-10-23
 ---
 
 # QIG：以量化误差积分梯度指导 token 加权校准
@@ -47,7 +47,9 @@ I_{btc}=(X-X_0)_{btc}\int_0^1
 \frac{\partial F(X_0+\alpha(X-X_0))}{\partial Z_{btc}}\,d\alpha.
 $$
 
-$B,T,d_o$ 分别为 batch、token 数和输出通道数，$c$ 是输入通道。`autograd.grad` 的 `grad_outputs=ones` 对所有输出 token 求和后反向，再按**输入 token** 聚合；它不是每个输出只归因给相同位置输入。跨 token 依赖可以进入梯度，但这种路径贡献并不识别真实语义因果关系。
+$B,T,d_o$ 分别为 batch、token 数和输出通道数，$c$ 是输入通道。上式直接对应WO；W/A代码先令 `diff=(y_fp-y_q)*1000`，所以实际求导标量与原始归因分别为 $1000F$、$1000I$。共同正因子在精确算术且归一化分母未触发下限时不改变最终token权重，但检查原始归因或完整性残差时必须保留该因子；有限精度下也不能据此保证数值结果完全相同。
+
+`autograd.grad` 的 `grad_outputs=ones` 对所有输出 token 求和后反向，再按**输入 token** 聚合；它不是每个输出只归因给相同位置输入。跨 token 依赖可以进入梯度，但这种路径贡献并不识别真实语义因果关系。
 
 对于适当连续可微的标量 $F$，原始有符号 IG 满足
 

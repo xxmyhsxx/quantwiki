@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–41 批已完成内容审核、必要正文改善和改后阅读复核，共 153/213 页、41/54 批。用户本次要求完成至第42批（包含42），当前继续第42批，剩余6页；全清单剩余60页、13批。第43批以后不在本次接续范围内。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–42 批已完成内容审核、必要正文改善和改后阅读复核，共 159/213 页、42/54 批。用户本次要求完成至第42批（包含42），第29–42批共66页已全部完成；全清单剩余54页、12批，第43批以后不在本次接续范围内。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -774,12 +774,22 @@ OmniQuant教学脚本在临时副本执行通过，另独立核对矩阵方向�
 
 重点：指标为什么有用、不能说明什么；推导、诊断建议和证据是否对得上。
 
-- [ ] [熵、条件熵与依赖：量化代理指标的解释边界](wiki/fundamentals/mathematics/entropy-and-dependence.md)
-- [ ] [积分梯度与量化敏感性：基线、路径和归因边界](wiki/theory/integrated-gradients-and-quantization-sensitivity.md)
-- [ ] [QIG：以量化误差积分梯度指导 token 加权校准](wiki/methods/qig.md)
-- [ ] [LUQ：以层激活熵选择超低比特量化层](wiki/methods/luq.md)
-- [ ] [Quantization Price：用输出分布代价选择 PTQ 配置](wiki/methods/quantization-price-prediction.md)
-- [ ] [量化误差诊断与验证](wiki/implementation/quantization-error-diagnosis.md)
+- [x] [熵、条件熵与依赖：量化代理指标的解释边界](wiki/fundamentals/mathematics/entropy-and-dependence.md)
+- [x] [积分梯度与量化敏感性：基线、路径和归因边界](wiki/theory/integrated-gradients-and-quantization-sensitivity.md)
+- [x] [QIG：以量化误差积分梯度指导 token 加权校准](wiki/methods/qig.md)
+- [x] [LUQ：以层激活熵选择超低比特量化层](wiki/methods/luq.md)
+- [x] [Quantization Price：用输出分布代价选择 PTQ 配置](wiki/methods/quantization-price-prediction.md)
+- [x] [量化误差诊断与验证](wiki/implementation/quantization-error-diagnosis.md)
+
+审核与复核（2026-10-23）：六页完整阅读。修正QIG方法页及积分梯度基础页：固定W/A代码将输出差异乘以1000，实际求导标量和原始归因须保留该因子；归一化在精确算术及分母下限不生效时可抵消它，但不能据此忽略完整性残差的单位或有限精度影响。改后重读定义、后处理与梯度截断段落，四篇其余正文已有充分解释，保留。
+
+MIT讲义与IG原论文PDF、QIG v1/LUQ v3/Quantization Price v1源包SHA-256均与登记一致。核熵/条件熵/互信息定义、IG基线与端点差；QIG核WO零基线、W/A量化基线、token权重、量化粒度及代表主表；LUQ核完整token向量聚类、固定排序、K选择、代表质量和替换GGUF格式后的CPU报告；Price核forward-KL零一阶项、曲率/输入因子分离、白化定理、实际梯度平方trace与MSE评分及代表质量/选择耗时。
+
+QIG本地两个缩放源码为占位文件，整包下载返回404，改从固定 `06fa8813` 的原始文件URL成功取得两份单文件；核32个采样点、全1反传、1000因子、WO裁剪/W/A未裁剪、WO双计数门控。可读本地 `WALinear` 继续确认 `no_grad` 与浮点线性计算。诊断页复用前批白皮书、整数推理及Kitty/NOVA固定路径的核验，并补核白皮书EfficientDet表值；未重新审计所有历史代码、图表及扩展方法。
+
+临时副本运行现有教学脚本10项通过，另验证共同正因子改变原始IG而不改变正常归一化权重的数值例。6页54处链接检查通过；第29–42批全部66页合并检查678处本地链接及所含静态标题锚点通过，无错误/警告。确认01–42批159项均勾选、43–54批54项未勾选，差异空白检查通过。没有运行模型/GPU、作者校准/搜索或性能实验，教学计算不替代这些验证。
+
+提交：`docs: correct QIG attribution scale and complete batch 42 review`，两篇正文与本记录。累计159页中，44页修改正文，115页确认已有解释充分。本次第29–42批66页中，9页有正文修正，57页保留；已完成用户要求的全部范围，未推送。
 
 ## 43 · 模型结构与生成基础（4 页）
 

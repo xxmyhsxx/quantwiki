@@ -9,7 +9,7 @@ sources:
   - raw/papers/2026-09-21/integrated-gradients
   - raw/papers/2026-09-21/qig
   - raw/repositories/2026-09-21/qig
-updated: 2026-09-15
+updated: 2026-10-23
 ---
 
 # 积分梯度与量化敏感性：基线、路径和归因边界
@@ -57,10 +57,10 @@ $$\mathrm{IG}_1=2,\quad\mathrm{IG}_2=-1,\quad\sum_j\mathrm{IG}_j=1.$$
 
 ## 4. 向量反向、量化分支和数值近似
 
-QIG 固定代码 `06fa8813` 的两个 `auto_scale` 文件先计算
-$E_{bt}=\operatorname{mean}_h|f_{\rm fp}(X)-f_{\rm q}(X)|_{bth}$，再用全 1 的 `grad_outputs` 对输入求导。其实际标量是 $F=\sum_{b,t}E_{bt}$，结果按**输入 token** 聚合；不是只计算每个输出 token 对同位置输入的对角 Jacobian。attention 的跨 token 作用可以进入这个梯度，但不构成因果识别。
+QIG 固定代码 `06fa8813` 的两个 `auto_scale` 文件以
+$E_{bt}=\operatorname{mean}_h|f_{\rm fp}(X)-f_{\rm q}(X)|_{bth}$ 为差异，再用全 1 的 `grad_outputs` 对输入求导。WO 的实际标量是 $F=\sum_{b,t}E_{bt}$；W/A 先将输出差异乘以1000，因此求导标量为 $1000F$。结果按**输入 token** 聚合；不是只计算每个输出 token 对同位置输入的对角 Jacobian。attention 的跨 token 作用可以进入这个梯度，但不构成因果识别。
 
-实现用 32 个含端点的等距采样、每个权重 $1/32$ 近似积分，并计算 $\operatorname{mean}_h|\mathrm{IG}_{bth}|$。有限采样、数值精度、绝对值及裁剪都需要与原始恒等式分开。可用 $|\sum_j\widehat{\mathrm{IG}}_j-[F(x)-F(x_0)]|$ 检查**后处理前**的完整性残差，但残差小不证明所得校准权重最优。
+实现用 32 个含端点的等距采样、每个权重 $1/32$ 近似积分，并计算 $\operatorname{mean}_h|\mathrm{IG}_{bth}|$。有限采样、数值精度、绝对值及裁剪都需要与原始恒等式分开。可用 $|\sum_j\widehat{\mathrm{IG}}_j-[F(x)-F(x_0)]|$ 检查**后处理前**的完整性残差；对应W/A代码时，端点差也须乘以1000，或先将原始归因除以1000。共同正因子在精确算术且归一化分母未触发下限时会抵消，但原始梯度、归因及浮点溢出/舍入风险仍随之变化。残差小不证明所得校准权重最优。
 
 尤其在 QIG 的 W/A 路径，`WALinear.forward` 使用 `no_grad`，因此不能把自动微分结果当作量化分支真实函数的完整导数。即使使用 [STE 等代理梯度](../fundamentals/quantization/post-training-and-quantization-aware-training.md)，也仍需说明代理对应哪个函数；本快照没有在该线性层使用 STE。具体分支、基线和损失差别见 [QIG 的实现核对](../methods/qig.md)。
 
