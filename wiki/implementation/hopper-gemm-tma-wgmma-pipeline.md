@@ -10,7 +10,7 @@ sources:
   - raw/articles/2026-09-24/h100-gemm-worklog
   - raw/articles/2026-09-21/cuda-async-copies
   - raw/repositories/2026-09-24/fast-cu
-updated: 2026-10-15
+updated: 2026-10-23
 ---
 
 # Hopper BF16 GEMM：TMA、WGMMA 与缓冲复用
@@ -110,7 +110,7 @@ worklog 的输出图展示 bulk wait → 写 sC → consumer 屏障 → 单线�
 
 ### 驱动计时与正确性结果分别解释
 
-H100 基线实际调用 `cublasGemmEx`，FP32 compute、BF16输出、alpha=1/beta=0；目录中的 cuBLASLt 开发片段没有接入该目标。kernel>1 的输出与基线按绝对阈值0.1比较，差异表达式先做BF16减法再转float；失败只打印，仍继续计时并可返回0。kernel1使用另一套行主序地址且被跳过比较。
+H100 基线实际调用 `cublasGemmEx`，FP32 compute、BF16输出、alpha=1/beta=0；目录中的 cuBLASLt 开发片段没有接入该目标。kernel>1 的输出与基线按绝对阈值0.1比较，差异表达式先做BF16减法再转float，且只以 `diff > 0.1` 判失败。它没有单独检查有限性：若差值为 NaN，该比较为假，异常值会漏过；即使检测到超阈值，失败也只打印，仍继续计时并可返回0。kernel1使用另一套行主序地址且被跳过比较。（`matmul.cu:verify_matrix/main`。）
 
 每个 kernel 先做一次校验调用，再对同一组地址重复8次，以 CUDA event 整段平均；顺序固定为0→12，每项前 sleep 5秒，输入生成、H2D与首次 Hilbert/tensor-map准备在计时外。该口径与文章4096主例分别保留，程序退出0或打印吞吐均不代表同步缺口已经验证消除。新快照的 [GB300 NVFP4 路径](blackwell-nvfp4-tmem-execution.md)使用另一套输入格式、计算状态与计时驱动。
 

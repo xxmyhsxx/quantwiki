@@ -10,7 +10,7 @@ sources:
   - raw/articles/2026-09-24/gpu-mode-lecture-materials
   - raw/articles/2026-09-21/cutlass-gemm-api
   - raw/articles/2026-09-21/cutlass-quickstart
-updated: 2026-10-15
+updated: 2026-10-23
 ---
 
 # CUTLASS GEMM 的组成：类型、运行参数与调度
@@ -43,7 +43,7 @@ Epilogue Visitor Tree（EVT）将取值/广播、计算与存储节点组成树�
 
 例中的 `Sm90ColBroadcast`使用 `Stride<_1,_0,int>`，Python示例的bias shape是 `(m,1)`：bias随M变化、沿N广播。广播方向应从shape/stride确认。`ElementCompute`、`ElementOutput`与 `RoundStyle`又分别规定中间计算、结果类型和舍入，实数表达式相同不保证不同树的数值路径相同。
 
-第50–51页的SM90 consumer store warpgroup伪码把树接到epilogue subtile循环：取accumulator片段，按需要将C从shared读入寄存器，在 `visit`中计算，将结果写入shared，再按树执行 `reduce/postreduce`，最后TMA写D。`begin/end`包围整个循环，`previsit/visit`等随子块推进。这说明融合怎样进入已有输出搬运流程，同时仍有source/aux访问、暂存与同步成本；[W8A8尺度与bias融合](w8a8-quantization-gemm-kernels.md)是具体实例。
+第50–51页的SM90 consumer store warpgroup伪码把树接到epilogue subtile循环：取accumulator片段，按需要将C从shared读入寄存器，在 `visit`中计算，随后调用 `reduce`；将结果从寄存器写入shared后再调用 `postreduce`，最后TMA写D并调用 `tma_store`。这些是讲义展示的回调位置，具体树节点决定各回调是否实际做归约或其他工作。`begin/end`包围整个循环，`previsit/visit`等随子块推进。这说明融合怎样进入已有输出搬运流程，同时仍有source/aux访问、暂存与同步成本；[W8A8尺度与bias融合](w8a8-quantization-gemm-kernels.md)是具体实例。
 
 ## 2. 实现类型与本次调用参数分开
 

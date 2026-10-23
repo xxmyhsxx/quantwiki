@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–21 批已完成内容审核、必要正文改善和改后阅读复核，共 72/213 页、21/54 批。全清单剩余 141 页、33 批；用户本次要求接续至第28批，本次目标还剩 21 页、7 批，下一批为22。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–22 批已完成内容审核、必要正文改善和改后阅读复核，共 76/213 页、22/54 批。全清单剩余 137 页、32 批；用户本次要求接续至第28批，本次目标还剩 17 页、6 批，下一批为23。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -427,10 +427,22 @@ CUTLASS 历史博客与 Efficient GEMM 的本地正文为占位文件，以官�
 
 重点：各层抽象的职责，异步搬运、计算和缓冲复用怎样配合。
 
-- [ ] [Tensor Core 与量化 GEMM：从 Tile 到寄存器和编译产物](wiki/implementation/tensor-core-quantized-gemm.md)
-- [ ] [GPU 异步拷贝与多级流水：等待完成和缓冲复用](wiki/implementation/gpu-async-copy-pipelines.md)
-- [ ] [Hopper BF16 GEMM：TMA、WGMMA 与缓冲复用](wiki/implementation/hopper-gemm-tma-wgmma-pipeline.md)
-- [ ] [CUTLASS GEMM 的组成：类型、运行参数与调度](wiki/implementation/cutlass-gemm-composition-and-dispatch.md)
+- [x] [Tensor Core 与量化 GEMM：从 Tile 到寄存器和编译产物](wiki/implementation/tensor-core-quantized-gemm.md)
+- [x] [GPU 异步拷贝与多级流水：等待完成和缓冲复用](wiki/implementation/gpu-async-copy-pipelines.md)
+- [x] [Hopper BF16 GEMM：TMA、WGMMA 与缓冲复用](wiki/implementation/hopper-gemm-tma-wgmma-pipeline.md)
+- [x] [CUTLASS GEMM 的组成：类型、运行参数与调度](wiki/implementation/cutlass-gemm-composition-and-dispatch.md)
+
+改善与复核（2026-10-23）：四页完整阅读。Tensor Core 页已从协作片段、解包/缩放、split-K 接到编译检查；异步流水页已区分读前完成与覆盖前释放、组等待距离和排空，均保留正文。CUTLASS 组成页修正 EVT 回调顺序：`reduce` 在 register→shared 之前，`postreduce` 在之后，TMA 后有 `tma_store`；并说明具体节点决定回调是否实际归约。Hopper 页补明固定驱动只以 `diff > 0.1` 判断，NaN 差值会漏过；检测到普通超阈值也只打印并继续计时。改后重读两处前后文，保留既有配置、同步缺口和作者性能边界。
+
+本轮核验：CUDA 11.8 官方归档的 m16n8k16 浮点片段坐标、寄存器和 ldmatrix；Marlin `1f25790b` 的 MMA/ldmatrix、stage 等待和组内反量化缩放；vLLM `568afb3a` AWQ Triton 的索引、mask、元数据、累加及包装，与 SGLang `2f730e29` 对应两个函数作 AST 对照，结构相同。Triton `81a46fa0` 核阶段登记、asm/SASS 与二进制加载资源字段。CUTLASS `e8ecfad7` 核 SM80 copy 包装与 SGEMM 预取/等待/轮换片段；保存的 CUDA async 文档核 LDGSTS、空 commit 与 TMA arrival、proxy fence、发起者等待，Synchronization 文档核四个方法与参与者/状态示例。
+
+fast.cu 按固定 `2dfe5e26` 下载临时源码包并核 PAX commit，核 M11 输入/计算/输出和 wrapper、11→12 全部差异，以及 H100 驱动与 Makefile。新下载包容器字节与旧归档哈希不同，未宣称容器一致，未回填 raw。输入 full/empty、cluster arrival、跨任务 parity 与静态调度得到支持；已记录的输出 proxy、复用协调和末轮等待缺口仍保留。未编译或运行这些路径，不以静态推演证明 GPU 无竞争。
+
+CUTLASS GEMM API、CUDA 9 Tensor Core 博客及 H100 worklog 本地正文为占位文件，以其官方/作者现行页面补核层次/类型/Auto、WMMA 代码与历史库规则、资源/调度及代表报告；不视为历史快照逐字核验，也未重核全部图片。Quickstart 核保存的 Hopper 参数/stride/分配/调用与 Library 选择。Speaking Tensor Cores PDF 哈希与登记一致，核读第42–51页文本，并渲染查看第51页确认 EVT 顺序。既有其他图示、上游 Skill 建议、完整 CuTe/WMMA 实现及全部旧性能记录未全面重核。
+
+独立复算 MMA 坐标全覆盖、32种 split-K 尾部分配、Hopper 累加器/输入/输出空间与寄存器预算、NaN 比较反例、FIFO 组等待和空提交排空关系；四页30项链接及差异空白检查通过。改后沿操作数片段→流水→consumer 输出→主机参数重新阅读，未发现其余解释断点。没有运行上游、模型、GPU 或性能实验；存量链接目标未逐篇重读，静态检查不等于客户端跳转测试。
+
+提交：`docs: correct EVT callback order and GEMM validation limits`，两篇正文与本记录。累计76页中，33页修改正文，43页确认已有解释充分。
 
 ## 23 · 低位矩阵乘内核（3 页）
 
