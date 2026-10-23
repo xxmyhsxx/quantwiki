@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–26 批已完成内容审核、必要正文改善和改后阅读复核，共 88/213 页、26/54 批。全清单剩余 125 页、28 批；用户本次要求接续至第28批，本次目标还剩 5 页、2 批，下一批为27。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–27 批已完成内容审核、必要正文改善和改后阅读复核，共 91/213 页、27/54 批。全清单剩余 122 页、27 批；用户本次要求接续至第28批，本次目标还剩 2 页、1 批，下一批为28。第29批以后不在本次接续范围内。01–07 批原定的统一推送尚未完成，本轮也未推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -518,9 +518,17 @@ GB300 页复用第22批已核PAX commit的 fast.cu `2dfe5e26` 临时归档，未
 
 重点：检查文档能否指导判断；区分参考结果、测试覆盖和性能结论，不运行实验。
 
-- [ ] [CUDA 算子的编写、编译与 PyTorch 接入](wiki/implementation/cuda-operator-build-and-integration.md)
-- [ ] [算子正确性与性能测量：参考结果、误差和计时边界](wiki/implementation/kernel-correctness-and-benchmarking.md)
-- [ ] [模型生成 Kernel 的任务与评测：覆盖率、搜索预算和条件速度](wiki/implementation/llm-generated-kernel-evaluation.md)
+- [x] [CUDA 算子的编写、编译与 PyTorch 接入](wiki/implementation/cuda-operator-build-and-integration.md)
+- [x] [算子正确性与性能测量：参考结果、误差和计时边界](wiki/implementation/kernel-correctness-and-benchmarking.md)
+- [x] [模型生成 Kernel 的任务与评测：覆盖率、搜索预算和条件速度](wiki/implementation/llm-generated-kernel-evaluation.md)
+
+审核与复核（2026-10-23）：三页完整阅读，接口示例、验证层次和评测统计的解释已充分，均保留。PyTorch 官方固定快照回查动态库加载、CUDA 注册、FakeTensor 加载顺序与 autograd；教学例的设备 guard、当前 stream、空输入、64位索引与 grid-stride 覆盖相符。完整阅读本地采集器和两个 factory，确认状态恢复、event/墙钟范围、重复均值样本及环境记录与正文一致。
+
+Triton `81a46fa0` 核 `do_bench`/CUDA Graph 的预算、清缓存、同步和汇总；Compute Sanitizer 快照核子工具职责、lineinfo 与先 memcheck 的条件；Softmax worklog 回查原始时间、同步代码与设备名差异。KernelBench v1、FastKernels v1、FlashInfer-Bench v1、KernelBenchX v2 源包哈希匹配，定向回查 fast_p、计时协议、attempted/正确子集分母、MacroEval、匹配比例/TVD、solution/workload 平均及量化阈值；TritonBench v1 和 CudaForge v2 PDF 哈希匹配，回查正文所列条件速度、正确率与成本读数。既有详细图表及其他来源核验保留，不将上述定向回查称为全面复验。
+
+已读 CPU 教学检查9项通过，覆盖样本统计、状态重复约束、语法/CLI、无CUDA拒绝与结果保护、字节预算和重叠/端到端反例；输出中固定的2026-09-22为脚本原有字段，本次执行日期为2026-10-23。另独立复算覆盖分母、输入/任务归约差异、softmax速度与Amdahl、grid-stride索引。三页本地链接及差异空白检查通过；按正文可分清注册正确、数值通过、设备诊断与达速各自证明什么。未编译示例、执行上游/harness、GPU或性能实验，未重新核所有库分支、FlashInfer计时实现或完整任务集，raw 未修改。
+
+提交：`docs: record operator integration and evaluation review`，仅本记录。累计91页中，35页修改正文，56页确认已有解释充分。
 
 ## 28 · 性能分析与配置选择（2 页）
 
