@@ -2,7 +2,7 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–30 批已完成内容审核、必要正文改善和改后阅读复核，共 98/213 页、30/54 批。用户本次要求完成至第42批（包含42），当前继续第31–42批，剩余61页；全清单剩余115页、24批。第43批以后不在本次接续范围内。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–31 批已完成内容审核、必要正文改善和改后阅读复核，共 103/213 页、31/54 批。用户本次要求完成至第42批（包含42），当前继续第32–42批，剩余56页；全清单剩余110页、23批。第43批以后不在本次接续范围内。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
 
 ## 审核要求
 
@@ -580,11 +580,21 @@ Triton `81a46fa0` 定向核 autotuner 的 key/dtype、计时选择、失败处�
 
 重点：算法选择如何成为校准、导出与消费路径；比较页与方法页不重复维护实现细节。
 
-- [ ] [AWQ：激活感知的权重量化](wiki/methods/awq.md)
-- [ ] [GPTQ：基于二阶补偿的权重量化](wiki/methods/gptq.md)
-- [ ] [AWQ 的实现核对：从量化脚本到 vLLM 与 SGLang](wiki/implementation/awq-implementation.md)
-- [ ] [GPTQ 的实现核对：校准、导出协议与服务内核选择](wiki/implementation/gptq-implementation.md)
-- [ ] [AWQ、GPTQ 与 SmoothQuant：对象、机制与证据比较](wiki/methods/awq-gptq-smoothquant-comparison.md)
+- [x] [AWQ：激活感知的权重量化](wiki/methods/awq.md)
+- [x] [GPTQ：基于二阶补偿的权重量化](wiki/methods/gptq.md)
+- [x] [AWQ 的实现核对：从量化脚本到 vLLM 与 SGLang](wiki/implementation/awq-implementation.md)
+- [x] [GPTQ 的实现核对：校准、导出协议与服务内核选择](wiki/implementation/gptq-implementation.md)
+- [x] [AWQ、GPTQ 与 SmoothQuant：对象、机制与证据比较](wiki/methods/awq-gptq-smoothquant-comparison.md)
+
+审核与复核（2026-10-23）：五页完整阅读，沿统计→搜索/补偿→校准输入推进→保存格式→后端分派复核。AWQ页把表2的“步长变化比例”改为步长发生变化的组占比，明确它与下一行平均步长倍率不同；其余四页已能说明机制、格式与执行边界，保留正文。
+
+原件回查 AWQ v6 的缩放动机、表1–4和INT2组合表9，PDF哈希匹配；GPTQ v2最终稿复用第30批推导核验，补核主表/附录的质量、分组与不同GPU数量下的延迟，12.68/12.86原表差异仍成立。AWQ固定d6e797a4归档哈希匹配，读取缩放/裁剪、量化、校准与entry路径；GPTQ固定2d65066e读取add_batch、fasterquant、Llama子组流程、网格与Quant3Linear保存。确认AWQ修改前缓存输出、GPTQ量化后推进，以及原始3-bit导出不等于通用服务checkpoint。
+
+vLLM 568afb3a与SGLang 2f730e29定向核配置覆盖、Dense格式标准化、普通AWQ反量化/256阈值、GPTQ类型限制与调用参数；所取六个文件的Git blob与固定commit树一致。设备消费、Marlin和TinyChat布局复用第20/22/23批的有效核验，未重新审计全部GPU模板、模型适配、TP/MoE或所有旧性能图。SmoothQuant比较保留已有论文核验，下一批继续检查其主路径；未把跨论文速度拼接成排名。
+
+已读GPTQ CPU教学脚本4项通过；五页51项本地链接与静态锚点检查通过，差异空白检查通过。改后重读表格与因果解释，统计对象明确；未新增链接或改标题。未执行上游、模型、GPU或性能实验，raw未修改。
+
+提交：`docs: clarify AWQ scale-change statistics in batch 31`。累计103页中，38页修改正文，65页确认已有解释充分。
 
 ## 32 · 平滑、缩放与 W8A8（4 页）
 
