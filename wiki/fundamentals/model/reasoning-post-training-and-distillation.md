@@ -9,7 +9,7 @@ tags:
 sources:
   - raw/papers/2026-09-21/qwen3
   - raw/papers/2026-09-21/deepseek-r1
-updated: 2026-10-14
+updated: 2026-10-24
 ---
 
 # 推理模型后训练：GRPO、模式控制与蒸馏
@@ -17,6 +17,25 @@ updated: 2026-10-14
 推理模型后训练改变的是模型如何生成和选择回复。DeepSeek-R1报告v2用可验证任务的奖励更新自回归策略，再以筛选输出做SFT，将监督迁移到其他模型。Qwen3报告v1则将两种生成模式融入同一模型，并对轻量学生接续输出监督和on-policy软分布匹配。RL、蒸馏和低位量化分别改变训练目标、监督/学生架构和数值表示，不能由“Distill”名称推定权重或KV位宽。
 
 本页核读R1-Zero/R1方法、必要数据与阶段配置、GRPO/PPO补充说明、蒸馏及对应评测证据，并核Qwen3的模式融合/预算、两阶段蒸馏和必要对照，没有运行trainer或模型。生成概率的基础见[自回归推理](transformer-autoregressive-inference.md)，抽样/投票协议见[质量评测](../../implementation/model-quality-evaluation.md#3.5%20%E5%A4%9A%E6%AC%A1%E6%8A%BD%E6%A0%B7%E3%80%81%E5%8D%95%E6%AC%A1%E6%88%90%E5%8A%9F%E4%B8%8E%E5%A4%9A%E6%95%B0%E6%8A%95%E7%A5%A8)；R1报告86页中的全部安全、答题样例与人评细节不在本项审核范围。
+
+先看训练全程。监督微调（SFT）让模型学习给定回复，强化学习（RL）用奖励调整模型生成回复的概率。Zero从V3-Base直接做规则RL；R1则先用Zero输出筛选、V3/人工整理的cold-start数据对V3-Base做SFT。下面是按pipeline原图与SFT配置整理的参数/数据关系：
+
+```mermaid
+flowchart LR
+    B[V3-Base] --> D1[cold SFT → Dev1]
+    D1 --> D2[首轮RL → Dev2]
+    D2 --> S[筛选约600K reasoning数据]
+    V[V3数据与生成] --> U[约200K非reasoning数据]
+    S --> Mix[约800K监督集]
+    U --> Mix
+    B --> D3[第二次SFT → Dev3]
+    Mix --> D3
+    D3 --> R[第二RL → R1]
+```
+
+**第二次SFT重新从V3-Base开始**；Dev2贡献筛选数据，不能画成Dev2参数直接继续SFT成Dev3。（正文R1 pipeline；附录SFT Hyper-Parameters。）
+
+Qwen3旗舰模型则沿同一参数链完成长推理回复SFT、推理RL、两种模式融合SFT和通用RL；模式融合不会重新从Base开始。两者的阶段衔接详见第3节，如何把教师行为迁移到轻量学生见第4节。下面先展开训练链中的RL更新与奖励。
 
 ## 1. GRPO用组内奖励更新策略概率
 
@@ -57,22 +76,7 @@ R1首RL增加目标语言词占比奖励，作者报告可读性与任务成绩�
 
 ## 3. 训练参数与监督数据怎样接续
 
-Zero从V3-Base直接做规则RL；R1则先用Zero输出筛选、V3/人工整理的cold-start数据对V3-Base做SFT。下面是按pipeline原图与SFT配置整理的参数/数据关系：
-
-```mermaid
-flowchart LR
-    B[V3-Base] --> D1[cold SFT → Dev1]
-    D1 --> D2[首轮RL → Dev2]
-    D2 --> S[筛选约600K reasoning数据]
-    V[V3数据与生成] --> U[约200K非reasoning数据]
-    S --> Mix[约800K监督集]
-    U --> Mix
-    B --> D3[第二次SFT → Dev3]
-    Mix --> D3
-    D3 --> R[第二RL → R1]
-```
-
-**第二次SFT重新从V3-Base开始**；Dev2贡献筛选数据，不能画成Dev2参数直接继续SFT成Dev3。表中800K是概数，数据统计表总计804,745；蒸馏段泛称R1输出，具体构造仍需按Dev2/V3及人工验证的来源分开。多数数据为单轮，不由这条训练链保证多轮表现。（正文R1 pipeline；附录SFT Hyper-Parameters/800K数据。）
+R1第二次SFT所用监督集的800K是概数，数据统计表总计804,745；蒸馏段泛称R1输出，具体构造仍需按Dev2/V3及人工验证的来源分开。多数数据为单轮，不由这条训练链保证多轮表现。（正文R1 pipeline；附录SFT Hyper-Parameters/800K数据。）
 
 约600K reasoning数据的筛选范围比首RL的规则奖励更广：部分新增数据把gold答案与模型预测交给V3生成式奖励模型判定。该判定用于筛选监督轨迹，不能反推首RL使用了神经reasoning奖励；筛选正确终点也不证明全部中间步骤正确。（附录800K Supervised Data。）
 

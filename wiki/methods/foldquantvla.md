@@ -9,7 +9,7 @@ tags:
 sources:
   - raw/papers/2026-09-28/foldquantvla
   - raw/repositories/2026-09-28/foldquantvla
-updated: 2026-10-15
+updated: 2026-10-24
 ---
 
 # FoldQuantVLA：共享坐标一致性与原生整数动作推理
@@ -40,7 +40,7 @@ $$W_i(T_i^{-1}T-I)x.$$
 
 Q/K/V 或 up/gate 可以复用一次变换和量化，但除了 $T$ 相同，还要激活位宽、裁剪比、尺度规则相同。只共享形状或变量名不足以共享量化缓冲。
 
-对有限展开的计算图，节点变换满足
+把这个条件推广到有限展开的计算图：$u$ 是节点 $v$ 的上游节点，$T_u,T_v$ 分别变换两端的表示，$f_v$ 是原节点运算。节点变换满足
 
 $$\widetilde f_v((z_u))=T_vf_v((T_u^{-1}z_u)),\quad
 \widetilde W_{vu}=T_vW_{vu}T_u^{-1},\quad\widetilde b_v=T_vb_v.$$
@@ -71,7 +71,7 @@ $$\delta_t=r\|z_t\|_\infty/q,\qquad
 
 零向量单独对应零码。论文仅在语言 INT4 位置校准 $r$，其他位置为 1。尺度动态不等于变换或裁剪比随 timestep 重新学习。
 
-理想算术下 $\widehat{\lambda z}=\lambda\widehat z$（$\lambda>0$），因为尺度同步乘 $\lambda$，舍入输入不变。固定 $T$ 和量化权重时，投影误差 $e_T(\lambda u)=\lambda e_T(u)$。若所有去噪步的归一化方向 $u_\tau/\|u_\tau\|$ 同分布，则
+理想算术下 $\widehat{\lambda z}=\lambda\widehat z$（$\lambda>0$），因为尺度同步乘 $\lambda$，舍入输入不变。固定 $T$ 和量化权重时，投影误差 $e_T(\lambda u)=\lambda e_T(u)$。记第 $\tau$ 个去噪步的非零输入为 $u_\tau$。若归一化方向 $u_\tau/\|u_\tau\|$ 在所有步骤上服从同一分布 $\nu$，则
 
 $$E\frac{\|e_T(u_\tau)\|^2}{\|u_\tau\|^2}
 =E_{v\sim\nu}\|e_T(v)\|^2$$
@@ -112,14 +112,14 @@ $$\widehat y_{jt}=s_j^W\delta_t\sum_cq^W_{jc}q^A_{ct}+b_j.$$
 
 N1.6/N1.7 的 o/d INT8 配置还改变 dense-rotation 校准 preset，直接对主 W4A4 表作差不能全归因于位宽。论文另给 preset-matched 控制；N1.5、π0.5 的主比较仅改目标位置精度。o 和 down 同时改变，二者单独贡献未分离。
 
-P2 使用与 128 校准观测分离的 32 个中途观测、相同初始噪声。例如 N1.6 的最小动作 cosine 从 0.461 提至 0.850，最大坐标绝对误差的样本中位数从 0.074 降至 0.039。cosine 忽略幅度，均值还可能掩盖少量严重异常；不能只用平均 cosine 作为部署门槛。
+论文的留出数值评测（P2）使用与 128 校准观测分离的 32 个中途观测、相同初始噪声。例如 N1.6 的最小动作 cosine 从 0.461 提至 0.850，最大坐标绝对误差的样本中位数从 0.074 降至 0.039。cosine 忽略幅度，均值还可能掩盖少量严重异常；不能只用平均 cosine 作为部署门槛。
 
 ## 8. 证据分为四层
 
 | 层次 | 作者结果与必要限制 |
 | --- | --- |
 | 数值 | 四 checkpoint 留出动作保真度改善；只覆盖 32 观测，不能证明闭环成功率。 |
-| 模拟器 | LIBERO P3 每格 800 episodes；preset-matched o/d 比较均未达到 0.05 显著水平，没有确立普遍模拟器增益。SimplerEnv 均分接近可掩盖个别任务巨大下降。 |
+| 模拟器 | LIBERO 模拟器评测（P3）每格 800 episodes；preset-matched o/d 比较均未达到 0.05 显著水平，没有确立普遍模拟器增益。SimplerEnv 均分接近可掩盖个别任务巨大下降。 |
 | 真实机器人 | N1.7 四任务、每配置 80 次，观测到 W4A4 64/80、o/d INT8 74/80；每任务仅 20 次，任务/会话依赖使合并 Fisher 检验不能当作完整因果证明。 |
 | 延迟 | batch 1、RTX 4070 Ti SUPER / Jetson AGX Orin，W4A4 相对浮点 TensorRT 为 1.25–1.52× / 1.20–1.33×；相对 eager 的更大收益包含编译贡献。 |
 

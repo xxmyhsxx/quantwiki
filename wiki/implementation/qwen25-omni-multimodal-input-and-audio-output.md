@@ -8,7 +8,7 @@ tags:
   - deployment
 sources:
   - raw/repositories/2026-09-21/qwen2-5-omni
-updated: 2026-10-14
+updated: 2026-10-24
 ---
 
 # Qwen2.5-Omni调用链：媒体准备、返回协议与低显存执行
@@ -33,7 +33,12 @@ Web demo先把用户上传的文件按MIME类型转成`image`、`video`或`audio
 
 直接传NumPy数组走另一条分支：只拒绝多于一维的数组，按`int(16000*start/end)`截取，没有采样率参数、读取文件头或重采样。调用者需先提供符合16kHz含义的单声道数组。作为静态教学反例，48000个样本若原本表示48kHz的一秒音频，直接传入不会被转换成16000个样本；后续按16kHz解释会对应三秒。这与“文件会被重采样到16kHz”是不同前提，不能由数组类型推定正确时长。（`audio_process.py:48–54、84–90`；时长换算为整理者计算。）
 
-视觉工具把图像尺寸调整到28的倍数并约束像素范围。视频文件路径按选定reader取得`[F,C,H,W]`帧张量，默认目标采样率为2 FPS；`fps`与`nframes`互斥。显式`nframes`分支只round到2的倍数；FPS分支才按区间时长与目标FPS计算数量、施加最小/最大帧数和总帧数限制，再floor到2的倍数。两条分支最后都检查`2 <= nframes <= total_frames`，因此显式数量不能被概括成同样经过min/max夹限。reader用均匀索引取帧后，返回`sample_fps = nframes / total_frames * video_fps`。`fetch_video`再结合帧数、逐帧与总像素预算resize，输出float帧张量。若输入已提取的帧列表，工具按图片处理，帧数为奇数时复制末帧补齐为偶数。（`vision_process.py:smart_resize/smart_nframes`、三个`_read_video_*`与`fetch_video`。）
+视觉工具把图像尺寸调整到28的倍数并约束像素范围。视频文件路径按选定reader取得`[F,C,H,W]`帧张量，四个轴分别是帧、通道、高度和宽度。帧数有两种指定方式，`fps`与`nframes`互斥：
+
+- 指定`nframes`：用`round`将所给数量舍入到2的倍数。
+- 指定`fps`（默认2 FPS）：按区间时长与目标FPS计算数量，施加最小/最大帧数和总帧数限制，再向下取到2的倍数。
+
+两条分支最后都检查`2 <= nframes <= total_frames`，因此显式数量不能被概括成同样经过min/max夹限。reader用均匀索引取帧后，返回`sample_fps = nframes / total_frames * video_fps`。`fetch_video`再结合帧数、逐帧与总像素预算resize，输出float帧张量。若输入已提取的帧列表，工具按图片处理，帧数为奇数时复制末帧补齐为偶数。（`vision_process.py:smart_resize/smart_nframes`、三个`_read_video_*`与`fetch_video`。）
 
 `process_vision_info(..., return_video_kwargs=True)`会额外返回`{'fps': video_sample_fps_list}`；经`process_mm_info`则得到音频、图片、视频和kwargs四项。默认三项调用不返回该字典，普通Omni demo也没有向processor传入有效FPS。因而输入原视频时长相同，不代表调整FPS、夹限帧数或裁剪后仍有相同序列和时间坐标；需要继续核对采样元数据如何进入匹配processor。kwargs含FPS列表也不证明所有版本processor都接受这种列表接口，本页未核`4.52.3`的接收实现。（`vision_process.py:473–498`；`v2_5/__init__.py:11–14`；`web_demo.py:110–112`。）
 

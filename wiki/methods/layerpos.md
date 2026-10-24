@@ -9,7 +9,7 @@ tags:
 sources:
   - raw/papers/2026-09-23/layer-aware-position-embeddings
   - raw/repositories/2026-09-24/layerpos
-updated: 2026-09-29
+updated: 2026-10-24
 ---
 
 # LayerPos：剪枝后的位置重编号与逐层取舍
@@ -37,7 +37,7 @@ $$z_{mn}=\frac{(W_Qx_m)^\top R(n-m)(W_Kx_n)}{\sqrt{d_h}}.$$
 
 作者在 LLaVA-1.5-7B、CDPruner 保留 64 token、1,000 条 TextVQA 上观察：连续编号在多数层给视觉 token 更大的来自文本的 attention 总量；感知任务倾向受益，RefCOCO 定位任务却明显更依赖稀疏编号。连续编号缩小空隙，也改写了模型原先利用的视觉位置关系。
 
-这是特定模型与任务下的经验结果。论文式 4 用 RoPE 的振荡和式及上界讨论长距离衰减；**上界的衰减不能证明每一个 logit、每个 head 或 softmax 后视觉质量都随距离单调下降**。整理者反例：二维旋转、两个未旋转向量均为 $(1,0)$ 时，内积是 $\cos\Delta$，距离从 $\pi$ 增至 $2\pi$，内积反而从 $-1$ 增至 1。softmax 分母还取决于其他 Key。
+这是特定模型与任务下的经验结果。论文式 4 用 RoPE 的振荡和式及上界讨论长距离衰减；**上界的衰减不能证明每一个 logit、每个 head 或 softmax 后视觉 token 的 attention 总量都随距离单调下降**。整理者反例：二维旋转、两个未旋转向量均为 $(1,0)$ 时，内积是 $\cos\Delta$，距离从 $\pi$ 增至 $2\pi$，内积反而从 $-1$ 增至 1。softmax 分母还取决于其他 Key。
 
 因此“Sparse 必然降低注意力、Continuous 必然改善所有感知”不是定理；这里的机制解释必须与实际层统计和任务干预一起使用，也不能仅凭 attention 增大判定信息利用更正确。
 

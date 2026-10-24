@@ -2,7 +2,21 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–42 批已完成内容审核、必要正文改善和改后阅读复核，共 159/213 页、42/54 批。这159页也已全部完成独立子代理的表达与结构复核：先完成29–42批，再补齐01–28批，具体结果见下方两轮记录。第43–54批共54页尚未完成内容审核，也不在本次表达补审范围内。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–52批已完成内容审核、必要正文改善和改后阅读复核，共203/213页、52/54批；这203页也已全部完成独立子代理的表达与结构复核。第53–54批共10页尚未完成审核。范围仍为2026-10-15清单，不将清单外新增页计入分母。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+
+## 43–52批内容审核与独立表达复核（2026-10-24）
+
+本轮44页均全文阅读，按固定来源主动回查核心机制、公式、代表数字和实现行为。内容审核先改7页正文；随后交换三个子代理的负责范围，独立逐页检查表达与解释结构，再改22页。两轮有4页重合，最终共改善25页正文；另1页仅同步入链，18页保留原文。范围外DeepSeek-V3 FP8页只修MTP入链，不计入本轮全文覆盖。
+
+| 大批 | 全文阅读 | 独立表达轮修改 / 保留 | 主要改善 |
+| --- | ---: | ---: | --- |
+| 43–45：模型、视觉输入与多模态目标 | 12页 | 4 / 8 | 自回归主流程连贯展开；后训练、VLMQ和Q-VLM先交代整体步骤；补回VLMQ的L2特例，明确跨页指代 |
+| 46–48：平滑、缓存与视觉剪枝 | 16页 | 6 / 10 | MASQuant与CoRePrune先讲完整方法，再给分析证据；QSLAW说明产物如何接续；将attention权重之和与任务质量分清 |
+| 49–52：视觉压缩、语音、动作与部署 | 16页 | 12 / 4 | 补齐变量、指标和时间方向；拆开媒体采样分支；正常执行先于接口例外；修正直译、百分比口径和平台边界 |
+
+所有改稿均由复核子代理全文复读，主代理检查全部差异与必要上下文。主代理发现复核报告对DQ和RAMP的主线概括有误，退回重读，并另交一位子代理对该组5页额外全文复核；错误在报告概括，相关正文未沿错误理解改写。最终按正文复述确认：DQ区分prefill/decode的格式、权重和ODP；RAMP按簇中心阈值生成候选，再实测质量与延迟。
+
+来源采用页面登记的固定版本；iCloud未落盘原件需要补取时使用同版官方材料，下载只存临时目录，未改raw。核验范围是核心主张和所列关键分支，不等于重新逐格检查全部实验表、全文引用或完整仓库。原有作者实现、更新配置、统计与运行缺口继续保留；未运行模型、训练、GPU或性能实验。统一验证覆盖44页、范围外1个入链页及READING、LOG，共47个Wiki文件、1,509处本地链接与静态锚点，0错误、0警告；差异空白检查通过。这些检查不作为表达质量的替代。
 
 ## 01–28 批独立表达复核（2026-10-23）
 
@@ -821,95 +835,136 @@ QIG本地两个缩放源码为占位文件，整包下载返回404，改从固�
 
 重点：先解释模型组件与生成任务，再说明量化对象；长基础页的主线和前置是否清楚。
 
-- [ ] [Transformer 与自回归推理：从 token 到 KV cache](wiki/fundamentals/model/transformer-autoregressive-inference.md)
-- [ ] [transformers Qwen3：Q/K 归一化、动态缓存与专家路由](wiki/implementation/transformers-qwen3-cache-and-moe-execution.md)
-- [ ] [推理模型后训练：GRPO、模式控制与蒸馏](wiki/fundamentals/model/reasoning-post-training-and-distillation.md)
-- [ ] [推测解码：候选、目标验证与每轮成本](wiki/fundamentals/model/speculative-decoding-proposals-verification-and-cost.md)
+- [x] [Transformer 与自回归推理：从 token 到 KV cache](wiki/fundamentals/model/transformer-autoregressive-inference.md)
+- [x] [transformers Qwen3：Q/K 归一化、动态缓存与专家路由](wiki/implementation/transformers-qwen3-cache-and-moe-execution.md)
+- [x] [推理模型后训练：GRPO、模式控制与蒸馏](wiki/fundamentals/model/reasoning-post-training-and-distillation.md)
+- [x] [推测解码：候选、目标验证与每轮成本](wiki/fundamentals/model/speculative-decoding-proposals-verification-and-cost.md)
+
+改善与复核（2026-10-24）：4页全文审核并经独立表达复核。自回归页先接通前向→QKV→prefill/decode→KV缓存→量化对象，再展开配置、共享KV、训练与历史架构；独有公式与条件保留。后训练页将R1参数/数据流程移到GRPO之前，解释SFT/RL；Qwen3实现只同步入链，推测解码页保留。
+
+定向核Attention v7、Llama 3 v3、Qwen3 v1、DeepSeek-V3 v2、R1 v2，以及GQA/MQA和所选形式化算法、固定transformers与讲义。核模型配置、KV容量、MTP、GRPO、阶段参数/数据关系、候选验证与成本口径；未重审所有历史实验、完整trainer或采样器实现。自回归12个子标题改号，页内节号及Qwen3、DeepSeek-V3 FP8两处入链已同步。
 
 ## 44 · 视觉语言输入与模型执行（3 页）
 
 重点：图像、token、位置和缓存怎样进入模型，基础页与具体模型实现如何分工。
 
-- [ ] [视觉语言模型中的 token 与量化对象](wiki/fundamentals/model/vision-language-model-tokens-and-quantization.md)
-- [ ] [Qwen-VL 的视觉输入准备与微调样本](wiki/implementation/qwen-vl-input-preparation-and-finetuning.md)
-- [ ] [Qwen2.5-VL：视觉输入、三轴位置与生成缓存](wiki/implementation/qwen25-vl-visual-input-and-position-execution.md)
+- [x] [视觉语言模型中的 token 与量化对象](wiki/fundamentals/model/vision-language-model-tokens-and-quantization.md)
+- [x] [Qwen-VL 的视觉输入准备与微调样本](wiki/implementation/qwen-vl-input-preparation-and-finetuning.md)
+- [x] [Qwen2.5-VL：视觉输入、三轴位置与生成缓存](wiki/implementation/qwen25-vl-visual-input-and-position-execution.md)
+
+改善与复核（2026-10-24）：3页全文审核并经独立表达复核。VLM基础页将模糊的“上述两篇论文”明确为MBQ与VLMQ；两个输入实现页的媒体准备→占位/位置→特征注入→缓存主线已充分，保留正文。
+
+定向核Qwen2.5-VL v1、Qwen3-VL v2及固定代码的patch/merger、DeepStack、MRoPE、采样与标签、样本累计边界、window重排/scatter和时间间隔整数转换。模型版本、外部processor与发布checkpoint边界继续分开；未执行媒体处理、训练或生成，也未重核全部后端和关联方法实验。
 
 ## 45 · 多模态量化目标与比较（5 页）
 
 重点：模态差异怎样进入优化目标；比较页是否真正解释共同点和不同条件。
 
-- [ ] [MBQ：模态平衡的视觉语言模型量化](wiki/methods/mbq.md)
-- [ ] [VLMQ：token 重要性加权的二阶量化](wiki/methods/vlmq.md)
-- [ ] [Q-VLM：熵驱动的联合校准与视觉编码器优化](wiki/methods/q-vlm.md)
-- [ ] [MBQ 与 VLMQ：重要性怎样进入量化目标](wiki/research/mbq-vlmq-comparison.md)
-- [ ] [多模态对齐诊断：共同方向、主角谱与任务相关性](wiki/theory/multimodal-alignment-diagnostics.md)
+- [x] [MBQ：模态平衡的视觉语言模型量化](wiki/methods/mbq.md)
+- [x] [VLMQ：token 重要性加权的二阶量化](wiki/methods/vlmq.md)
+- [x] [Q-VLM：熵驱动的联合校准与视觉编码器优化](wiki/methods/q-vlm.md)
+- [x] [MBQ 与 VLMQ：重要性怎样进入量化目标](wiki/research/mbq-vlmq-comparison.md)
+- [x] [多模态对齐诊断：共同方向、主角谱与任务相关性](wiki/theory/multimodal-alignment-diagnostics.md)
+
+改善与复核（2026-10-24）：5页全文审核并经独立表达复核。VLMQ补回附录E.2中LLaVA-OneVision-7B无分组INT3改用梯度L2范数的例外，比较表同步；VLMQ和Q-VLM把总流程移到局部推导之前。MBQ、对齐诊断及其余比较内容保留，未为整齐改写已有充分解释。
+
+定向核MBQ v2/固定代码的CE梯度、模态归约与20候选，VLMQ v2的局部反向、G²和非对称补偿，Q-VLM v3及所选代码的熵/搜索差异，以及Alignment Illusion v1的干预、主角谱和关键结果。未将加权代理当全局最优保证；VLMQ零梯度启动和作者实现、Q-VLM符号/调度差异仍未解决。比较页延伸方法仅按必要关系核查，不声称全部重做科学审计。
 
 ## 46 · 多模态平滑与补偿（5 页）
 
 重点：共享权重、模态分支、变换和补偿的整体关系，区分内部机制与任务作用。
 
-- [ ] [MASQuant：分模态平滑与共享权重补偿](wiki/methods/masquant.md)
-- [ ] [MQuant：模态静态量化、等价重排与旋转幅度抑制](wiki/methods/mquant.md)
-- [ ] [SplitQ：模态离群通道拆分与权重激活双补偿](wiki/methods/splitq.md)
-- [ ] [RGSQ：模态曲率、加权重构与稀疏旋转的边界](wiki/methods/rgsq.md)
-- [ ] [VEQ：模态与专家亲和性加权的 MoE 量化](wiki/methods/veq.md)
+- [x] [MASQuant：分模态平滑与共享权重补偿](wiki/methods/masquant.md)
+- [x] [MQuant：模态静态量化、等价重排与旋转幅度抑制](wiki/methods/mquant.md)
+- [x] [SplitQ：模态离群通道拆分与权重激活双补偿](wiki/methods/splitq.md)
+- [x] [RGSQ：模态曲率、加权重构与稀疏旋转的边界](wiki/methods/rgsq.md)
+- [x] [VEQ：模态与专家亲和性加权的 MoE 量化](wiki/methods/veq.md)
+
+改善与复核（2026-10-24）：5页全文审核并经独立表达复核。MASQuant将完整流程提前，SQNR分析移到方法之后，让分模态尺度与共享权重补偿连续展开；MQuant把耗时换算的“吞吐”限定为同一工作量的速度比。SplitQ、RGSQ、VEQ保留。
+
+回查各页固定版本中的MAS/CMC、MSQ/AIFS、MOCD/CWS/MAC、模态双侧度量与专家加权，并核代表结果和必要固定代码。保留白化后的可行集合、vec/Kronecker顺序、激活误差和共享变量条件，以及原文表/文差异；没有把浮点模拟或数学等价当作已验证的低位内核收益。
 
 ## 47 · 多模态适配与缓存压缩（6 页）
 
 重点：训练、浮点恢复、缓存保护和脉冲编码分别解决什么问题，避免统称推理加速。
 
-- [ ] [QSLAW：多模态适配中的分组尺度学习与数据 warmup](wiki/methods/qslaw.md)
-- [ ] [QSLAW 的尺度参数、混合数据与浮点恢复路径](wiki/implementation/qslaw-scale-learning-and-float-export.md)
-- [ ] [AKVQ-VL：按文本与枢纽 token 保护多模态 KV](wiki/methods/akvq-vl.md)
-- [ ] [CalibQuant：视觉 KV 的逐通道一位量化与分数校准](wiki/methods/calibquant.md)
-- [ ] [VidKV：视频 KV 的混合位宽、FFT 与三值保护](wiki/methods/vidkv.md)
-- [ ] [SpikeMLLM：模态时间步分配与量化值的脉冲编码](wiki/methods/spikemllm.md)
+- [x] [QSLAW：多模态适配中的分组尺度学习与数据 warmup](wiki/methods/qslaw.md)
+- [x] [QSLAW 的尺度参数、混合数据与浮点恢复路径](wiki/implementation/qslaw-scale-learning-and-float-export.md)
+- [x] [AKVQ-VL：按文本与枢纽 token 保护多模态 KV](wiki/methods/akvq-vl.md)
+- [x] [CalibQuant：视觉 KV 的逐通道一位量化与分数校准](wiki/methods/calibquant.md)
+- [x] [VidKV：视频 KV 的混合位宽、FFT 与三值保护](wiki/methods/vidkv.md)
+- [x] [SpikeMLLM：模态时间步分配与量化值的脉冲编码](wiki/methods/spikemllm.md)
+
+改善与复核（2026-10-24）：6页全文审核并经独立表达复核。QSLAW实现页先讲网格初始化、尺度训练、保存和浮点Linear/LoRA消费的关系；CalibQuant将容易误读的“模态质量”改为视觉token的attention权重之和。其余4页保留。
+
+定向核QSLAW论文/固定代码的尺度位置、混合数据索引与恢复，AKVQ-VL的保护集合/位宽，CalibQuant的逐通道编码与logits校准，VidKV的FFT/三值恢复与更新，SpikeMLLM的符号/幅度编码及预算。原文/代码差异、FFT编码和缓存接口缺口继续保留；没有推定完整物理格式、真实训练或设备执行已经验证。
 
 ## 48 · 视觉 token 剪枝与运行接入（5 页）
 
 重点：选择依据、层次、位置和缓存怎样共同变化；压缩比例与实际加速是否分开。
 
-- [ ] [SAPrune：按层深选择时机与双路径视觉 token 剪枝](wiki/methods/saprune.md)
-- [ ] [CoRePrune：深度与删除集合条件下的视觉 token 可删除性](wiki/methods/coreprune.md)
-- [ ] [QAPruner：量化敏感度与视觉 token 选择的耦合](wiki/methods/qapruner.md)
-- [ ] [LayerPos：剪枝后的位置重编号与逐层取舍](wiki/methods/layerpos.md)
-- [ ] [视觉token剪枝的运行接入：共同子序列、位置与缓存](wiki/implementation/visual-token-pruning-runtime-integration.md)
+- [x] [SAPrune：按层深选择时机与双路径视觉 token 剪枝](wiki/methods/saprune.md)
+- [x] [CoRePrune：深度与删除集合条件下的视觉 token 可删除性](wiki/methods/coreprune.md)
+- [x] [QAPruner：量化敏感度与视觉 token 选择的耦合](wiki/methods/qapruner.md)
+- [x] [LayerPos：剪枝后的位置重编号与逐层取舍](wiki/methods/layerpos.md)
+- [x] [视觉token剪枝的运行接入：共同子序列、位置与缓存](wiki/implementation/visual-token-pruning-runtime-integration.md)
+
+改善与复核（2026-10-24）：5页全文审核并经独立表达复核。CoRePrune把深度诊断移到两阶段算法之后，接通局部删除失真→条件恢复→视觉筛选→语言侧恢复；CoRePrune与LayerPos明确attention权重总量。DART修正各4个image/text pivots是可配置的默认值；SAPrune、QAPruner保留。
+
+定向核选层/双路径、删除恒等式与条件边际、量化敏感度评分、位置策略及固定DART选择/压缩代码。DART的共同keep-list、位置续接与草稿输入同步均有依据；默认配置不能扩大成硬上限。CoRePrune章节移位无受影响的外部子标题入链。未运行剪枝模型或机器人，代码支持条件与论文代理边界保留。
 
 ## 49 · 视觉压缩的不同对象（4 页）
 
 重点：区分 token、注意力路径、层和表示码率，核对任务收益与实现条件。
 
-- [ ] [CoVisco：原生摘要token、分段通信与两层视觉选择](wiki/methods/covisco.md)
-- [ ] [MWOP：按模态剪注意力路径与FFN执行宽度](wiki/methods/mwop.md)
-- [ ] [RDTok：不依赖问题的视觉特征码率分配](wiki/methods/rdtok.md)
-- [ ] [医学LLaVA压缩：输出相似度删层、恢复微调与AWQ](wiki/methods/medical-llava-prune-sft-quantize.md)
+- [x] [CoVisco：原生摘要token、分段通信与两层视觉选择](wiki/methods/covisco.md)
+- [x] [MWOP：按模态剪注意力路径与FFN执行宽度](wiki/methods/mwop.md)
+- [x] [RDTok：不依赖问题的视觉特征码率分配](wiki/methods/rdtok.md)
+- [x] [医学LLaVA压缩：输出相似度删层、恢复微调与AWQ](wiki/methods/medical-llava-prune-sft-quantize.md)
+
+改善与复核（2026-10-24）：4页全文审核并经独立表达复核。CoVisco说明摘要向量、两次选择及score乘法如何传梯度；MWOP补query集合/归约与FFN中间量，明确56.8%是保留FLOPs，并记具体282,293条恢复混合数据在论文发布时尚未公开。RDTok和医学LLaVA案例保留。
+
+定向核CoVisco v1/固定代码的摘要通信与原patch选择、MWOP v1的路径门控/重归一化和恢复/计时，RDTok v1的率失真候选与动态规划，以及医学LLaVA v3的生成答案相似度删层、恢复、AWQ和judge口径。原数据与实现缺口、规模/速度冲突和任务局限保留；未将局部压缩等同端到端加速或临床验证。
 
 ## 50 · 音视频与语音生成（4 页）
 
 重点：媒体准备、模型状态、流式生成与质量评测的关系，清除多页重复执行描述。
 
-- [ ] [多模态感知与流式语音生成：时间对齐和Thinker-Talker](wiki/fundamentals/model/multimodal-perception-and-streaming-speech-generation.md)
-- [ ] [Qwen2.5-Omni调用链：媒体准备、返回协议与低显存执行](wiki/implementation/qwen25-omni-multimodal-input-and-audio-output.md)
-- [ ] [Qwen2.5-Omni模型执行：音画输入、Talker状态与完整波形返回](wiki/implementation/qwen25-omni-model-generation-execution.md)
-- [ ] [TTS 量化评测：组件敏感性、质量判据与真实执行](wiki/implementation/tts-quantization-evaluation.md)
+- [x] [多模态感知与流式语音生成：时间对齐和Thinker-Talker](wiki/fundamentals/model/multimodal-perception-and-streaming-speech-generation.md)
+- [x] [Qwen2.5-Omni调用链：媒体准备、返回协议与低显存执行](wiki/implementation/qwen25-omni-multimodal-input-and-audio-output.md)
+- [x] [Qwen2.5-Omni模型执行：音画输入、Talker状态与完整波形返回](wiki/implementation/qwen25-omni-model-generation-execution.md)
+- [x] [TTS 量化评测：组件敏感性、质量判据与真实执行](wiki/implementation/tts-quantization-evaluation.md)
+
+改善与复核（2026-10-24）：4页全文审核并经独立表达复核。补清语音code、WER、NMOS、NFE、UTMOS等使用处的含义；媒体页拆开显式帧数与FPS采样分支；模型执行页把缺mask的接口例外移到正常prefill/cache接续之后。TTS比较明确同NFE，不将任意求解器步数直接当网络评估次数。
+
+定向核Qwen2.5-Omni v1、官方低显存代码与固定transformers的音画占位/时间、Thinker/Talker状态、整段波形返回，以及TTS论文和所选RTN/GPTQ/激活模拟代码。保留块处理与对外流式返回、Euler/RK4、原生精度、质量等价带和实际执行的区别；未运行模型、外部依赖或性能测试。
 
 ## 51 · 动作模型与量化（4 页）
 
 重点：明确动作任务、策略误差、在线输入与执行窗口，避免直接套用文本生成解释。
 
-- [ ] [FoldQuantVLA：共享坐标一致性与原生整数动作推理](wiki/methods/foldquantvla.md)
-- [ ] [PIVOT-Q：学生轨迹上的稀疏动作恢复与行为锚点](wiki/methods/pivot-q.md)
-- [ ] [OnPTQ：量化策略轨迹、决策风险与未来分支校准](wiki/methods/onptq.md)
-- [ ] [VLA的CPU动作块执行：供给窗口、指令缓存与W8A8](wiki/implementation/vla-cpu-action-chunk-execution.md)
+- [x] [FoldQuantVLA：共享坐标一致性与原生整数动作推理](wiki/methods/foldquantvla.md)
+- [x] [PIVOT-Q：学生轨迹上的稀疏动作恢复与行为锚点](wiki/methods/pivot-q.md)
+- [x] [OnPTQ：量化策略轨迹、决策风险与未来分支校准](wiki/methods/onptq.md)
+- [x] [VLA的CPU动作块执行：供给窗口、指令缓存与W8A8](wiki/implementation/vla-cpu-action-chunk-execution.md)
+
+改善与复核（2026-10-24）：4页全文审核并经独立表达复核。FoldQuantVLA补节点变换、方向分布和P2/P3标签；PIVOT-Q定义首动作向量、维数、未来检查与零起始排名；OnPTQ补清2TV与半跨度相乘的证明步骤，并定义状态分布；CPU执行页以实际窗口名称替换悬空C1/C2，解释FiLM/CVAE。
+
+定向核四页固定论文/代码的共享变换、整数GEMM、学生轨迹与锚点、同前缀风险/分支校准、动作窗口和加载/查询量化。OnPTQ原公式正确，修正的是证明文字；风险仍是代理，底层参数更新配置仍缺。没有运行机器人、模型或CPU/GPU算子，数值保真、吞吐与闭环成功率保持分开。
 
 ## 52 · 其他应用与分阶段部署（4 页）
 
 重点：生成模型、CPU 图和 prefill/decode 分工的实际目标、条件与收益归因。
 
-- [ ] [CentriQ：逐 token 均值旁路与免校准 DiT 量化](wiki/methods/centriq.md)
-- [ ] [Ideogram 4.0 的 INT8/GGUF PTQ：层保护与生成评测协议](wiki/methods/ideogram-int8-gguf.md)
-- [ ] [RAMP：输出散度、聚类阈值与 CPU 计算图成本](wiki/methods/ramp.md)
-- [ ] [Disaggregated Quantization：分阶段格式、权重与流式 prefill](wiki/methods/disaggregated-quantization.md)
+- [x] [CentriQ：逐 token 均值旁路与免校准 DiT 量化](wiki/methods/centriq.md)
+- [x] [Ideogram 4.0 的 INT8/GGUF PTQ：层保护与生成评测协议](wiki/methods/ideogram-int8-gguf.md)
+- [x] [RAMP：输出散度、聚类阈值与 CPU 计算图成本](wiki/methods/ramp.md)
+- [x] [Disaggregated Quantization：分阶段格式、权重与流式 prefill](wiki/methods/disaggregated-quantization.md)
+
+改善与复核（2026-10-24）：4页全文审核并经独立表达复核。Ideogram将“JSON电池”改为JSON评测集，解释提示扩写、层脆弱性和NED；RAMP补i9-12900KF默认ONNX Runtime CPU provider中所测模型均出现延迟退化的原文反例。CentriQ与DQ保留。
+
+定向核CentriQ的均值旁路/先中心化后padding和RoDS、Ideogram v2的保护与输入协议、RAMP v1的簇中心阈值/Pareto与图融合，以及DQ v1/固定代码的prefill/decode分离、QADD梯度、共享状态、LUT格式和ODP恢复。额外独立复读确认DQ/RAMP正文主线清楚；不把候选筛选写成全配置约束求解。作者实现、全部表格、运行与完整系统性能仍按各页边界保留。
+
 
 ## 53 · 质量、可靠性与排序（4 页）
 

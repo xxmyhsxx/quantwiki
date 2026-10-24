@@ -9,7 +9,7 @@ tags:
 sources:
   - raw/articles/2026-10-05/tensorrt-edge-llm-dart
   - raw/repositories/2026-10-05/tensorrt-edge-llm
-updated: 2026-10-15
+updated: 2026-10-24
 ---
 
 # 视觉token剪枝的运行接入：共同子序列、位置与缓存
@@ -26,7 +26,7 @@ TensorRT Edge-LLM的DART在语言engine执行前，从已组装的输入embeddin
 $k_s=\max(1,\min(n_s,\lceil n_s(1-r)\rceil))$。
 默认 $r=0.25$表示删除比例，实际数量还受逐span取整影响；默认视觉行不足16时跳过。独立额度避免一幅图/帧块挤占其他span的全部预算。（`visualTokenPruner.cpp:selectForSlot`。）
 
-每span按embedding L1范数选最多4个image pivots，整请求另选最多4个text pivots供各span共用。Image pivots先占视觉额度；之后按固定pivot顺序，从尚未选择的span内候选中补入cosine最小者，每次分配剩余额度的一部分。新选token不会成为新pivot；这是一套固定参照下缩小候选池的贪心，不是动态更新代表集合的最远点算法。（`dartPruner.cpp:selectRetainedImageTokens/growSpanGreedily`。）
+默认每个span按embedding L1范数选最多4个image pivots，整请求另选最多4个text pivots供各span共用；两类pivot数量均可配置。Image pivots先占视觉额度；之后按固定pivot顺序，从尚未选择的span内候选中补入cosine最小者，每次分配剩余额度的一部分。新选token不会成为新pivot；这是一套固定参照下缩小候选池的贪心，不是动态更新代表集合的最远点算法。（`dartPruner.cpp:selectRetainedImageTokens/growSpanGreedily`。）
 
 CUDA先算行L1/L2与pivot点积，FP16输入、FP32累加；norms/dots拷回主机并同步后，CPU完成精确选择。最多64个pivot rows一批，主导点积工作随pivot数、序列长和hidden宽度增加。无需attention scores仍有设备计算、传输、同步和host选择成本，不能把“training-free”读成没有运行开销。
 

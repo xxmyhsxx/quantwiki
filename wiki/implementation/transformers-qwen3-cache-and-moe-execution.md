@@ -8,7 +8,7 @@ tags:
   - moe
 sources:
   - raw/repositories/2026-09-21/transformers
-updated: 2026-10-14
+updated: 2026-10-24
 ---
 
 # transformers Qwen3：Q/K 归一化、动态缓存与专家路由
@@ -86,7 +86,7 @@ MoE 另在 `output_router_logits=True` 时计算平衡辅助项；同时有 labe
 
 ## 6. 模型配置与聊天模板的来源
 
-`Qwen3Config()` 默认 32 层、Q/KV heads 32/32；`Qwen3MoeConfig()` 默认 24 层、$D=2048$，示例注释仍使用 15B-A2B 名称。这些是代码构造默认值，[Qwen3 报告](../fundamentals/model/transformer-autoregressive-inference.md#2.2%20Qwen3%E7%A8%A0%E5%AF%86%E7%BB%93%E6%9E%84%E4%B8%8E%E6%8A%A5%E5%91%8A%E9%85%8D%E7%BD%AE)的 30B-A3B/235B-A22B 表是另一份模型配置证据；没有归档实际 checkpoint config 时，两者不能相互补填。
+`Qwen3Config()` 默认 32 层、Q/KV heads 32/32；`Qwen3MoeConfig()` 默认 24 层、$D=2048$，示例注释仍使用 15B-A2B 名称。这些是代码构造默认值，[Qwen3 报告](../fundamentals/model/transformer-autoregressive-inference.md#6.2%20Qwen3%E7%A8%A0%E5%AF%86%E7%BB%93%E6%9E%84%E4%B8%8E%E6%8A%A5%E5%91%8A%E9%85%8D%E7%BD%AE)的 30B-A3B/235B-A22B 表是另一份模型配置证据；没有归档实际 checkpoint config 时，两者不能相互补填。
 
 聊天角色、思考标记和 `enable_thinking` 等模板参数不在这两个模型前向内产生。通用 tokenizer 从显式模板或 `tokenizer.chat_template` 取得模板，将额外 kwargs 交给模板渲染；没有模板时会报错。本归档未核实际发布模板，不能仅凭通用接口证明 `/think`、`/no_think` 或关闭思考后的输出前缀。模式机制另见 [模式控制与蒸馏](../fundamentals/model/reasoning-post-training-and-distillation.md)。
 

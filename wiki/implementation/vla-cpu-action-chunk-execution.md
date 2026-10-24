@@ -9,7 +9,7 @@ tags:
 sources:
   - raw/papers/2026-09-28/vla-simd
   - raw/repositories/2026-09-28/vla-simd
-updated: 2026-10-15
+updated: 2026-10-24
 ---
 
 # VLA的CPU动作块执行：供给窗口、指令缓存与W8A8
@@ -36,7 +36,7 @@ $d=\lceil f_cT_q\rceil$个控制步。策略预测 $N$步，但可执行窗口�
 
 IMPACT有三个计算寿命：权重按进程加载/pack；指令不变时复用语言结果；每次query重新处理图像和状态。
 
-指令改变时，T5-small编码最多32个有效文本token。投影后的512宽文本向量进入后续encoder；非padding隐状态的均值还生成各ResNet stage的FiLM系数
+指令改变时，T5-small编码最多32个有效文本token。投影后的512宽文本向量进入后续encoder；非padding隐状态的均值还生成各ResNet stage的通道缩放与平移系数（FiLM）
 $[\gamma_i;\beta_i]=G_i\bar e+b_i$。
 两者按指令缓存。每次query仍对当前两幅RGB归一化、重新跑共享ResNet-18，在stage残差相加和ReLU之后施加
 $F_i\leftarrow(1+\gamma_i)\odot F_i+\beta_i$。
@@ -46,7 +46,7 @@ $F_i\leftarrow(1+\gamma_i)\odot F_i+\beta_i$。
 
 SO-101用两幅480×640图，产生600视觉token、六维动作；LIBERO用两幅256×256图，产生128视觉token、八维state与七维动作。相机顺序、训练normalizer和配置要匹配，不能只凭同为IMPACT互换输入。
 
-训练沿ACT的CVAE：额外编码器从示范动作、状态和指令产生32维latent分布，以L1动作重构加权重10的KL先验惩罚训练；这条训练编码分支与推理 $z=0$分开。论文记每query策略60M参数，冻结文本编码器另35.3M；缓存减少重复计算，没有删除后者的权重或初始化成本。
+训练沿用ACT的条件变分自编码器（CVAE）：额外编码器从示范动作、状态和指令产生32维latent分布，以L1动作重构加权重10的KL先验惩罚训练；这条训练编码分支与推理 $z=0$分开。论文记每query策略60M参数，冻结文本编码器另35.3M；缓存减少重复计算，没有删除后者的权重或初始化成本。
 
 ## 3. 导出、加载打包与查询量化各做什么
 
@@ -64,7 +64,7 @@ SO-101用两幅480×640图，产生600视觉token、六维动作；LIBERO用两�
 
 `policy_server.py`按checkpoint相机顺序适配HWC uint8帧与float32状态，C API返回 `[chunk,action_dim]` float32动作。RPC等待队列容量为1，旧等待观测被替换；返回动作按双方约定窗口截取，时间戳锚定观测时刻，再逐步加控制间隔。外部LeRobot客户端消费这些动作；当前静态服务器主线不能替代客户端怎样丢弃过期动作的运行证明。
 
-作者在30Hz、被动散热Pi5连续90秒后，报告IMPACT浮点33.5 actions/s、INT8 81.2 actions/s，分别满足前述C1/C2名义预算。查询计时含预处理到动作反归一化，排除相机捕获、传输和episode初始化。四CPU量化对照也有反例：Pi5 IMPACT约2.39×，M4的Octo/SmolVLA则为0.66×/0.71×；IMPACT在M4只量卷积比全量化更快。（论文§VI、TableII/IV。）
+作者在30Hz、被动散热Pi5连续90秒后，报告IMPACT浮点33.5 actions/s、INT8 81.2 actions/s，分别满足前述“到达后从块首执行”的名义供给预算和“按原观测时刻对齐”的更严格预算。查询计时含预处理到动作反归一化，排除相机捕获、传输和episode初始化。四CPU量化对照也有反例：Pi5 IMPACT约2.39×，M4的Octo/SmolVLA则为0.66×/0.71×；IMPACT在M4只量卷积比全量化更快。（论文§VI、TableII/IV。）
 
 数值parity、模拟任务和机器人试验各有不同范围：FP32少量观测的参考对照不验证INT8等价；LIBERO 76.4%是GPU host的独立任务评估；SO-101每行20次且IMPACT合并CPU/GPU服务器，不据小样本接近宣称INT8成功率相同。CPU动作供给、完整服务往返与闭环质量分别评价。
 

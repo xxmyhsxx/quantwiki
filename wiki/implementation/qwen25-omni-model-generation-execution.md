@@ -8,7 +8,7 @@ tags:
   - deployment
 sources:
   - raw/repositories/2026-09-21/transformers
-updated: 2026-10-14
+updated: 2026-10-24
 ---
 
 # Qwen2.5-Omni模型执行：音画输入、Talker状态与完整波形返回
@@ -51,13 +51,13 @@ Thinker的`get_rope_index`再根据这些标记和网格产生`position_ids[3,B,
 
 音频编码首先去掉padding：`get_audio_features`依照`feature_attention_mask`将有效帧拼成`[C_m,\sum_i L_i]`，再交给音频塔。塔按`2*n_window`个mel帧分块；构造默认`n_window=100`，即200帧。每块经过两层Conv1d、位置表示和块内双向attention，之后按原音频长度重新组合，逐条平均池化、归一化并投影到Thinker宽度$D_T$，形成`[\sum_i N_i^{audio},D_T]`。块内编码和后续语言层的因果attention是不同可见范围。（`Qwen2_5OmniAudioEncoder.forward`、`padded_and_mask_function`。）
 
-`get_audio_features`有一项实际接口边界：没有`feature_attention_mask`时，`else`会把传入的`audio_feature_lengths`清为`None`，随后仍尝试对mask求和。因而该固定路径不能用“只传lengths”代替mask；正常processor提供的mask需保留。音频输出行数另与缩减后的长度总和核对。（`modeling_qwen2_5_omni.py:1766–1805`。）
-
 Thinker先取得文字embedding`[B,S,D_T]`。当`input_ids`存在且长度不为1时，forward进入模态注入分支，将音频、图像和视频特征转为该embedding的设备与dtype，按对应token ID的mask写入各占位。语言序列长度保持$S$，替换的是占位位置上的向量；这些连续特征不是Talker输出的离散code。该prefill判断依赖输入长度，不能视为对所有自定义调用都适用的阶段检测。（`Qwen2_5OmniThinkerForConditionalGeneration.forward`。）
 
 共享语言decoder按配置进行因果attention。Q/K应用三轴RoPE，V不旋转；KV按key/value head数保存，attention前用当前K/V更新各层cache。`use_cache=True`且未传cache的普通路径创建`DynamicCache`。prefill根据多模态最大位置计算`rope_deltas`，并扣除左padding数量；decode用`cache_position[0]+rope_deltas`延续位置，使缓存序列长度与RoPE坐标的差异得到保留。生成准备函数在首轮后清空图像和视频pixel输入；音频参数可继续传递，但长度为1的forward不重复执行模态注入。（`Qwen2_5OmniThinkerTextModel.forward`、`Qwen2_5OmniAttention.forward`及Thinker的`prepare_inputs_for_generation`。）
 
 这里的cache保存语言层已经计算的K/V，并不保存原始mel或视频，也不是Talker的cache；其基本作用见[自回归推理](../fundamentals/model/transformer-autoregressive-inference.md)。选中attention接口不证明相应设备kernel已经运行。
+
+`get_audio_features`有一项实际接口边界：没有`feature_attention_mask`时，`else`会把传入的`audio_feature_lengths`清为`None`，随后仍尝试对mask求和。因而该固定路径不能用“只传lengths”代替mask；正常processor提供的mask需保留。音频输出行数另与缩减后的长度总和核对。（`modeling_qwen2_5_omni.py:1766–1805`。）
 
 ## 4. Talker逐code消费已生成的回答表示
 

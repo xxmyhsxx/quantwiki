@@ -8,12 +8,14 @@ tags:
   - model-export
 sources:
   - raw/repositories/2026-09-21/qslaw
-updated: 2026-10-12
+updated: 2026-10-24
 ---
 
 # QSLAW 的尺度参数、混合数据与浮点恢复路径
 
-本页核固定264dfb081c210a8bab6a3fb5707d827ade7b6802的LLaVA/Vicuna uniform、group128、lwc初始化路径：脚本→分层替换→尺度前向/训练对象→混合Dataset→保存/后续适配。方法与原实验见[QSLAW](../methods/qslaw.md)。int_llama_layer只核必要Linear构造，builder只核LoRA基座加载/OmniQuant入口，train只核所选参数、Dataset及主训练/保存调用；未全面核attention、tokenizer/图像预处理、所有模型/数据/依赖版本、NF4或bnb分支，未执行作者函数、训练、模型或GPU。
+这条 QSLAW 实现路径先用 OmniQuant 初始化每组权重的基础量化网格，再固定网格，训练影响舍入结果的组尺度和视觉 projector。尺度训练期间，每次前向都重新模拟量化；保存的尺度供后续阶段恢复浮点权重，再交给普通 Linear 和 LoRA 使用。产物中哪些参数被保存、下一阶段怎样加载，决定这条适配流程能否接续。方法与原实验见[QSLAW](../methods/qslaw.md)。
+
+本页核固定 commit `264dfb081c210a8bab6a3fb5707d827ade7b6802` 的 LLaVA/Vicuna uniform、group128、lwc 初始化路径。`int_llama_layer` 只核必要 Linear 构造，`builder` 只核 LoRA 基座加载/OmniQuant 入口，`train` 只核所选参数、Dataset 及主训练/保存调用；未全面核 attention、tokenizer/图像预处理、所有模型/数据/依赖版本、NF4 或 bnb 分支，未执行作者函数、训练、模型或 GPU。
 
 ## 1. 从哪个入口开始
 

@@ -3,6 +3,14 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-24 · 第43–52批内容审核与独立表达复核
+
+- 完成清单内44页的内容审核、必要修订及独立表达复核，累计01–52批203/213页；53–54批10页仍未审核。先按固定版本查核心机制、公式、代表数字和所选代码，再交换三个子代理的负责范围逐页审读。两轮合计改善25页正文，另同步范围内1页及范围外1页入链，18页保留原文。
+- [自回归基础](fundamentals/model/transformer-autoregressive-inference.md)先接通前向、生成与缓存；后训练、VLMQ、Q-VLM、MASQuant和CoRePrune先交代整体流程，再展开推导与证据；QSLAW说明尺度产物怎样交给后续浮点路径。补齐动作、语音与视觉页面的变量和指标，拆开采样分支，将attention权重之和与任务质量分清，修正直译和悬空指代。
+- [VLMQ](methods/vlmq.md)补无分组INT3的L2梯度例外；[DART接入](implementation/visual-token-pruning-runtime-integration.md)明确两类pivot数量可配置；[MWOP](methods/mwop.md)明确保留FLOPs及恢复混合数据的公开边界；[OnPTQ](methods/onptq.md)补2TV与半跨度的证明步骤；[RAMP](methods/ramp.md)补所测x86配置延迟退化。READING同步VLMQ、MWOP和RAMP的相应范围。
+- 独立表达轮阅读全文44页、修改22页，全部改稿全文复读；主代理检查全部差异及必要上下文。两项复核报告的主线概括被退回纠正，另由第三位读者全文验收相关5页，确认DQ与RAMP正文不需随错误概括改写。移段保留独有公式、条件与反例，标题入链同步。
+- 未运行模型、训练、上游程序、GPU或性能实验，未修改raw；固定版本核验不代表重核全部表格或完整仓库。原有作者实现、统计、后端与运行缺口继续保留。47个Wiki文件、1,509处本地链接与静态锚点检查通过，差异空白检查通过；详细逐批范围见项目根目录 `REVIEW.md`。
+
 ## 2026-10-24 · DeepInfer BF16 shared down后端与cuBLASLt契约
 
 - 新增[BF16 shared down后端](implementation/deepinfer-bf16-shared-down-backends.md)，核DeepGEMM自身deterministic、全SM预算与简单epilogue的库尝试条件，补分段shared预留SM与worker初始化的影响；区分有shared未融合的保留入口与当前默认构造。

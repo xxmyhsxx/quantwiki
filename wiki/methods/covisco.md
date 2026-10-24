@@ -9,18 +9,18 @@ tags:
 sources:
   - raw/papers/2026-10-05/covisco
   - raw/repositories/2026-10-05/covisco
-updated: 2026-10-15
+updated: 2026-10-24
 ---
 
 # CoVisco：原生摘要token、分段通信与两层视觉选择
 
-CoVisco在视觉encoder训练时加入可学习abstract tokens，让短摘要接口直接承接监督；编码后的patch流仍保留，需要细节时由selector补入语言输入。视频还可在进入encoder前按codec分数选patch。两层选择分别控制视觉计算和LLM序列，不能合成一个“token压缩率”。
+CoVisco在视觉编码器中加入可学习的摘要token（abstract tokens），通过训练让它们汇集图像或视频信息，作为较短的语言模型输入。编码器仍保留局部patch特征，需要细节时，选择器（selector）再从中补选一部分送入语言模型。视频还可在进入编码器前，按视频码流中的运动与残差信息预选patch。这两次选择分别控制视觉编码计算量和LLM序列长度，不能合成一个“token压缩率”。
 
-本页依据CoVisco v1与作者代码 `604cd70d53afc39506682d423c07604a38d37b40`的codec接口、视觉encoder、selector和LLM接入。代码中的query tokens是视觉摘要学参，不是用户提问。未运行训练/评测；视觉token、输入长度和位置基础见[公共VLM页](../fundamentals/model/vision-language-model-tokens-and-quantization.md)。
+本页依据CoVisco v1与作者代码 `604cd70d53afc39506682d423c07604a38d37b40`的codec接口、视觉encoder、selector和LLM接入。代码中的query tokens是可学习的视觉摘要向量，不是用户提问。未运行训练/评测；视觉token、输入长度和位置基础见[公共VLM页](../fundamentals/model/vision-language-model-tokens-and-quantization.md)。
 
 ## 1. abstract负责短接口，patch保留局部证据
 
-视频分成 $S$段，每段有 $m$个可见patch，加入共享的 $Q=100$个abstract参数，形成 $S\times(m+Q)\times d$输入。各段扩展同一组学参，不是每段保存独立参数；图像取 $S=1$。ViT-L有24层、宽1024，交替执行：
+视频分成 $S$段，每段有 $m$个可见patch，加入共享的 $Q=100$个可学习摘要向量，形成 $S\times(m+Q)\times d$输入。各段使用同一组摘要参数，不是每段保存独立参数；图像取 $S=1$。ViT-L有24层、宽1024，交替执行：
 
 | 层模式 | 每段query可见的KV | 信息怎样流动 |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ encoder输出后，默认两层selector依次做段内patch self-attention、pat
 
 因此不能给任意现成ViT直接加100个未训练token，就期待同样摘要能力。（§3.5–3.7。）
 
-hard top-K索引不可微，训练时将选中的原patch乘连续score，使打分器经选中特征获得梯度；它也改变前向幅值，不是只改反向。SFT代码在no_grad或selector冻结时关闭这条gate，还有MMR去重、首帧限制等可选路径；不能把两个同名selector副本或所有配置视为论文简单top-K。（`_token_selector_src.py:forward`。）
+top-K输出的是离散索引，无法通过索引选择直接求梯度。训练时，选中的原patch向量还会乘连续score，让损失能通过这个乘法更新打分器；它也改变前向幅值，不是只改反向。SFT代码在no_grad或selector冻结时关闭这条gate，还有MMR去重、首帧限制等可选路径；不能把两个同名selector副本或所有配置视为论文简单top-K。（`_token_selector_src.py:forward`。）
 
 hard K按当前ratio计算，固定SFT代码的soft sparsity目标却写死为40% patch数；它不是每个ratio上都精确匹配K的约束。报告预算时以实际输出K为准，soft正则与hard计数分列。（`llava_covisco.py:forward`。）
 

@@ -8,7 +8,7 @@ tags:
   - autoregressive-generation
 sources:
   - raw/papers/2026-10-05/onptq
-updated: 2026-10-07
+updated: 2026-10-24
 ---
 
 # OnPTQ：量化策略轨迹、决策风险与未来分支校准
@@ -23,7 +23,7 @@ OnPTQ 把自回归多模态 PTQ 看成一个闭环：量化模型改变 token �
 
 $$s_t=(I,x,y_{<t}),\qquad y_t\sim\pi_{Q_\theta}(\cdot\mid s_t).$$
 
-静态校准在固定的 $d_{static}$ 下优化重构误差，部署却访问随 θ 变化的 $d_{Q_\theta}$。即使 image/instruction 样本不变，某一步选了不同 token，后续 hidden states 与条件输出都可能变化。dynamic per-token 激活量化只改变网格如何估计，并没有解决校准前缀的覆盖问题。（§3、式 (1)–(2)。）
+记固定校准状态的分布为 $d_{static}$，当前量化模型生成状态的分布为 $d_{Q_\theta}$。静态校准在前者上优化重构误差，部署却访问随 θ 变化的后者。即使 image/instruction 样本不变，某一步选了不同 token，后续 hidden states 与条件输出都可能变化。dynamic per-token 激活量化只改变网格如何估计，并没有解决校准前缀的覆盖问题。（§3、式 (1)–(2)。）
 
 OnPTQ 每轮使用当前 Q 的轨迹，并让 D/Q 在**同一个量化前缀**上比较。不能先分别运行两条自由生成轨迹，再把第 t 步的不同状态当成同一局部量化误差。[Decision Flips 的同前缀分析](../theory/quantization-ranking-stability.md#8.%20%E8%AF%AD%E8%A8%80%E6%A8%A1%E5%9E%8B%E7%9A%84%E5%88%86%E5%B8%83%E8%B7%9D%E7%A6%BB%E6%80%8E%E6%A0%B7%E5%8F%98%E6%88%90%20token%20%E7%BF%BB%E8%BD%AC)主要使用浮点或自然文本参考；这里选择的是当前量化策略访问的状态。
 
@@ -107,7 +107,7 @@ Huber 对 $|u|\le1$ 使用 $u^2/2$，否则使用 $|u|-1/2$。pair 损失同时�
 
 ## 6. Decision–Consequence 理论解释了结构，没有认证风险分数
 
-固定共同状态 s、共同未来 continuation policy μ 以及有界效用 G，令 $V_\mu(s,a)$ 是先取 a、后续用 μ 时的期望效用。只改变当前一步的动作分布，得到 hybrid return $J_{M\to\mu}(s)=\sum_a\pi_M(a\mid s)V_\mu(s,a)$。定理 1 为
+固定共同状态 s、共同未来 continuation policy μ 以及有界效用 G，令 $V_\mu(s,a)$ 是先取 a、后续用 μ 时的期望效用。只改变当前一步的动作分布，得到 hybrid return $J_{M\to\mu}(s)=\sum_a\pi_M(a\mid s)V_\mu(s,a)$。用总变差距离 $\operatorname{TV}$ 衡量两个当前动作分布的差异，定理 1 为
 
 $$
 |J_{Q\to\mu}(s)-J_{D\to\mu}(s)|
@@ -115,7 +115,7 @@ $$
 \left(\max_aV_\mu(s,a)-\min_aV_\mu(s,a)\right).
 $$
 
-证明利用两边概率差的总和为零，先把 V 减去最大最小值的中点，再以 TV×半跨度界住各项。只有两个动作时，pair-normalized 概率差乘两动作的未来价值差就是精确分解。softmax pair margin 是这两个动作归一化后的 log odds，所以 e 可以表示参考动作概率向竞争者转移的方向。（§4.4、附录 B。）
+证明利用两边概率差的总和为零，先把 V 减去最大最小值的中点，使每个中心化值的绝对值不超过半跨度。再用三角不等式求和：概率差的绝对值之和为 $2\operatorname{TV}(\pi_Q,\pi_D)$，与半跨度相乘，才得到上式的“TV×完整跨度”。只有两个动作时，pair-normalized 概率差乘两动作的未来价值差就是精确分解。softmax pair margin 是这两个动作归一化后的 log odds，所以 e 可以表示参考动作概率向竞争者转移的方向。（§4.4、附录 B。）
 
 这个界对共同 μ 下的单步策略差成立，不是 D/Q 分别自由生成完整轨迹时的累计任务损害界。实际 r 用 e/j 代理 TV，用短分支的 dense-policy JS 代理价值跨度；它们单位、范围和目的不同，不能把 r 当作定理右侧的严格上界。默认 greedy 校准与真实任务正确率也没有因该期望界就获得保证。
 

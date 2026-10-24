@@ -8,7 +8,7 @@ tags:
   - optimization
 sources:
   - raw/papers/2026-10-03/mwop
-updated: 2026-10-15
+updated: 2026-10-24
 ---
 
 # MWOP：按模态剪注意力路径与FFN执行宽度
@@ -29,7 +29,7 @@ MWOP保留视觉/文字token集合，减少每个位置实际执行的attention�
 
 仅在视觉先于用户文字且使用因果mask的简化序列中，视觉query不能读取未来用户文字，第四块VT为零。System及视觉之前的文字仍须按实际序列处理。这里T2V按query/KV标签命名，不能反过来解释为视觉query读文字。
 
-每个层—头—路径是独立选择单元：一颗头的VV可删除，TV/TT仍保留。稀疏执行跳过被删的QK与AV乘法，但仍保留Q/K/V/O投影、GQA映射和KV cache宽度；不能按删路径比例计算权重或缓存节省。（§3、附录D.5。）
+每个层—头—路径是独立选择单元：一个头的VV可删除，TV/TT仍保留。稀疏执行跳过被删的QK与AV乘法，但仍保留Q/K/V/O投影、GQA映射和KV cache宽度；不能按删路径比例计算权重或缓存节省。（§3、附录D.5。）
 
 ## 2. Taylor代理衡量贡献门控，不包含重归一化
 
@@ -41,7 +41,7 @@ $$S_{\ell,h,b}=
 \nabla_{O_{\ell,h}(x)}\mathcal L_x\right\rangle\right|}
 {|\mathcal Q_b(x)|}.$$
 
-内积先跨query/维度求和，再取绝对值，最后按样本平均；它不是逐元素绝对梯度均值。该分析单独去掉某块加法贡献，保留权重不重归一化。
+其中 $\mathcal D_{\mathrm{cal}}$ 是校准样本集，$\mathcal Q_b(x)$ 是样本 $x$ 中参与路径 $b$ 的query位置集合。内积先跨query/维度求和，再取绝对值，并除以该路径的query数，最后按样本平均；它不是逐元素绝对梯度均值。该分析单独去掉某块加法贡献，保留权重不重归一化。
 
 实际推理却在**softmax前**屏蔽被删路径，保留因果key集合 $\mathcal A(i)$后计算
 
@@ -57,7 +57,7 @@ $$o_i=\frac{\sum_{j\in\mathcal A(i)}e^{s_{ij}}v_j}
 $$\widehat{\mathrm{FFN}}_\mu(x)=
 \Phi_{\mathcal I_\mu}(x)\,W_{\mathrm{out}}[\mathcal I_\mu,:].$$
 
-共享权重不要求 $\mathcal I_V=\mathcal I_T$。FFN评分对本模态token的中间激活×答案loss梯度先求和、取绝对值，再跨样本平均。Attention剪后会改变FFN输入，所以固定attention mask后要重算两模态分数。
+这里 $\Phi_{\mathcal I_\mu}(x)$ 是gate/up投影及门控非线性产生的中间激活，只包含保留集合中的通道；$W_{\mathrm{out}}$ 将这些通道投影回原hidden宽度。共享权重不要求 $\mathcal I_V=\mathcal I_T$。FFN评分对本模态token的中间激活×答案loss梯度先求和、取绝对值，再跨样本平均。Attention剪后会改变FFN输入，所以固定attention mask后要重算两模态分数。
 
 实际主配置让视觉位置使用compact子权重，文字位置使用完整FFN；空视觉通道集意味着零FFN更新，残差和token仍在。完整文字权重与compact视觉权重同时保存还会增加存储。LLaVA配置“50%视觉剪枝”是跨层全局执行预算，并非每层都减半；文字通道全保留。（§5、附录B.1、D.2/D.5。）
 
@@ -65,13 +65,13 @@ $$\widehat{\mathrm{FFN}}_\mu(x)=
 
 流程顺序为VV→TV→TT→视觉FFN→文字FFN。Attention先在初始模型 $M_0$评分；各阶段用0、0.1…1比例网格在1000样本selection set作无训练筛选，再为候选执行恢复。进入FFN阶段时，在 $M_0$上施加已选attention mask，重算两模态通道分数一次。
 
-跨阶段保留的是累计mask；每个候选都从 $M_0+$当前mask独立恢复一epoch，不继承上一阶段LoRA权重。LLaVA恢复数据282,293条，训练projector与LoRA（$r=128,\alpha=256$），视觉encoder和基础语言权重冻结。完整benchmark也参与anchor及最终点选择，因此这些报告不是完全留出的单次测试。（附录D.3、Algorithm1、D.6–D.7。）
+跨阶段保留的是累计mask；每个候选都从 $M_0+$当前mask独立恢复一epoch，不继承上一阶段LoRA权重。LLaVA恢复数据共282,293条，这份具体混合数据在论文发布时尚未公开；恢复时训练projector与LoRA（$r=128,\alpha=256$），视觉encoder和基础语言权重冻结。完整benchmark也参与anchor及最终点选择，因此这些报告不是完全留出的单次测试。（附录D.3、Algorithm1、D.6–D.7。）
 
 “All Tasks” attention校准为四任务类各256样本，按 $r(u)=\min_c r_c(u)$合排名（1为最重要），保护任一类需要的单元；它与单类256样本的预算不同。FFN评分准则对照另用跨任务平均排名，不能把所有排名实验都概括为同一个min-rank操作。（附录A.5/B.1。）
 
 ## 5. 任务保留率与decoder prefill速度各有分母
 
-LLaVA-OneVision-7B的单独MWOP配置，作者报告56.8%理论decoder FLOPs、99.7% ATR及237.0→152.1ms prefill；Qwen2.5-VL-7B为67.4%、99.5%及49.8→38.8ms。ATR先对每benchmark分数除以恢复后dense参考，再在四任务类内/类间等权归约；99.7%不是样本答对率，主表参考也不同于训练前分析。（§6、Table3–5、附录C/D。）
+LLaVA-OneVision-7B的单独MWOP配置，作者报告保留56.8%的理论decoder FLOPs、99.7% ATR及237.0→152.1ms prefill；Qwen2.5-VL-7B为67.4%、99.5%及49.8→38.8ms。ATR先对每benchmark分数除以恢复后dense参考，再在四任务类内/类间等权归约；99.7%不是样本答对率，主表参考也不同于训练前分析。（§6、Table3–5、附录C/D。）
 
 速度实验为A100-SXM4-40GB、batch1 BF16 decoder prefill，匹配长度的synthetic embedding-table输入，dense用FlashAttention-2。编译、权重pack、调优与Graph捕获在计时前完成，CUDA Events测重放；五个window均值再取中位。视觉encoder、生成decode与在线token选择不在该时间内，单独attention/FFN计时之和也不自动等于独立测得的total。
 

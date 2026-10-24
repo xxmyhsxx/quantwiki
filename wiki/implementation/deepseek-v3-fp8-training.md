@@ -16,7 +16,7 @@ updated: 2026-10-14
 
 DeepSeek-V3报告v2把FP8用于训练的多数核心GEMM，并压缩反向缓存和MoE通信。训练输入不仅是激活与权重，还包含上游梯度；输出既有本层结果，也有输入/权重梯度，最终由高精度主权重和优化器更新。理解这套配方需要分别追踪乘法输入、局部累加、跨组恢复、缓存、通信及长期状态，不能用“FP8训练”代替全部张量的精度说明。
 
-本页依据§2–3的架构/训练基础设施、§3.3完整FP8节和附录B，定向核超参、MTP消融与推测报告。只核论文及必要原图，没有匹配HAI-LLM/PTX实现或训练/设备运行。基础[FP8与尺度](../fundamentals/numeric-formats/fp8-and-mx-data-formats.md)、[MoE路由](../fundamentals/model/mixture-of-experts-and-routing.md)和[MTP训练目标](../fundamentals/model/transformer-autoregressive-inference.md#3.1%20MTP%E7%9A%84%E9%A2%9D%E5%A4%96%E8%AE%AD%E7%BB%83%E7%9B%AE%E6%A0%87%E4%B8%8E%E6%8E%A8%E7%90%86%E7%94%A8%E9%80%94)由对应页承接。
+本页依据§2–3的架构/训练基础设施、§3.3完整FP8节和附录B，定向核超参、MTP消融与推测报告。只核论文及必要原图，没有匹配HAI-LLM/PTX实现或训练/设备运行。基础[FP8与尺度](../fundamentals/numeric-formats/fp8-and-mx-data-formats.md)、[MoE路由](../fundamentals/model/mixture-of-experts-and-routing.md)和[MTP训练目标](../fundamentals/model/transformer-autoregressive-inference.md#8.1%20MTP%E7%9A%84%E9%A2%9D%E5%A4%96%E8%AE%AD%E7%BB%83%E7%9B%AE%E6%A0%87%E4%B8%8E%E6%8E%A8%E7%90%86%E7%94%A8%E9%80%94)由对应页承接。
 
 ## 1. 三个GEMM分别产生输出、输入梯度和权重梯度
 

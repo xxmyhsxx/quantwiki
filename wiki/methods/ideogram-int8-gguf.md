@@ -10,7 +10,7 @@ tags:
 sources:
   - raw/papers/2026-09-21/int8-gg
   - raw/repositories/2026-09-21/llama-cpp
-updated: 2026-10-12
+updated: 2026-10-24
 ---
 
 # Ideogram 4.0 的 INT8/GGUF PTQ：层保护与生成评测协议
@@ -34,19 +34,19 @@ D=\operatorname{diag}(\lambda_j),\quad X'=XD^{-1},\quad W'=WD.$$
 
 对非零有限 $\lambda_j$，未量化时 $X'(W')^\top=XW^\top$；量化后通过改变输入/权重范围改善网格利用。动态激活网格再从当前token计算范围，处理每步实际变化。这个配方有128条离线校准prompt，不属于“完全免校准”；动态激活尺度和离线通道缩放也不能混成同一参数。零范围保护、具体舍入/饱和及尺度字节格式，论文未充分展开，不能补写成作者实现已验证。（§3；一般机制见[对角缩放](../theory/diagonal-scaling-equivalent-transform.md)。）
 
-作者在conditional DiT的linear上记录各去噪步的max-abs、标准差与峰度，早/晚半程fragility排序的Spearman为0.930。FFN down-projection占主要脆弱位置；top-N集合还含少数边界/embedding层。论文选择N=17，以211层为分母约8.06%，保护层保持BF16并取消激活量化，报告约1.5GB额外成本。因此W8A8是主体配方，不能理解成所有linear、组件与中间张量均为8 bit。两分支完整保护名单和映射未公开展开。
+作者在conditional DiT的linear上记录各去噪步的max-abs、标准差与峰度，早/晚半程的层脆弱性（fragility）排序的Spearman为0.930。FFN down-projection占主要脆弱位置；top-N集合还含少数边界/embedding层。论文选择N=17，以211层为分母约8.06%，保护层保持BF16并取消激活量化，报告约1.5GB额外成本。因此W8A8是主体配方，不能理解成所有linear、组件与中间张量均为8 bit。两分支完整保护名单和映射未公开展开。
 
 选择机制也不同于[FlexQ](flexq.md)固定保留down输入A8、[Atom](atom.md)保留少量原通道INT8，或[CentriQ](centriq.md)移除逐token均值再回注；它们分别保护模块、指定输入精度、坐标和输入相关旁路，没有共同协议时不能合成性能排名。
 
 ## 3. 保护消融与最终质量表使用不同提示
 
-§5报告naive W8A8失效、SmoothQuant和保护各能恢复主要差距，保护贡献约78–92%，两者作用非简单相加；N=17达到作者目标，N=8明显退化。但这套2×2消融、保护数量选择与激活profiling使用raw自然语言prompt，未在最终JSON电池上重做。
+§5报告naive W8A8失效、SmoothQuant和保护各能恢复主要差距，保护贡献约78–92%，两者作用非简单相加；N=17达到作者目标，N=8明显退化。但这套2×2消融、保护数量选择与激活profiling使用raw自然语言prompt，未在最终JSON评测集上重做。
 
 所以它支持raw-prompt阶段的归因；最终表1–3只验证完整保护配方在JSON协议下的表现。0.930的跨时间排序相关不是跨提示格式稳定性的证明。作者预期模块名单对格式稳健，是待验证判断，不能写成在JSON协议下已证明“保护贡献78–92%”。
 
 ## 4. JSON扩写属于评测输入
 
-三套PartiPrompts派生集合分别为128条校准、200条无文字质量prompt和100条文字prompt；后者63条具有机器可检查OCR目标。作者用LLM按公开caption规范重建expander，再用CaptionVerifier检查，300条评测caption均通过。它不是原厂生产API。每种量化版本共享相同JSON caption、seed1000、48步、1024×1024与V4_QUALITY_48预设。
+三套PartiPrompts派生集合分别为128条校准、200条无文字质量prompt和100条文字prompt；后者63条具有机器可检查OCR目标。作者用LLM按公开caption规范实现提示扩写器（expander），把原提示扩成JSON描述，再用CaptionVerifier检查；300条评测描述均通过。它不是原厂生产API。每种量化版本共享相同JSON caption、seed1000、48步、1024×1024与V4_QUALITY_48预设。
 
 论文报告raw提示下OCR exact-match约为零，JSON下约54–57%。它说明该模型的输入协议影响文字能力能否被合理测量，不支持任意模型通过JSON包装都提高约55个百分点。扩写过程也可能增加细节；只有各版本共享同一扩写结果，量化对照才没有混入版本各自不同的输入。（§3–4、表4；公共解释见[生成质量与输入协议](../implementation/model-quality-evaluation.md#12.%20%E7%94%9F%E6%88%90%E8%B4%A8%E9%87%8F%E3%80%81%E4%BF%9D%E7%9C%9F%E5%BA%A6%E5%92%8C%E6%8F%90%E7%A4%BA%E5%8D%8F%E8%AE%AE%E6%80%8E%E6%A0%B7%E5%88%86%E5%BC%80%E8%AF%84%E6%B5%8B)。）
 
@@ -63,7 +63,7 @@ D=\operatorname{diag}(\lambda_j),\quad X'=XD^{-1},\quad W'=WD.$$
 
 表2按prompt配对、bootstrap10,000次计算95% CI，固定一个seed，未校正多重比较。INT8−FP8的CLIP为−0.005、CI [−0.146,+0.133]，Pick为−0.007、CI [−0.040,+0.027]；Q4_K−NF4两项CI也含零。它们表示此协议/样本未分辨出差异；没有预先声明等价界限，不能证明正式等价。表2并非所有区间含零：Q4_K−FP8的CLIP为+0.154 [0.014,0.298]、Pick为−0.055 [−0.093,−0.017]。作者关于“无实质分离”的解释，不能写成全指标统计上无差异。
 
-HPSv2的最大点估计差实际为0.0044，未给逐图CI。OCR NED：FP8/NF4/INT8/Q4_K为0.133/0.116/0.099/0.123；INT8−NF4的NED CI据正文含零，但没有刊出端点。CI只反映固定seed下prompt抽样变化，不覆盖跨seed、所有文字任务、别的judge或硬件变化。与已有[质量等价判据](../implementation/model-quality-evaluation.md#8.%20%E6%97%A0%E6%98%BE%E8%91%97%E5%B7%AE%E5%BC%82%E4%B8%8D%E7%AD%89%E4%BA%8E%E6%BB%A1%E8%B6%B3%E8%B4%A8%E9%87%8F%E7%AD%89%E4%BB%B7)保持同一边界。
+HPSv2的最大点估计差实际为0.0044，未给逐图CI。OCR的归一化编辑距离（NED）：FP8/NF4/INT8/Q4_K为0.133/0.116/0.099/0.123；INT8−NF4的NED CI据正文含零，但没有刊出端点。CI只反映固定seed下prompt抽样变化，不覆盖跨seed、所有文字任务、别的judge或硬件变化。与已有[质量等价判据](../implementation/model-quality-evaluation.md#8.%20%E6%97%A0%E6%98%BE%E8%91%97%E5%B7%AE%E5%BC%82%E4%B8%8D%E7%AD%89%E4%BA%8E%E6%BB%A1%E8%B6%B3%E8%B4%A8%E9%87%8F%E7%AD%89%E4%BB%B7)保持同一边界。
 
 ## 6. GGUF格式与作者编码器贡献需区分
 

@@ -8,12 +8,12 @@ tags:
   - training
 sources:
   - raw/papers/2026-09-21/qwen2-5-omni
-updated: 2026-10-14
+updated: 2026-10-24
 ---
 
 # 多模态感知与流式语音生成：时间对齐和Thinker-Talker
 
-图像、音频和文字进入共享语言层后，需要分别解决输入表示、时间关系与输出生成。Qwen2.5-Omni报告v1将理解/文字生成交给Thinker，将语音code生成交给Talker，再把code恢复为波形。本页解释这一报告的计算依赖与分块设计，不能由结构图推定某个`generate`接口已经按实时交错方式返回声音。
+图像、音频和文字进入共享语言层后，需要分别解决输入表示、时间关系与输出生成。Qwen2.5-Omni报告v1将理解/文字生成交给Thinker，将离散语音码（code）的生成交给Talker，再把code恢复为波形。本页解释这一报告的计算依赖与分块设计，不能由结构图推定某个`generate`接口已经按实时交错方式返回声音。
 
 图文token、merger与量化对象见[视觉token基础](vision-language-model-tokens-and-quantization.md)，自回归概率与KV见[Transformer基础](transformer-autoregressive-inference.md)。本页没有运行模型；组件敏感性和部署收益需按[TTS量化评测](../../implementation/tts-quantization-evaluation.md)的独立条件判断。
 
@@ -70,7 +70,7 @@ Thinker按词表概率采样文字，并将隐藏表示与已采样文字的embe
 
 预训练先固定Qwen2.5语言骨干，两个模态各先训练adapter、再训练编码器；第二阶段解冻全部参数，第三阶段加入长音频/视频并把此前8192长度扩为32768。训练长度不独立保证全部推理窗口，端到端结构也不表示每个阶段更新所有模块。Thinker后训练用ChatML多模态指令数据。（§3、§4.1–4.2。）
 
-Talker依次做语音续写next-token训练、偏好优化和speaker fine-tuning。首阶段包含文字监督与语音续写；偏好阶段用WER和标点停顿误差排序构造好/坏语音序列。将被优化策略记为$\pi_\theta$、reference记为$\pi_{\rm ref}$，原文DPO目标可改写为
+Talker依次做语音续写next-token训练、偏好优化和speaker fine-tuning。首阶段包含文字监督与语音续写；偏好阶段用词错误率（WER）和标点停顿误差排序，构造好/坏语音序列。将被优化策略记为$\pi_\theta$、reference记为$\pi_{\rm ref}$，原文DPO目标可改写为
 
 $$
 \Delta_\theta(x,y)=\log\frac{\pi_\theta(y\mid x)}{\pi_{\rm ref}(y\mid x)},\qquad
@@ -86,7 +86,7 @@ $x$是含请求/回答文字的输入条件，$y_w,y_l$是偏好与非偏好语�
 
 报告主要评测Omni-7B。因缺相应综合评测，X→Speech主要按“给定文字生成语音”的TTS方式检查，不能代表完整音画交互。SEED表9用WER测内容一致性、SIM测说话人相似度；ICL→偏好优化后，test-zh/en/hard WER（%）为1.70/2.72/7.97→1.42/2.33/6.54，SIM为0.752/0.632/0.747→0.754/0.641/0.752。两指标回答不同问题，这些是作者训练阶段结果，不是量化对照。（§5.2、表9。）
 
-表10的speaker B中文NMOS4.51与表列Human4.51相同，来自自建集的主观评分；表中未给完整样本、听者与区间，不能据同一个四舍五入均值证明统计等价或所有语言/交互达到人类水平。该表标RL的中文WER为1.30%，表9同标记为1.42%；配置差异未交代完整，保留两表范围而不拼成同一基线。（表9–10。）
+表10的speaker B中文自然度主观评分（NMOS）为4.51，与表列Human4.51相同，来自自建集；表中未给完整样本、听者与区间，不能据同一个四舍五入均值证明统计等价或所有语言/交互达到人类水平。该表标RL的中文WER为1.30%，表9同标记为1.42%；配置差异未交代完整，保留两表范围而不拼成同一基线。（表9–10。）
 
 “多模态模型更强”也需要任务条件：Omni-7B在表1MMLU-Pro为47.0，Qwen2.5-7B为56.3；Video-MME无字幕64.3低于VL-7B的65.1，有字幕72.4高于71.6；OmniBench平均56.13%不能掩盖Music52.83%低于video-SALMONN的56.60%。语音指令自建对照只转换约90%适合语音的文字问题，且基线模型/输入方式不同，不能当成逐样本音频与文字完全等价。（表1/4/7/8。）
 

@@ -21,7 +21,7 @@ sources:
   - raw/papers/2026-09-21/mbq
   - raw/papers/2026-09-21/vlmq
   - raw/repositories/2026-09-21/mbq
-updated: 2026-10-15
+updated: 2026-10-24
 ---
 
 # 视觉语言模型中的 token 与量化对象
@@ -165,7 +165,7 @@ T_{\rm total}=T_{\rm preprocess}+T_{\rm vision}+T_{\rm connector}
 +T_{\rm prefill}+\sum_{k=1}^{K}T_{{\rm decode},k}+T_{\rm other}.
 $$
 
-若未来引入端云协同，网络传输、排队和云端计算也需要单独计入；上述两篇论文没有提供这些成本的实测结论。只有语言线性层变快时，其余部分不会按同一倍数缩短。低位宽存储、反量化与 kernel 的关系见 [量化矩阵乘法的缩放与执行路径](../../implementation/quantized-matmul-scaling-execution.md)。
+若未来引入端云协同，网络传输、排队和云端计算也需要单独计入；MBQ 与 VLMQ 没有提供这些成本的实测结论。只有语言线性层变快时，其余部分不会按同一倍数缩短。低位宽存储、反量化与 kernel 的关系见 [量化矩阵乘法的缩放与执行路径](../../implementation/quantized-matmul-scaling-execution.md)。
 
 模型质量同样需要分任务检查。OCR、文档问答、一般图像描述和纯文本推理可能受不同误差影响；一个汇总平均分不能说明所有能力都保留。关于正负结果和可比条件，可继续阅读 [MBQ 与 VLMQ 的条件化比较](../../research/mbq-vlmq-comparison.md)。
 

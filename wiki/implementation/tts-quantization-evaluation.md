@@ -9,7 +9,7 @@ tags:
 sources:
   - raw/papers/2026-09-28/same-bit-width-different-outcomes
   - raw/repositories/2026-09-28/tts-ptq-map
-updated: 2026-10-14
+updated: 2026-10-24
 ---
 
 # TTS 量化评测：组件敏感性、质量判据与真实执行
@@ -22,9 +22,9 @@ updated: 2026-10-14
 
 ## 1. 比较单位是匹配基线的配置，不是模型名与位宽
 
-三个核心系统为 Supertonic V3（99M，flow matching＋vocoder，默认 NFE=8）、OmniVoice（0.6B，masked-diffusion LM＋token head＋codec，默认 NFE=32）和 Kokoro（82M，feedforward）。另有八个复查模型及程序固定后加入的 Chatterbox、VoxCPM 两个 held-out 模型。
+NFE 表示生成时的网络评估次数，用来记录采样计算预算。三个核心系统为 Supertonic V3（99M，flow matching＋vocoder，默认 NFE=8）、OmniVoice（0.6B，masked-diffusion LM＋token head＋codec，默认 NFE=32）和 Kokoro（82M，feedforward）。另有八个复查模型及程序固定后加入的 Chatterbox、VoxCPM 两个 held-out 模型。
 
-每个支持的语言使用固定 200 条 FLORES-200 devtest 句子和逐句种子；量化条件与同平台、同原生浮点精度、**同采样步数 NFE** 的原模型配对。不同系统原生精度包含 FP32、FP16、BF16，不能将所有比值统称为“相对 FP16”。校准用与评测不重叠的 64 条英文 dev 句子；OmniVoice 另用 64 条韩文。
+每个支持的语言使用固定 200 条 FLORES-200 devtest 句子和逐句种子；量化条件与同平台、同原生浮点精度、**同 NFE** 的原模型配对。不同系统原生精度包含 FP32、FP16、BF16，不能将所有比值统称为“相对 FP16”。校准用与评测不重叠的 64 条英文 dev 句子；OmniVoice 另用 64 条韩文。
 
 改变 NFE 会同时改变未量化模型质量和计算量。若所有量化条件都与默认步数的浮点结果比较，就会混入采样预算效应。论文 §4.3 的配对对照显示：更多步数可以减轻 WER 惩罚，却不一定缩小自然度代理差距；不能把增加步骤后的改善全部归因于量化误差被恢复。
 
@@ -43,7 +43,7 @@ $$q_{\max}=2^{b-1}-1,\quad s=\frac{\max|W|}{q_{\max}},\quad
 
 ## 3. 敏感组件不是固定的架构标签
 
-W4 per-channel 对 Supertonic 的 UTMOS 降低约 2.8，对 Kokoro 仅约 0.07。更细 group:128 明显改善若干模型，但不能自动恢复 Supertonic；8-bit per-tensor 权重也能令其 UTMOS 降低 1.642，而 WER 接近浮点。位宽更高和文本可辨识都不足以证明音质保存。
+UTMOS 是模型预测的英文语音自然度评分；词错误率 WER 则衡量自动转录与参考文字的差异。两项指标的统计判据见第5节。W4 per-channel 对 Supertonic 的 UTMOS 降低约 2.8，对 Kokoro 仅约 0.07。更细 group:128 明显改善若干模型，但不能自动恢复 Supertonic；8-bit per-tensor 权重也能令其 UTMOS 降低 1.642，而 WER 接近浮点。位宽更高和文本可辨识都不足以证明音质保存。
 
 组件消融也不能简单相加。例如 OmniVoice 的 LM 与 token head 单独 W4 分别约损失 0.28、0.17 UTMOS，联合却损失 0.93；head＋codec 联合损失 0.99。局部误差经过共同生成路径会交互，组件参数量占比或独立损失不是联合收益的精确预测。
 
@@ -61,7 +61,7 @@ W4 per-channel 对 Supertonic 的 UTMOS 降低约 2.8，对 Kokoro 仅约 0.07�
 
 ## 5. 自然度、可辨识度和统计等价是三层判断
 
-UTMOS 是**预测的英文自然度 MOS**；WER/CER 是 ASR 转录误差代理，分别用于英文/韩文。一个不能替代另一个。这里 WER/CER 用逐句误差率均值；不同于全语料编辑数除以参考词/字总数。插入过多时 WER 可以超过 1，不能把 1.11 自动当成录入错误。
+UTMOS 是**预测的英文自然度 MOS**；WER/CER 分别是词错误率和字错误率，本研究用自动语音识别（ASR）转录结果计算，分别用于英文/韩文。一个不能替代另一个。这里 WER/CER 用逐句误差率均值；不同于全语料编辑数除以参考词/字总数。插入过多时 WER 可以超过 1，不能把 1.11 自动当成录入错误。
 
 设同一句量化与浮点评分差为 $d_i=u_i^{q}-u_i^{fp}$，对匹配句子重采样 10,000 次，得到均值差的 paired 95% bootstrap 区间。论文采用的质量保留判据为
 
