@@ -41,7 +41,8 @@ sources:
   - raw/repositories/2026-09-21/flexq
   - raw/papers/2026-09-21/sharq
   - raw/repositories/2026-09-21/sharq
-updated: 2026-10-15
+  - raw/repositories/2026-10-25/strata
+updated: 2026-10-25
 ---
 
 # 量化矩阵乘法的缩放与执行路径
@@ -142,6 +143,8 @@ $$\langle a,b\rangle=\sum_{r=0}^{q-1}\sum_{s=0}^{p-1}\lambda_q(r)\lambda_p(s)
 如果沿K有group尺度，完整输出仍需前述分组恢复：每组位对内积乘以该组的两侧尺度，再与位权合并。尺度或位权缺失都无法恢复原整数量化乘积。不同求和次序在实数域可以交换；固定实现先用FP16相乘尺度、按组FP32累积每个位对，再做FP32位权归约并存FP16，不能由代数等价推出逐bit结果一致。
 
 W6A6/W6A8有36/48个逻辑位对，不等于启动36/48个kernel，也不等于原生INT6 MMA。位维度怎样填入8×8×128的二值指令、小batch padding、整字载荷、组尺度与warp归约共同决定成本。以6-bit载荷和每128元素一个FP16尺度为理想预算，仅为6.125 bit/元素；实际对齐、尺度复制、在线packing、FP16输出与workspace还需计费。设计与所选固定代码见[FlexQ](../methods/flexq.md)、[位平面执行](flexq-bitplanes-and-group-restoration.md)。
+
+[Strata 的 Q2_0 专家](strata-q2-expert-numerics.md)是另一种完整实例：同一权重块在 CPU 和 GPU 都可与 int8 激活做整数部分和，但 CPU 的激活尺度保留 FP32，GPU 保存为 FP16，两侧偏置修正和归约顺序也不同；gate/up 经 SwiGLU 后还要再次量化激活供 down 使用。因此，格式解码的数学值、运行中的激活网格和有限精度执行须分别比较，专家跳过又另行省略贡献，不能全部统称为权重量化误差。（Strata `v0.2.4`，所选 Q2 专用 AVX2 与 CUDA native 分支；构造算术参考，未运行设备。）
 
 ## 4. 从整数累加到下一层网格
 
@@ -350,6 +353,8 @@ KV 还需核对缓存写入位置。官方 commit `feffe8ea87d80f7bb57b6e25e7cff
 - RAMP（`https://arxiv.org/abs/2609.28262v1`），arXiv:2609.28262v1；CPU 混合精度、敏感度聚类与图切分成本。
 
 - Same Bit Width, Different Outcomes: Post-Training Quantization of Text-to-Speech Across Architectures（`https://arxiv.org/abs/2609.28974v1`），v1；组件消融、质量判据与真实执行对照。
+- Niko1221/Strata（`https://github.com/Niko1221/Strata/tree/96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59`），`v0.2.4`，commit `96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59`；所选 Q2 专用 CPU/CUDA 点积、激活再量化与专家汇合，由专页承接。
+
 ## 教学计算材料
 
 保留已有教学计算脚本及当时结果，供核对推导与反例；这些材料不代表模型复现或性能实验。

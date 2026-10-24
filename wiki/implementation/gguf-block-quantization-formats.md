@@ -8,14 +8,15 @@ tags:
   - mixed-precision
 sources:
   - raw/repositories/2026-09-21/llama-cpp
-updated: 2026-10-15
+  - raw/repositories/2026-10-25/strata
+updated: 2026-10-25
 ---
 
 # GGUF 与块量化存储格式
 
 论文里的量化方案要落到文件，还需要回答一组工程问题：权重怎么分块、每块保存哪些元数据、文件如何描述张量与模型、量化工具怎样按张量选择格式、以及校准统计在哪里参与。GGUF 与它的 k-quant／i-quant 家族是这些问题的一套完整答案，也是 llama.cpp 生态的存储与执行入口。
 
-本页依据 llama.cpp 固定快照 `b820cc8e6f94843d32f92c8ebd7db837dae2bd8b` 的容器读取代码、块结构定义、量化与反量化实现、量化工具与 imatrix 工具文档和实现。以下区分代码事实、按代码推导的位宽计算与作者文档报告；本轮没有构建或运行 llama.cpp，也没有产出任何 gguf 文件。
+本页主要依据 llama.cpp 固定快照 `b820cc8e6f94843d32f92c8ebd7db837dae2bd8b` 的容器读取代码、块结构定义、量化与反量化实现、量化工具与 imatrix 工具文档和实现；另补 Strata `v0.2.4` 固定分支的 Q2_0 契约，不将其推为前一快照的通用支持。以下区分代码事实、按代码推导的位宽计算与作者文档报告；本轮没有构建或运行 llama.cpp，也没有产出任何 gguf 文件。
 
 ## 1. GGUF 容器
 
@@ -50,6 +51,8 @@ $$n_{bytes}=n_{elems}\times \frac{type\_size}{block\_size}.$$
 | q8_1 | 两个 fp16 + 32 个 int8 | $4+32=36$ | 9.0 |
 
 q4_0 的 4.5 位中，有 0.5 位用于 fp16 尺度：$16/32=0.5$。这是块量化的一般代价结构，也是 k-quant 要解决的问题——块越小越能适配局部分布，但元数据占比越高。
+
+Strata `v0.2.4` 的固定分支还定义 Q2_0（类型 42）：每 64 个权重保存 FP16 尺度及 16 字节两位码，共18B、2.25 bit/weight，恢复值为 $d(c-1)$。这是另一来源版本中的块契约，不是下节 Q2_K；不能根据“2 bit”名称互换解码方式。[Strata Q2_0 专家数值链](strata-q2-expert-numerics.md)把块地址、CPU/GPU 激活量化和点积串接起来，说明同一权重字节也不保证相同运行输出。（Strata `third_party/ggml/ggml-common.h`、`include/strata/artifact/dequant.hpp`；未取得实际模型权重。）
 
 ## 3. 二级尺度：K-quant 超块
 
@@ -191,3 +194,4 @@ imatrix 的定位是「校准统计改善量化拟合」，与 GPTQ 的二阶补
 | 来源 | 版本或快照 |
 | --- | --- |
 | ggml-org/llama.cpp（`https://github.com/ggml-org/llama.cpp/tree/b820cc8e6f94843d32f92c8ebd7db837dae2bd8b`） | `b820cc8e6f94843d32f92c8ebd7db837dae2bd8b` |
+| Niko1221/Strata（`https://github.com/Niko1221/Strata/tree/96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59`） | `v0.2.4`，commit `96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59`；仅补该分支 Q2_0 块与数值续页 |

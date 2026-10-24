@@ -3,6 +3,14 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-25 · Strata Q2_0 专家数值 ingest
+
+- 沿同一 `v0.2.4` / `96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59` 续读，新增[Q2_0 专家数值链](implementation/strata-q2-expert-numerics.md)与[构造算术参考](assets/strata-q2-expert-numerics/reference.py)。选仓库布局样例第0层 expert0、gate/up/down均类型42，按18B/64权重、真实行宽和矩阵偏移连接到CPU AVX2/CUDA native；真实GGUF载荷和量化前参数仍未取得。
+- 核清 Q2 native 在 pool 中进入专用分支，不能由通用 native_expert 的 ggml 回退推断其算术。CPU ActQ 保留FP32尺度，八lane累加原码后减修正；CUDA以FP32尺度生成码、FP16保存尺度，有符号INT32部分和后按80/20片段树归约；两边FP32 SwiGLU后都再次量化激活，再做down及原rank顺序的FP32加权汇合。尾部跳过另置零贡献，不重归一化。
+- 学生先不读源码，追问比较基准、块与两组激活的连接、中间精度和汇合；阅读讲义后又要求定义RN/FMA、补GPU零组、统一两份权重参考算法并分开改变路径与冻结路径比较跳过。主代理据此修订，两位助手分别核读CPU与GPU，并交叉检查正文和算术脚本。
+- 构造两token、D2560/F640的合法块，列gate/up/h/down和汇合阶段值；token0输入码相同但尺度/路径不同，token1在边界处给63/64。量化前参考人工给定，FP64格式参考与两条指定FP32算术参考分开；共同数学指数不冒充真实CPU库exp或CUDA __expf，F32编译收缩未模拟。INDEX、GGUF/点积公共页、Strata入口、READING及SELF同步，研读记录仍为292条。
+- 学生改后复述、CPU/GPU交叉全文复核与独立代码审查通过。补充两个反例后，删除CPU修正、反转归约树、反转块内码位序的临时突变均由自检捕获；基线自检和内存语法编译通过。8个受影响Wiki文件的1308处本地链接与静态锚点、3个页面的元数据/来源及唯一文件名、292条研读记录计数、SELF入链与差异空白检查通过。未运行Strata、模型、GPU或原生专家kernel，没有质量、容量或速度实测；其余格式、后端和全部选项组合仍未核验。
+
 ## 2026-10-25 · Strata 师生问答 ingest
 
 - 固定 `v0.2.4`、commit `96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59`，新增[整体执行](implementation/strata-inference-execution.md)、[Qwen 专家内存与执行](implementation/strata-qwen-expert-memory-and-execution.md)、[DeepSeek V4.1 分层执行](implementation/strata-deepseek-v41-tiered-execution.md)。先解释 PC 上的模型容量、软件分工和单序列请求，再连接各自加载、专家调度、Prefill/Decode、候选验证与状态续接；没有按目录逐文件罗列。
