@@ -18,6 +18,7 @@ sources: []
 | 极低比特怎样表示与保存 | [码本与预算](theory/codebook-quantization-and-bit-budget.md) → [表示设计](research/low-bit-representation-design.md) |
 | KV、MoE、MLA 为什么需要分别分析 | [KV 对象与粒度](theory/kv-cache-quantization-objects-and-granularity.md)、[专家路由](fundamentals/model/mixture-of-experts-and-routing.md)、[MLA 缓存](fundamentals/model/multi-head-latent-attention.md) |
 | 量化产物怎样进入推理系统 | [部署框架与后端](implementation/quantized-llm-deployment-backends.md) → [服务内存与批处理](implementation/serving-memory-and-batching.md) → [nano-vllm 执行链](implementation/nano-vllm-inference-execution.md) |
+| 大 MoE 怎样在有限显存的 PC 上运行 | [Strata 整体执行](implementation/strata-inference-execution.md) → [Qwen 的 CPU/GPU 分工](implementation/strata-qwen-expert-memory-and-execution.md)、[DeepSeek V4.1 分层执行](implementation/strata-deepseek-v41-tiered-execution.md) |
 | GPU 如何执行低精度算子 | [布局与接口](fundamentals/operators/tensor-layout-and-kernel-contracts.md) → [计算模式](fundamentals/operators/gpu-kernel-computation-patterns.md) → [反量化内核](implementation/weight-only-dequant-kernels.md) |
 | 误差、质量与运行收益怎样判断 | [误差诊断](implementation/quantization-error-diagnosis.md)、[模型质量](implementation/model-quality-evaluation.md)、[服务性能](implementation/serving-performance-evaluation.md) |
 
