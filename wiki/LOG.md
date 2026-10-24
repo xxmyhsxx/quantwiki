@@ -3,6 +3,13 @@
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
 
+## 2026-10-24 · DeepInfer BF16 shared down后端与cuBLASLt契约
+
+- 新增[BF16 shared down后端](implementation/deepinfer-bf16-shared-down-backends.md)，核DeepGEMM自身deterministic、全SM预算与简单epilogue的库尝试条件，补分段shared预留SM与worker初始化的影响；区分有shared未融合的保留入口与当前默认构造。
+- 核C/D同地址/独立C预复制、alpha=1/beta由C存在取0/1、host标量与列主序operand交换，及SM100 BF16乘积先转BF16再TMA加法。cuBLASLt侧核16MiB按流workspace、单heuristic与reduction mask、异常抛出且无自动回退；未推定库内部切K、C加入或逐位舍入。
+- 补存CUDA13.0.2归档cuBLAS13.0原HTML，原rowspan表确认BF16配32F/PEDANTIC而非pin的FAST_TF32；按静态兼容性缺口记录，不声称库已成功运行或所有版本必失败。READING新增此文档（291条），旧代码行续记；SELF优先项调整为先确认目标库请求状态再比较设备值。
+- CPU教学复用A5给定SwiGLU参考，显式切换BF16中间表示，核routed-only C与shared TMA参考、融合差异、别名/预复制、列主序/alpha-beta和提前舍入探针；晚舍入FP32参考不命名为cuBLASLt输出。受影响入口同步，教学断言、来源/元数据、原件hash、链接与差异检查通过；独立子代理复核正文结构与表达，问题修订后复看。未运行上游/PyTorch/CUDA、模型/多卡/性能或真实库查询。
+
 ## 2026-10-23 · 第01–28批独立表达与结构补审
 
 - 按部署与表示、推理与缓存、GPU与算子三个大批，独立子代理全文复核93页，修改22页、保留71页；改稿全文复读，主代理检查全部改动。与此前29–42批合计，已完成内容审核的159页均已做独立表达复核，记录见项目根目录 `REVIEW.md`。

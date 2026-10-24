@@ -10,7 +10,7 @@ sources:
   - raw/repositories/2026-10-20/deepinfer
   - raw/articles/2026-10-21/cuda13-low-precision-math
   - raw/articles/2026-10-21/cuda13-fp4-tensor-contract
-updated: 2026-10-21
+updated: 2026-10-24
 ---
 
 # DeepInfer MoE：分段 DeepEP combine 与 shared out_acc 数值路径
@@ -92,7 +92,7 @@ hybrid分支还可能先把同一scale-out域内不同owner的部分和归约成
 
 CUTLASS随pin `copy_sm90_tma.hpp:1304–1321` 直接发出 `cp.reduce.async.bulk.tensor.2d.global.shared::cta.add.bulk_group`，数据类型由tensor map给出。所存PTX9.0 §9.7.9.25.5.3确认BF16元素的inline add；该tensor段未逐项重述舍入/异常规则，本页不把非tensor bulk指令的所有规则直接套入。CPU把T_B按BF16 RN作有限正常值参考；下文A5与out_acc抵消探针的最后两项和恰可表示，不依赖最终中点规则，也不声称测过原生TMA的全部语义。
 
-**BF16 shared down须另分后端。** 若进入DeepGEMM自己的SM100 BF16核，同样使用上述store epilogue；但 `bf16_gemm_nt` 在非deterministic且cuBLASLt可用、Identity/可处理alpha时可转cuBLASLt。随pin wrapper传BF16 C/D、`beta=1`及 `CUBLAS_COMPUTE_32F_FAST_TF32` 描述符；这不等于把BF16输入换成TF32，也不暴露内部的精确归约/舍入顺序。未取得实际算法或运行结果，不能把自定义核的“乘积先BF16再TMA加”强加给该库路径。（`gemm.hpp:515–535`；`smxx_cublaslt.hpp:call_cublaslt_api`。）
+**BF16 shared down须另分后端。** 若进入DeepGEMM自己的SM100 BF16核，同样使用上述store epilogue；非deterministic、SM预算未缩减且epilogue可表示简单alpha线性组合时，host则尝试cuBLASLt。后续[BF16 shared down分派](deepinfer-bf16-shared-down-backends.md)核出wrapper的BF16矩阵加FAST_TF32配置未列在CUDA13.0.2 cuBLASLt支持表中；源码无失败后自动回退。库请求能否成功、实际算法与内部舍入仍未取得设备证据，不能把TMA边界强加给库，也不能从枚举名推定BF16被换成TF32。（`gemm.hpp:515–535`；`smxx_cublaslt.hpp:call_cublaslt_api`。）
 
 ## A5 主例相同，独立抵消探针可以不同
 
