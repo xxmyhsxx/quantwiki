@@ -10,14 +10,14 @@ sources:
   - raw/articles/2026-10-24/cuda13-cublaslt-contract
   - raw/articles/2026-10-21/cuda13-low-precision-math
   - raw/articles/2026-10-21/cuda13-fp4-tensor-contract
-updated: 2026-10-24
+updated: 2026-10-26
 ---
 
 # DeepInfer BF16 shared down：自定义核与 cuBLASLt 分派及写回
 
 BF16 shared down将SwiGLU输出乘shared权重，恢复模型宽度；传入 `out_acc` 时还要加上已有routed输出。Python入口相同，DeepGEMM却可能走自定义GEMM，也可能尝试cuBLASLt。自定义SM100核明确先将乘积转BF16，再通过TMA加入旧输出；库调用表达 `D=alpha·op(A)op(B)+beta·C`，其中op表示descriptor指定的转置等操作，不能从这一公式推定内部只有一次舍入。
 
-本轮还发现一个兼容性缺口：固定wrapper对BF16 A/B使用 `CUBLAS_COMPUTE_32F_FAST_TF32`，而CUDA13.0.2归档的cuBLASLt类型表未列这一组合，BF16项对应的是 `32F/32F_PEDANTIC`。因此本文区分“源码尝试分派到库”“文档支持的配置”和“已取得的设备结果”；本轮只有前两类证据，没有实际库执行结果。
+这里有一个兼容性缺口：固定wrapper对BF16 A/B使用 `CUBLAS_COMPUTE_32F_FAST_TF32`，而CUDA13.0.2归档的cuBLASLt类型表未列这一组合，BF16项对应的是 `32F/32F_PEDANTIC`。因此本文区分“源码尝试分派到库”“文档支持的配置”和“已取得的设备结果”；本轮只有前两类证据，没有实际库执行结果。
 
 固定DeepInfer `8b16149741a4935e1dec8cea27853f273b374c5b`、所锁DeepGEMM `1fc9c66975ee322d628b3288534ca0e9ce12a64d`，接[分段combine与shared out_acc](deepinfer-moe-combine-paths.md)。A5仍为source EP rank1/row3、logical expert1/3、slot0/1。当前有shared的Mega默认融合；有shared但未融合的out_acc入口仍限正确初始化后的保留分支，本文不声称实际启用了它。
 
@@ -84,7 +84,17 @@ CUDA13.0.2归档cuBLAS13.0 §3.4.17的regular-layout表1将BF16列在 `CUBLAS_CO
 
 wrapper给每个CUDA stream准备16MiB workspace（或测试选项下每次重新分配），设置SM目标数，只请求一个heuristic。reduction mask仅允许 `NONE|COMPUTE_TYPE`；按文档定义，后者是workspace中以compute type保存部分和并另行归约，不代表已经选中了split-K。源码没有读取最终算法的split-K配置或记录内部指令。（`runtime/runtime.hpp:25–74`；`smxx_cublaslt.hpp:77–120`；cuBLAS13.0 §3.3.13/3.3.25/3.4.22。）
 
-**失败后没有自动改走自定义核。** 库API非success通过 `DG_CUBLASLT_CHECK` 抛异常；没有返回一个heuristic则触发 `DG_HOST_ASSERT`。这条host分支没有catch再重试，也没有全算法实测搜索。应分别记录“分派条件成立”“库请求被接受”和“设备完成”，不能用第一项替代后两项。
+查询与执行还要分开检查，不能把“返回一个候选”当作这条库路径已运行成功：
+
+| 检查位置 | 当前wrapper做了什么 | 可以据此确认什么 |
+| --- | --- | --- |
+| `cublasLtMatmulAlgoGetHeuristic` 返回码 | 要求 `CUBLAS_STATUS_SUCCESS` | 查询API成功；尚未确认每个候选的状态 |
+| 返回数量与候选 `state` | 断言数量为1，随后直接使用 `heuristic.algo`；未显式检查 `heuristic.state` | 数量检查不能替代候选状态检查。文档要求 `state==CUBLAS_STATUS_SUCCESS` 后，候选其他字段才有效 |
+| `cublasLtMatmul` 返回码 | 同样检查API状态，将工作提交到PyTorch当前CUDA stream | 可检查这次调用报告的错误；wrapper没有显式等待stream完成或读取D，仍缺实际设备完成及数值结果 |
+
+候选的 `state` 是heuristic结果结构体中的字段，不是上一个API调用的返回码。没有显式检查它是本pin的检查缺口，不证明实际返回过无效候选，也不能据此推断已发生错误计算。（`smxx_cublaslt.hpp:88–112`；cuBLAS13.0 §3.3.10/3.4.17/3.4.22。）
+
+**失败后没有自动改走自定义核。** 库API非success通过 `DG_CUBLASLT_CHECK` 抛异常；没有返回一个heuristic则触发 `DG_HOST_ASSERT`。这条host分支没有catch再重试，也没有全算法实测搜索。因此分派条件成立、查询成功、候选有效、调用成功和设备完成要分别记录。
 
 ## TMA 路径明确先舍入乘积；库接口没有给出相同边界
 
@@ -132,10 +142,10 @@ shared短点积恰可由BF16表示，所以本A5中，自定义TMA的BF16 RN教�
 
 [CPU教学脚本](../assets/deepinfer-bf16-shared-down-backends/small-token-example.py)核分派条件真值表、BF16 A5续算、C/D别名/独立C预复制、列主序交换及alpha/beta算术和独立提前舍入探针。不启动PyTorch、DeepGEMM或cuBLASLt，不把接口算术参考命名为库输出。
 
-后续优先在目标安装版本上确认BF16类型组合的descriptor/heuristic状态，记录实际SM预算、DeepGEMM deterministic和算法配置；若请求可运行，再采shared乘积、旧C及D，对照自定义核。当前没有GPU/模型/性能验证，A100参考环境也不能替代本页SM100 TMA路径。
+后续优先在目标安装版本上确认BF16类型组合的descriptor/heuristic状态，分别记录查询返回码、候选数量及 `state`、matmul返回码与stream完成结果，并记录实际SM预算、DeepGEMM deterministic和算法配置；若请求可运行，再采shared乘积、旧C及D，对照自定义核。当前没有GPU/模型/性能验证，A100参考环境也不能替代本页SM100 TMA路径。
 
 ## 来源身份
 
-- DeepInfer `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；DeepGEMM随pin `1fc9c66975ee322d628b3288534ca0e9ce12a64d`。2026-10-24续核shared调用、BF16 ReplicatedLinear、worker开关/SM预留、GEMM分派与early_return、epilogue解析、runtime/workspace、cuBLASLt wrapper及异常、SM100 BF16 store主线；未运行上游或库。
-- NVIDIA CUDA13.0.2归档cuBLAS13.0，`https://docs.nvidia.com/cuda/archive/13.0.2/cublas/index.html`；2026-10-24保存完整HTML，定向核compute/类型表原rowspan、C/D原地、pointer mode/布局、reduction preference与heuristic规则，未通读全册或取得库二进制。
+- DeepInfer `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；DeepGEMM随pin `1fc9c66975ee322d628b3288534ca0e9ce12a64d`。2026-10-24续核shared调用、BF16 ReplicatedLinear、worker开关/SM预留、GEMM分派与early_return、epilogue解析、runtime/workspace、cuBLASLt wrapper及异常、SM100 BF16 store主线；2026-10-26续核Python调用、分派/异常、单候选未显式检查state及当前stream提交边界。未运行上游或库。
+- NVIDIA CUDA13.0.2归档cuBLAS13.0，`https://docs.nvidia.com/cuda/archive/13.0.2/cublas/index.html`；2026-10-24保存完整HTML，定向核compute/类型表原rowspan、C/D原地、pointer mode/布局、reduction preference与heuristic规则，2026-10-26续核§3.3.10候选state与§3.4.22查询成功的区别，以及§3.4.17的stream提交契约；未通读全册或取得库二进制。
 - 复用CUDA13.0.2归档Math API13.0 BF16 conversion，`https://docs.nvidia.com/cuda/archive/13.0.2/cuda-math-api/cuda_math_api/group__CUDA__MATH____BFLOAT16__MISC.html`；PTX ISA9.0 `https://docs.nvidia.com/cuda/archive/13.0.2/parallel-thread-execution/index.html`。沿用已保存转换/扩宽与tensor reduce类型契约，未新增原件或声称原生逐位验证。

@@ -2,6 +2,13 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · DeepInfer BF16 shared down 续读与试读
+
+- 复用固定DeepInfer/DeepGEMM与CUDA13.0.2归档，沿[BF16 shared down后端](implementation/deepinfer-bf16-shared-down-backends.md)重新串接张量入口、SM预算/deterministic分派、C/D别名和alpha/beta、SM100先转BF16再TMA累加及cuBLASLt契约。
+- 补明查询返回码、候选数量/state、matmul返回码与设备完成的区别。固定wrapper只检查查询状态和数量，未显式检查候选state；文档规定候选其他字段仅在state成功后有效。该检查缺口不等于已取得无效候选或发生错误计算；失败不自动回退、BF16+FAST_TF32兼容性疑点与未运行边界继续保留。
+- student仅读正文与必要前置页，能复述完整过程、条件和证据边界，没有提出阻塞理解的问题；主代理定向查证后补充上述边界，同一student定向复读后未发现剩余理解断点。同步READING已有来源范围及SELF，不新增来源记录或重复页面。
+- 现有CPU教学脚本自检通过；3个受影响Wiki文件的1216处本地链接与静态锚点、差异空白检查通过。未运行PyTorch/DeepGEMM/cuBLASLt、模型或GPU，没有库请求接受、设备结果或性能实测；student反馈不代替来源核验。
+
 ## 2026-10-26 · 修正 Strata Q2_0 数值自检
 
 - 修正[数值讲义](implementation/strata-q2-expert-numerics.md)中全零权重必得精确零的过宽说法：特选整数输入可精确抵消，一般输入的原码点积与偏移修正分别舍入，token 1 构造例留下 `-4.470348358154297e-8`。
