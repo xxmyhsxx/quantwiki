@@ -227,13 +227,28 @@ def self_checks():
     assert quantize([0.0] * 32, True)[0]['q'] == [0] * 32
     unit = [1.0] + [0.0] * 31
     assert quantize(unit)[0]['scale'] != quantize(unit, True)[0]['scale']
-    # Code 1 represents a zero weight: the unsigned-dot offset must cancel exactly.
+    token1 = [rn32((((17 * i + 11) % 97) - 48) / 44) for i in range(64)]
+    cpu_q, cuda_q = quantize(token1), quantize(token1, True)
+    assert (cpu_q[0]['q'][15], cuda_q[0]['q'][15]) == (63, 64)
+    assert (cpu_q[1]['q'][3], cuda_q[1]['q'][3]) == (-63, -64)
+    # Code 1 is zero; this chosen integer input makes both offset paths exact.
     zero_weights = pack_q2(.25, [1] * 64)
     assert cpu_row(zero_weights, quantize([127.0] * 32 + [254.0] * 32)) == 0.0
+    # Ordinary inputs can leave a residual because the two paths round separately.
+    assert cpu_row(zero_weights, cpu_q) == -4.470348358154297e-08
+    # Real row inputs yield lanes [2**60, 1, -2**60, 0, ...] with zero correction.
+    x, codes = [0.0] * 64, [0] * 64
+    x[0], x[8], x[36], x[40] = 2.0 ** 60, -(2.0 ** 60), 1.0, -1.0
+    codes[0] = codes[8] = codes[36] = 1
+    assert cpu_row(pack_q2(1.0, codes), quantize(x)) == 1.0
     assert sub16(list(range(1, 81))) == 3240 and sub16(list(range(1, 21))) == 210
     # Unlike exact small integer sums, cancellation makes the lane tree observable.
     cancellation = [float(2 ** 60), -float(2 ** 60), 1.0] + [0.0] * 77
     assert sub16(cancellation) == 0.0
+    # A lane visits t, t+32, t+64 before the butterfly; reversing that order loses 1.
+    lane_cancellation = [0.0] * 80
+    lane_cancellation[0], lane_cancellation[32], lane_cancellation[64] = 2.0 ** 60, -(2.0 ** 60), 1.0
+    assert sub16(lane_cancellation) == 1.0
     assert combine(1.0, True) == combine(0.0) != combine(1.0, True, True)
 
 

@@ -2,6 +2,12 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · 修正 Strata Q2_0 数值自检
+
+- 修正[数值讲义](implementation/strata-q2-expert-numerics.md)中全零权重必得精确零的过宽说法：特选整数输入可精确抵消，一般输入的原码点积与偏移修正分别舍入，token 1 构造例留下 `-4.470348358154297e-8`。
+- [参考脚本](assets/strata-q2-expert-numerics/reference.py)补入正负 `63/64` 编码边界、零权重残差、CPU 水平归约和 GPU lane 内累加次序断言；算术实现及原有两 token 输出不变。将 CUDA 除法替换为乘倒数、CPU 水平和改为顺序加法、GPU lane 内累加反序的三项内存突变均被断言捕获。
+- 参考脚本自检、受影响 Markdown 链接与差异空白检查通过；独立子代理复核新增断言、正文条件与输出不变。未运行 Strata、模型或 CPU/GPU 原生 kernel，设备与质量验证边界不变。
+
 
 ## 2026-10-25 · Strata Q2_0 专家数值 ingest
 
