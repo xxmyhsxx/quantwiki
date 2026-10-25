@@ -1,7 +1,7 @@
 """CPU FP64 teaching continuation: final residual -> logits -> token -> next input.
 
 Head mixing coefficients and the CDF draw are supplied teaching values. This does
-not implement the unarchived head_compute_mix kernel or reproduce device RNG,
+not calculate head coefficients (see head-mixing-example.py) or reproduce device RNG,
 fixed-point filtering, BF16 rounding, real KV layouts, a tokenizer or a model run.
 """
 
@@ -42,7 +42,7 @@ old_residual = previous["residual_after_attention"].copy()
 post_moe = np.array([0.25, 0.5, 0.75, 1.0])
 mix_moe = np.full((4, 4), 0.25)
 final_residual = mix_moe.T @ old_residual + post_moe[:, None] * moe_output
-# Explicit output at the unarchived head-compute-mix boundary; not learned params.
+# Given-coefficient FP64 baseline; complete parameterized head is in head-mixing-example.py.
 head_mix = np.array([0.1, 0.2, 0.3, 0.4])
 head_output = head_mix @ final_residual
 np.testing.assert_allclose(head_output, old_residual[0] + 0.75 * moe_output)

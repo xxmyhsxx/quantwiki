@@ -188,7 +188,7 @@ Engram 干预也有具体数据来源：主干根据 token n-gram 哈希提前�
 
 ## 5. 一次前向怎样变成生成推理
 
-主干在最后一个 MoE 之后完成尚未执行的 mHC post，再按 nonshifted HCHead 或 shifted 的保存 pre 系数汇成单路，经过输出 RMSNorm 后返回隐藏状态。词表 logits 和采样在单独的 `sample` 路径完成：先选有效预测行，再由 DeepGEMM BF16 GEMM 生成 FP32 词表分数，进入专用采样核。`ParallelLMHead` 只在此提供权重，不通过其 forward 计算 logits。末尾收尾、温度/top-p/top-k、随机选择及接回下一轮的同一 token 算例见[最终输出与采样](deepinfer-output-and-sampling.md)，该页明确区分 head 系数设备体未读与后续已核算术。（`models/deepseek.py:forward/sample`；`layers/sampler.py:Sampler.forward`；`sampler_utils.py:get_logits`。）
+主干在最后一个 MoE 之后完成尚未执行的 mHC post，再按 nonshifted HCHead 或 shifted 的保存 pre 系数汇成单路，经过输出 RMSNorm 后返回隐藏状态。词表 logits 和采样在单独的 `sample` 路径完成：先选有效预测行，再由 DeepGEMM BF16 GEMM 生成 FP32 词表分数，进入专用采样核。`ParallelLMHead` 只在此提供权重，不通过其 forward 计算 logits。末尾收尾、温度/top-p/top-k、随机选择及接回下一轮的同一 token 算例见[最终输出与采样](deepinfer-output-and-sampling.md)，该页已补head的全主干RMS投影、逐路sigmoid系数、FP32按路混合与BF16写回，区分源码确认、CPU参考与尚未取得的编译/设备结果。（`models/deepseek.py:forward/sample`；`layers/sampler.py:Sampler.forward`；`sampler_utils.py:get_logits`。）
 
 普通自回归生成的最小过程是：
 

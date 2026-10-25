@@ -2,6 +2,14 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · DeepInfer 最终 head 系数与混合边界
+
+- 完善[最终输出](implementation/deepinfer-output-and-sampling.md)现有页，接通HCHead参数、fn输出行补零、全mD的RMS投影、FP32独立sigmoid加pre epsilon、按路序FP32混合和BF16写回；区分head分母epsilon、sigmoid后的epsilon与最终D维output norm。
+- 复用TileKernels 2.1.0发行包，补核head_compute_mix、norm_fn分片归约、pre_apply_mix的Python与NVIDIA实现、post的BF16输出边界及对应reference；追到固定DeepGEMM SM100 prenorm的BF16输入、FP32参数/输出、TF32 MMA、平方和FMA与tensor-map类型。源码dtype和顺序不冒充已取得的编译指令或GPU结果。
+- 新增[head教学脚本](assets/deepinfer-output-and-sampling/head-mixing-example.py)，从同A5给定的BF16 post边界和完整稀疏参数生成系数，核和不为1、随主干变化、混合与output norm；另用精确乘积反例隔离提前转换系数、部分和舍入及FP32路序。原给定系数FP64采样脚本仅修正过时注释，既有后续算例条件和输出保持。
+- 同步模型入口、READING与SELF的head已核范围，原件不重复收录，研读记录仍293条。student仅依正文及必要前置页试读，能复述完整主线、两组教学条件及源码/CPU/设备边界，未提出必须补写的理解缺口。
+- 新head脚本自检通过，连带执行的原FP64采样脚本断言通过；两份脚本语法、4个受影响Wiki文件的1242处本地链接/静态锚点、293条研读计数、raw无链接存储与差异空白检查通过。未安装、编译、运行上游、模型、GPU或性能测试；student理解反馈不代替原始源码核对。
+
 ## 2026-10-26 · DeepInfer Engram 检索与主干接入
 
 - 新增[Engram执行](implementation/deepinfer-engram-execution.md)，接上已有Decoder：从原/压缩token历史、逐层n-gram哈希和质数表偏移，到按rank分片取表、提前fetch/逐层wait、BF16投影成每路key与共享value，再经gate原地改写mHC主干；说明post后/pre前的接入为何排除对应Mega mHC融合。

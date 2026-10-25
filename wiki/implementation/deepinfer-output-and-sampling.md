@@ -8,6 +8,7 @@ tags:
   - kernels
 sources:
   - raw/repositories/2026-10-20/deepinfer
+  - raw/repositories/2026-10-26/tile-kernels-2.1.0
 updated: 2026-10-26
 ---
 
@@ -15,7 +16,7 @@ updated: 2026-10-26
 
 最后一层 MoE 只返回子层输出和待回写的残差数据。模型先完成最后一次 mHC post，将多路主干汇成单路隐藏状态并归一化；sampler 再挑出预测行，投影到词表、处理采样分布并选择下一个 token。选中的 token 进入请求和下一轮输入，它自己的 KV 要到下一轮前向才生成。
 
-本页固定 DeepInfer `8b16149741a4935e1dec8cea27853f273b374c5b`，选择 NVIDIA、普通单 token Decode、CP=1、mHC 开启且 nonshifted、MTP=0、无结构化输出/blacklist/golden override/force-topk 的路径。数学例子续接[MoE 执行](deepinfer-moe-execution.md)，将其视为最后一层；不代表该 token 已实际跑过真实全模型。设备代码阅读、CPU FP64 算术和模型运行分别说明。
+本页固定 DeepInfer `8b16149741a4935e1dec8cea27853f273b374c5b`，选择 NVIDIA、普通单 token Decode、CP=1、mHC 开启且 nonshifted、MTP=0、无结构化输出/blacklist/golden override/force-topk 的路径。数学例子续接[MoE 执行](deepinfer-moe-execution.md)，将其视为最后一层；不代表该 token 已实际跑过真实全模型。head续核使用父requirements指定的TileKernels 2.1.0，投影设备细节选择所锁DeepGEMM的SM100路径；CPU数学/格式参考和模型或设备执行分别说明。
 
 ```mermaid
 flowchart TD
@@ -39,17 +40,48 @@ $$R^+_j=\sum_i C_{i,j}R_i+b_jU.$$
 
 这里还没有做最终的单路汇总。nonshifted 路径随后调用 `HCHead`，其整体职责是从 `[M,m,D]` 生成 `[M,D]`，不是再执行一次 MoE 或 Attention。（`models/v4_modules/hc.py:hc_post/HCHead`；[mHC 系数与轴语义](../fundamentals/operators/mhc-residual-mixing.md)。）
 
-`models/v4_modules/mhc_modeling.py:mhc_head` 的实际过程为：
+### 1.1 用整个主干的 RMS 缩放投影，再逐路生成系数
 
-1. 使用 head 的 `fn[m,mD]` 对多路主干投影；调用端将行数补齐，以复用已有 pre-norm GEMM。`mhc_pre_norm_fn` 由 DeepGEMM 生成投影和平方和分片，再经 TileKernels 归约/RMS 缩放。HF 已把 norm weight 折入 fn，此处传 `norm_weight=None`。
-2. 将前 $m$ 个投影结果、head scale/base 和 pre epsilon 交给外部 `mhc_head_compute_mix_fwd`，产生混合系数 $a^{head}$。
-3. `mhc_pre_apply_mix_fwd` 计算 $z=\sum_j a^{head}_jR^+_j$，返回 BF16 单路隐藏状态。
+head参数是FP32的 `fn[m,mD]`、一个标量scale和长度m的base。HF已将训练侧norm weight折入fn列中，`HCHead.forward`传 `norm_weight=None`，不会再乘一次。参数在推理中固定，但投影仍随当前token的主干变化。（`hc_blocks.py:SigmoidHCHeadMixin`；`hc.py:HCHead`。）
 
-fn/scale/base 是模型参数，生成混合系数时仍使用当前 token 的状态。这里按已核调用保留参数关系；此前未取得外部 TileKernels 的head设备源码；2026-10-26已补存依赖指定的2.1.0发行包，但本页尚未核head设备表达式、舍入与融合细节，不能只凭 Sigmoid 类名补写成已验证公式。下面给定该边界输出的教学系数，不宣称重现这一步的生产内核。
+令 $r=\operatorname{vec}(R^+)$，以数学式说明：
+
+$$q_j=\sum_{k=0}^{mD-1}\mathrm{fn}_{j,k}r_k,\qquad
+Q=\sum_{k=0}^{mD-1}r_k^2,\qquad
+g_j=q_j(Q/(mD)+\epsilon_{head})^{-1/2},$$
+$$a^{head}_j=\sigma(s_{head}g_j+\beta_j)+\epsilon_{pre}.$$
+
+$\epsilon_{head}$来自head norm配置，用于RMS分母；$\epsilon_{pre}$是sigmoid之后的加数。两者不是同一个操作。所有路共用 $s_{head}$，每路有自己的 $\beta_j$；各 $a_j$独立生成，不做softmax、Sinkhorn或除以系数总和。这里的scale也不是FP8量化尺度。公式给出计算对象，有限精度和归约顺序如下。
+
+`mhc_modeling.py:mhc_head`先把fn的**输出行**补零至 `m(m+2)`，m=4时从4行补到24行，以复用子层prenorm接口；没有补token行或增加残差路。`mhc_prenorm_gemm`展平BF16主干，调用DeepGEMM，返回FP32投影分片与平方和分片。NVIDIA默认 `n_splits=16`，分的是长度mD的归约维，不是16份请求。（`mhc_modeling.py:22–69`；`mhc_ops.py:20–22,102–145`。）
+
+TileKernels `norm_fn_cuda.py:mhc_reduce_partials_and_rmsnorm_fwd_cuda`在FP32中按split索引顺序分别求和Q与q，再乘RMS的倒数。它使用 `rms_group_size=mD`，不是每路各做一次D维RMS。head随后只取前m个有效投影，并调用 `.contiguous()`；`head_compute_mix_cuda.py`按上式生成FP32系数。补零投影行不进入系数或最终混合。
+
+### 1.2 FP32 系数作用于 BF16 主干，混合后再转 BF16
+
+`mhc_pre_apply_mix`分配BF16输出；TileKernels的CUDA实现把BF16主干搬到shared memory，再扩宽到FP32 fragment，系数保持FP32。每个隐藏通道的累加器从0开始，按路序0、1、…、m−1执行乘加：
+
+$$z_d=\operatorname{BF16}\!\left(\sum_{j=0}^{m-1}a^{head}_jR^+_{j,d}\right).$$
+
+核在FP32累加结束后，将结果复制到BF16 shared memory，再写BF16输出。它没有逐路把系数或运行中的部分和转成BF16。（`mhc_ops.py:40–56`；TileKernels `pre_apply_mix_kernel.py`、`pre_apply_mix_cuda.py:mhc_pre_apply_mix_fwd_cuda`。）
+
+| 边界 | 源码已确认的类型与顺序 | 数值含义和未确认部分 |
+| --- | --- | --- |
+| 最后post → head输入 | 最后post的FP32局部结果存入BF16主干 | head已看不到post写回前丢失的低位；下面的CPU例从给定BF16边界开始 |
+| 主干/参数 → prenorm投影 | BF16输入、FP32 fn；SM100使用TF32 MMA，FP32累加并保存split结果 | fn存储为FP32不等于逐乘法保留完整FP32精度；平方和另由BF16扩宽后FP32 FMA及warp归约得到 |
+| 分片 → g → a | TileKernels FP32分片归约、rsqrt缩放、仿射与sigmoid，a写FP32 | 分片次序、近似函数、可能的乘加收缩会影响低位；不能从dtype推定理想实数结果 |
+| a、主干 → 单路z | FP32系数与扩宽主干按路序累加，最后转BF16 | 转换位置明确；未取得编译产物来确认隐式cast指令/模式或FMA收缩，CPU转换用最近偶数参考 |
+| z → output_norm | 对已经BF16的z重新做D维RMSNorm，再输出BF16 | 这是独立统计与写回，不会恢复此前被舍入掉的信息 |
+
+SM100投影的FP32 fn对应 `CU_TENSOR_MAP_DATA_TYPE_TFLOAT32`，MMA类型是 `SM100_MMA_TF32_TS`；BF16主干扩宽写入TMEM，平方和使用 `__ffma2_rn`。本页据这些源码确认操作数/累加类型，没有模拟TF32取值、Tensor Core归约或全部特殊值。（DeepGEMM `csrc/apis/hyperconnection.hpp`；`sm100_tf32_hc_prenorm_gemm.hpp/.cuh`；`runtime_utils.hpp:aten_dtype_to_tensor_map_dtype`。）
 
 shifted 路径则没有单独 HCHead 参数：完成最后 post 后，直接用 lazy 数据中保存的 `pre_layer_mix` 调用 `mhc_pre_apply_mix`，再做输出 norm。两种路径在源码中分开，不应重复执行 head。（`deepseek.py:forward`；`hc.py:HCHead.__init__`。）
 
 ## 2. 同一个 token 的残差收尾与输出归一化
+
+本节区分两组教学条件：先用给定head系数的FP64参考连接后续采样；再用BF16主干和完整fn/scale/base计算head。两组参数与精度条件不同，不作设备逐位比较。
+
+### 2.1 给定系数的 FP64 参考
 
 复用上一算例的完整精度值，显示到六位为：
 
@@ -84,6 +116,44 @@ h = [0.517660,-0.389849,1.864488,0.322073]
 ```
 
 这里的 RMSNorm 处理混合后的 $D$ 维向量；head 系数生成前的 RMS 涉及整个 $mD$ 元素，两者不能当成同一次统计。`output_norm` 通过 `convert_rmsnorm` 默认关闭 FP8 输出，经 `layers/layernorm.py:RMSNorm` 进入本仓库 TileLang norm，得到 BF16 `[M,D]`。模型返回 `CausalLMForwardOutput(hidden_states=...)`，此时还没有词表 logits。（`deepseek.py:forward`；`v4_modules/utils.py:convert_rmsnorm`；`layers/tilelang_ops/norm.py`。）
+
+### 2.2 从同一 post 边界的 BF16 输入，完整生成 head 系数
+
+先将上面的 $R^+$ 数学值按最近偶数转BF16，作为本例给定的head输入；这一步不声称重现真实post核的完整计算。m=4、D=4，展平长度16。选择固定稀疏fn：每行只有一个非零项，分别为 `fn[0,0]=.5、fn[1,5]=1、fn[2,10]=-.5、fn[3,15]=2`；其余为0。再取 `scale=.5、base=[-1,0,.5,-.5]`，head norm epsilon和pre epsilon均为 `1e-6`。
+
+```text
+给定 BF16 R+：
+[1.6953125,  .09375,      3.125,   .486328125]
+[1.4453125, -.404296875,  3.71875, .6171875  ]
+[1.1953125, -.90234375,   4.3125,  .74609375 ]
+[ .9453125,-1.3984375,    4.90625, .87109375 ]
+
+Q = 78.424064636，rho_head = sqrt(Q/16 + 1e-6) ≈ 2.213934290
+q = [.84765625,-.404296875,-2.15625,1.7421875]
+g = [.382873265,-.182614668,-.973944895,.786919245]
+scale*g+base = [-.808563368,-.091307334,.013027552,-.106540377]
+a（数学sigmoid后转FP32）≈ [.308197707,.477190018,.503257871,.473391086]
+```
+
+这次系数和约1.762037，直接说明不应擅自归一化成和为1；否则会改变head定义。fn固定后改变R仍会改变g和a，不能把这些系数当成所有token共用的参数。示例非零fn恰能由TF32表示，但计算仍未模拟设备split-K和rsqrt/sigmoid。
+
+将FP32表示的a与给定BF16主干相乘，未舍入的加权数学参考约为 `[2.261233057,-1.280152339,7.230542795,1.232246495]`。CPU按路序、分别舍入FP32乘/加后，在输出处转BF16，得到：
+
+```text
+z_BF16 = [2.265625,-1.28125,7.21875,1.234375]
+```
+
+再取output norm weight/scale为1、其epsilon=`1e-6`，用这个已舍入z做D维RMS，BF16数学参考为 `[.58203125,-.330078125,1.859375,.318359375]`。它不替换2.1及后续采样所用的给定系数FP64条件，也没有真实词表或tokenizer含义。生产投影在SM100还要求mD为64的倍数，D=4的本例不能原样启动；本页也没有运行TileKernels或DeepGEMM。
+
+三个独立反例帮助区分混合边界，均从给定系数开始，未重新模拟系数生成：
+
+| 改变什么 | 一个隐藏通道的四路输入与系数 | CPU参考差异 |
+| --- | --- | --- |
+| 提前将系数转BF16 | 输入 `[1,-1,0,0]`，a=`[.501953125,.5,.5,.5]` | 保留FP32系数得 $2^{-9}$；先将首系数舍为.5则得0 |
+| 每次加完都转BF16 | 输入 `[1,2^-9,-1,0]`，a全.5 | FP32累加后转BF16得 $2^{-10}$；中途BF16累加得0 |
+| 重排FP32求和 | 输入 `[2^26,2,-2^26,0]`，a全.5 | 路序0/1/2/3得0；先相消两项大数、再加小项得1 |
+
+这些探针的乘积可精确表示，用来隔离系数、部分和与次序的影响。正常混合核并未采用前两项错误改动；第三项说明其明确路序具有数值意义，不证明编译器可任意重排或生产模型必有同样误差。[head教学脚本](../assets/deepinfer-output-and-sampling/head-mixing-example.py)核上述数值；它的CPU数学函数、FP32操作参考和最近偶数转换不冒充编译后设备结果。
 
 ## 3. Sampler 先选行，才做词表投影
 
@@ -183,7 +253,9 @@ sampler 随后取得所选 token 的 logprob，包装成 `SampledInfo/SamplerOut
 | 操作 | 本页固定路径的执行者 |
 | --- | --- |
 | 分支、对象、索引准备、输出分配、flatten/unflatten | Python/PyTorch；部分布局操作会复制 |
-| 最后 mHC post、head 系数后处理和应用混合 | 外部 TileKernels；head 投影使用 DeepGEMM，参数流已核，head 系数设备体未读 |
+| fn补零、前m项切片/contiguous、scale reshape | PyTorch；F.pad和必要的contiguous会分配/复制，不做head的数值投影 |
+| 最后 mHC post、投影分片归约/RMS、head sigmoid与应用混合 | TileKernels 2.1.0的自定义TileLang CUDA核 |
+| head投影和平方和分片 | DeepGEMM自定义prenorm核；本页细读SM100 TF32/FP32与BF16输入路径 |
 | 最终 RMSNorm | 本仓库 TileLang norm |
 | 有效隐藏行选择、下一轮 embedding 查表、ZOS 输入组装 | 本仓库 TileLang gather 等算子 |
 | BF16 隐藏状态 × BF16 词表权重 → FP32 logits | DeepGEMM |
@@ -192,8 +264,11 @@ sampler 随后取得所选 token 的 logprob，包装成 `SampledInfo/SamplerOut
 | 请求提交、停止与缓存进度记账 | C++ scheduler 与 Python 引擎/worker；不是模型张量算子 |
 | Decode CUDA Graph replay | PyTorch CUDA Graph，重放已捕获的设备工作 |
 
-[配套脚本](../assets/deepinfer-output-and-sampling/small-tensor-example.py)复用上一 MoE 算例和其 Attention 依赖，以 CPU FP64 核算最后 post、给定 head 系数后的混合、norm、选行、六词 logits、top-p/top-k/CDF 和 remap/逻辑缓存进度；另查 top-k 生效和并列顺序。没有导入上游、运行真实随机内核、tokenizer、GPU、模型或完整下一轮前向。六词表也不满足所读 fused CUDA sampler 的 `vocab_size>=32` 约束。未核 head 系数设备表达式、完整采样内核边界与设备性能分别保留，不能由教学算术通过推定已验证。
+[配套脚本](../assets/deepinfer-output-and-sampling/small-tensor-example.py)复用上一 MoE 算例和其 Attention 依赖，以 CPU FP64 核算最后 post、给定 head 系数后的混合、norm、选行、六词 logits、top-p/top-k/CDF 和 remap/逻辑缓存进度；另查 top-k 生效和并列顺序。没有导入上游、运行真实随机内核、tokenizer、GPU、模型或完整下一轮前向。六词表也不满足所读 fused CUDA sampler 的 `vocab_size>=32` 约束。head系数、分片归约与应用混合的NVIDIA源码已续核，完整采样内核边界、编译指令与设备结果仍未取得，不能由教学算术通过推定已验证。
 
 ## 来源身份
 
 - DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`。本轮补读模型末尾/HCHead 调用、RMSNorm/词表权重与 get_logits、普通 Decode sampler/过滤 reference/所列 CUDA 抽样主线、sample 行/随机位置准备、scheduler 提交及 ZOS 输入回接。复用已归档源码与先前 mHC/Attention/MoE 解释；本页尚未研读的外部 TileKernels 设备体不补猜为已核实现，静态阅读和教学计算均不代替模型/设备验证。
+
+- 2026-10-26 head续读：DeepInfer的 `HCHead/mhc_head/mhc_ops`、head参数声明和模型末尾调用；固定DeepGEMM `1fc9c66975ee322d628b3288534ca0e9ce12a64d` 的prenorm API、SM100 host/设备体、tensor-map dtype转换。只核所选路径，未将SM90/Ascend、Tensor Core内部归约或编译指令等同已确认。
+- TileKernels 2.1.0源码发行包，`https://pypi.org/project/tile-kernels/2.1.0/`，SHA-256 `7c35ba7d181577f669beb84e7ac763549262923719e96648cea6b0d88b2968ff`；Git commit未提供。核head_compute_mix、norm_fn分片归约与pre_apply_mix的Python入口和NVIDIA前向，以及post的BF16输出边界和torch/mhc.py对应reference；未运行上游、GPU或全部特殊值。
