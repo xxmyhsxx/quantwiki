@@ -8,7 +8,7 @@ tags:
   - kernels
 sources:
   - raw/repositories/2026-10-20/deepinfer
-updated: 2026-10-21
+updated: 2026-10-26
 ---
 
 # DeepInfer 最终输出与采样：mHC 收尾、词表分数和下一轮 Decode
@@ -45,7 +45,7 @@ $$R^+_j=\sum_i C_{i,j}R_i+b_jU.$$
 2. 将前 $m$ 个投影结果、head scale/base 和 pre epsilon 交给外部 `mhc_head_compute_mix_fwd`，产生混合系数 $a^{head}$。
 3. `mhc_pre_apply_mix_fwd` 计算 $z=\sum_j a^{head}_jR^+_j$，返回 BF16 单路隐藏状态。
 
-fn/scale/base 是模型参数，生成混合系数时仍使用当前 token 的状态。这里按已核调用保留参数关系；外部 TileKernels 的 `head_compute_mix_kernel.py` 不在现有归档中，未确认其设备表达式、舍入与融合细节，不能只凭 Sigmoid 类名补写成已验证公式。下面给定该边界输出的教学系数，不宣称重现这一步的生产内核。
+fn/scale/base 是模型参数，生成混合系数时仍使用当前 token 的状态。这里按已核调用保留参数关系；此前未取得外部 TileKernels 的head设备源码；2026-10-26已补存依赖指定的2.1.0发行包，但本页尚未核head设备表达式、舍入与融合细节，不能只凭 Sigmoid 类名补写成已验证公式。下面给定该边界输出的教学系数，不宣称重现这一步的生产内核。
 
 shifted 路径则没有单独 HCHead 参数：完成最后 post 后，直接用 lazy 数据中保存的 `pre_layer_mix` 调用 `mhc_pre_apply_mix`，再做输出 norm。两种路径在源码中分开，不应重复执行 head。（`deepseek.py:forward`；`hc.py:HCHead.__init__`。）
 
@@ -196,4 +196,4 @@ sampler 随后取得所选 token 的 logprob，包装成 `SampledInfo/SamplerOut
 
 ## 来源身份
 
-- DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`。本轮补读模型末尾/HCHead 调用、RMSNorm/词表权重与 get_logits、普通 Decode sampler/过滤 reference/所列 CUDA 抽样主线、sample 行/随机位置准备、scheduler 提交及 ZOS 输入回接。复用已归档源码与先前 mHC/Attention/MoE 解释；不将未归档的外部 TileKernels 设备体补猜成已核实现，静态阅读和教学计算均不代替模型/设备验证。
+- DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`。本轮补读模型末尾/HCHead 调用、RMSNorm/词表权重与 get_logits、普通 Decode sampler/过滤 reference/所列 CUDA 抽样主线、sample 行/随机位置准备、scheduler 提交及 ZOS 输入回接。复用已归档源码与先前 mHC/Attention/MoE 解释；本页尚未研读的外部 TileKernels 设备体不补猜为已核实现，静态阅读和教学计算均不代替模型/设备验证。

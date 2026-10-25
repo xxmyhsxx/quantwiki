@@ -2,6 +2,14 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · DeepInfer Engram 检索与主干接入
+
+- 新增[Engram执行](implementation/deepinfer-engram-execution.md)，接上已有Decoder：从原/压缩token历史、逐层n-gram哈希和质数表偏移，到按rank分片取表、提前fetch/逐层wait、BF16投影成每路key与共享value，再经gate原地改写mHC主干；说明post后/pre前的接入为何排除对应Mega mHC融合。
+- 取得父requirements指定的TileKernels 2.1.0源码发行包，归档摘要匹配官方PyPI元数据；commit_id未提供，按版本与归档哈希固定，不冒充Git pin。补核hash/gate/fused-weight的NVIDIA实现及reference；明确CUDA copysign和reference sign在精确零处有表达式差异，未据此断言设备值或BF16最终差异。
+- 教学例沿A位置6给出 `[2,4,1]`、表行18/404、两rank归属、拼接/投影和两路gate；ZOS例用最新接受数剔除旧draft9，保留4并接新anchor2。配套CPU脚本不导入上游，不将小形状或数学计算当设备执行。
+- student仅依据正文和必要前置页复述完整主线，未发现阻塞理解的问题；补明fresh指未通过remap匹配上一轮输出的请求，避免误解为每个新token。同步模型/推理入口、输出页材料状态、READING和SELF，新增一条固定来源研读记录，共293条；下一项静态优先补head混合系数设备实现。student定向复读确认fresh定义已与后续分支衔接。
+- CPU教学脚本自检和语法检查、6个受影响Wiki文件的1268处本地链接/静态锚点、293条研读计数与差异空白检查通过；原始发行包摘要、188份展开文件的字节/权限和raw无链接存储检查通过。未运行PyTorch/上游模型、通信或GPU，没有质量/性能/逐位设备结果；student反馈不替代源码证据核对。
+
 ## 2026-10-26 · DeepInfer BF16 shared down 续读与试读
 
 - 复用固定DeepInfer/DeepGEMM与CUDA13.0.2归档，沿[BF16 shared down后端](implementation/deepinfer-bf16-shared-down-backends.md)重新串接张量入口、SM预算/deterministic分派、C/D别名和alpha/beta、SM100先转BF16再TMA累加及cuBLASLt契约。

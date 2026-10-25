@@ -9,7 +9,7 @@ tags:
   - fp8
 sources:
   - raw/repositories/2026-10-20/deepinfer
-updated: 2026-10-21
+updated: 2026-10-26
 ---
 
 # DeepSeek-V4.1 模型实现：PyTorch 模块、权重与专用算子
@@ -157,7 +157,7 @@ flowchart LR
 
 本节没有把所有可选路径合并成一条固定执行序列。Engram 可在 post 后、pre 前干预残差，因此阻止相应 Mega mHC 融合；YoCo compaction 可改变 consumer query 行集合，共享 KV/index 可让 consumer 跳过 source 工作；Prefill、CP 与 DFlash 也各有不同准备步骤。上述分支继续保留在模型整体解释中，不由本条 Decode 阅读路径推定已完整核读。
 
-Engram 干预也有具体数据来源：主干根据 token n-gram 哈希提前发起 `EngramRuntime.fetch`，本层 hook 消费检索 embedding，经投影和 gate 加入残差主干。它是附加模型分支，不是 attention 的 KV cache。（`deepseek.py:DeepseekModel.forward`；`v4_modules/engram.py:Engram.forward/EngramRuntime.fetch`。）
+Engram 干预也有具体数据来源：主干根据 token n-gram 哈希提前发起 `EngramRuntime.fetch`，本层 hook 消费检索 embedding，经投影和 gate 加入残差主干。它是附加模型分支，不是 attention 的 KV cache。完整的历史ID、哈希/表分片、逐层wait、key/value投影与gate、ZOS拒绝尾部修正，以及PyTorch/专用算子的分工，见[Engram执行](deepinfer-engram-execution.md)。（`deepseek.py:DeepseekModel.forward`；`v4_modules/engram.py:Engram.forward/EngramRuntime.fetch`。）
 
 ## 4. 从模块调用继续进入设备算子
 

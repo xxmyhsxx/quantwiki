@@ -9,7 +9,7 @@ tags:
   - fp8
 sources:
   - raw/repositories/2026-10-20/deepinfer
-updated: 2026-10-24
+updated: 2026-10-26
 ---
 
 # DeepInfer 推理执行：请求调度、异步解码与低精度状态
@@ -19,6 +19,8 @@ DeepInfer 将请求调度、DeepSeek 模型前向、历史状态、推测解码�
 本页固定官方 commit `8b16149741a4935e1dec8cea27853f273b374c5b`，贯通离线请求到输出的主线，并核对异步 decode、所选调度分支、缓存格式及 MoE 调用端。先理解模型怎样用 PyTorch 组织权重、decoder 和专用算子，可从[DeepSeek-V4.1 模型实现](deepseek-v41-model-implementation.md)开始。README 列出的支持模型为 DeepSeek-V4.1-Flash，支持硬件为 NVIDIA SM100 与 Huawei Ascend 950；这是该发布版本的声明。本轮未安装、编译或运行模型，也未将附带子模块完整保存当作其设备实现已研读。
 
 开源范围需要先明确：`LLM` 提供离线批量推理，`LLMEngine` 没有随本次发布提供在线服务包装。README 还把完整 KV cache 系统、视觉编码／Prefill／Decode 分离部署及 Prefill/Decode 副本间负载均衡列为服务侧缺项。这与源码已有设备缓存、块管理器和阶段接口并不矛盾：保存一次前向所需的历史，与跨实例管理和交接历史，是不同职责。（根 README；`deepinfer/engine/llm_engine.py:LLMEngine`、`init_pd_split`、缓存保存相关扩展方法。）
+
+Engram可选分支从局部token历史查固定参数表，在mHC post与pre之间门控写入主干；[Engram执行](deepinfer-engram-execution.md)补充跨rank取表、逐层等待与ZOS有效历史，不将其视为Attention KV。
 
 ## 1. 一条请求由哪些组件推进
 
