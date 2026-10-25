@@ -8,7 +8,8 @@ tags:
   - kernels
 sources:
   - raw/repositories/2026-10-20/deepinfer
-updated: 2026-10-21
+  - raw/articles/2026-10-26/pytorch-2.14-cuda-graph-contract
+updated: 2026-10-26
 ---
 
 # DeepInfer CUDA Graph：主模型、DFlash 与固定地址重放
@@ -152,6 +153,10 @@ DFlash 图内 Python 的 `for step_i in range(N)` 在捕获时展开；重放启
 
 [Mega MoE ring与跨launch](deepinfer-mega-moe-pipeline.md)继续核共享SymmBuffer的数据面计数清理、接收方grid ID就绪标记、局部ring/stage释放和PDL入口依赖。固定地址与保留对象不会冻结payload，下一层/DFlash可共享backing；该页说明所选正常顺序，未把它当作任意并发Graph重放证明。[shared排程与FP8资源预算](deepinfer-mega-moe-shared-fp8-resources.md)进一步区分TMA stage、TMEM/task-info槽和全局ring；host容量算式不提供任意跨图并发的资源或数据依赖保证。
 
+[Engram接收区复用](deepinfer-engram-execution.md)补上另一种固定地址：各图桶的fetch都会写入同一模型持有的接收buffer，逐层wait只排空本层GIN取表，不表示后续投影已读完。正常同流串行前向/重放在旧投影消费后才覆盖；跨流并发需另建立消费者到覆盖的依赖，保留view或Graph对象均不冻结payload。Python hook只在捕获时发射wait节点，重放不再调用闭包；请求记录由每次设备fetch重新写入。外部接收区的寿命也不能交给Graph私有pool代管。补充API契约来自PyTorch 2.14公开文档，不表示目标安装版本已确认或已执行真实重放。
+
 ## 来源身份
 
 - DeepInfer，commit `8b16149741a4935e1dec8cea27853f273b374c5b`，`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`；2026-10-21 静态核读主/DFlash runner、ModelRunner/Worker warmup 与 ZOS 日程、输入/采样 metadata、所选 CUDA metadata/gather/copy/索引核及 DFlash forward/sample；EPLB/专家设备定位承接已有核读。DeepGEMM 随父 pin 固定为 `1fc9c66975ee322d628b3288534ca0e9ce12a64d`，本页不另取其他版本解释所选路径。
+
+- 2026-10-26续核主图capture/replay、ModelRunner固定输入与worker顺序，并接通固定DeepEP Engram fetch/wait的外部接收区；DeepEP及其DeepJIT版本见Engram页。补充PyTorch 2.14官方 `https://docs.pytorch.org/docs/2.14/notes/cuda.html` 和 `https://docs.pytorch.org/docs/2.14/generated/torch.cuda.CUDAGraph.html` 的固定地址、无CPU重执行、pool共享及异步launch契约；没有据此确认目标安装库或其他版本内部行为。

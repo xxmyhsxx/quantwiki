@@ -2,6 +2,14 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · Engram 接收区复用与 Graph 衔接
+
+- 扩充[Engram执行](implementation/deepinfer-engram-execution.md)现有页：固定层stride与from_blob别名、请求记录和hook寿命、逐层GIN wait与issue计数复位、投影设备读完的边界、下一次全层fetch的覆盖依赖，以及主图捕获/重放不再执行Python hook的衔接。
+- 沿固定DeepEP与所锁DeepJIT核启动选项，Engram fetch/wait未覆盖默认PDL=false；不把DeepInfer对DeepGEMM/TileKernels的PDL设置外推到Engram。区分所选同流顺序、接口未提供的消费者event/互斥，以及跨流改造至少需要的两类依赖；GIN调用的relaxed参数和NCCL内部未全核边界保留。
+- 新增[接收区CPU例](assets/deepinfer-engram-execution/buffer-reuse-example.py)：沿A位置6/7的hash和payload、两层固定stride、旧view/副本/投影输出，展示提前覆盖读错和跨流缺边反例；固定引用函数仅作地址关系类比，不运行CUDA/NCCL或Graph。
+- 补存PyTorch 2.14官方两页HTML，说明Graph固定地址、pool共享、无CPU重执行与异步launch契约；2.13页面未取得，不声称目标已安装2.14。同步Graph入口、READING和SELF，研读记录增至294条；本轮不做设备或性能验证。
+- student只读指定正文及Graph前置页，能复述完整依赖与前提，未提出实质理解缺口。CPU别名/依赖脚本自检、语法及两份HTML身份/摘要、294条研读计数、4个受影响Wiki文件的1248处本地链接/静态锚点、raw无链接存储和差异空白检查通过。没有捕获/重放Graph、运行通信/投影核或取得设备完成结果；理解反馈不替代来源核验。
+
 ## 2026-10-26 · DeepInfer 最终 head 系数与混合边界
 
 - 完善[最终输出](implementation/deepinfer-output-and-sampling.md)现有页，接通HCHead参数、fn输出行补零、全mD的RMS投影、FP32独立sigmoid加pre epsilon、按路序FP32混合和BF16写回；区分head分母epsilon、sigmoid后的epsilon与最终D维output norm。
