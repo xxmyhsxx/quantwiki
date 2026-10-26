@@ -11,7 +11,7 @@ updated: 2026-10-26
 
 本次于 2026-10-05 依据当前正文与历史 LOG 建立索引，不表示在这一天重新研读所有来源。初始范围是当前知识页登记使用的外部资料：127 份本地资料（74 篇论文、16 份文章/文档、37 个代码仓库版本）及 3 个仅以固定 commit 外链登记的仓库版本。后续实际研读可以补入尚未写入 Wiki 的资料；原始资料的文件核验与模型运行另按任务记录说明。
 
-当前有明确范围依据的研读记录 **307 条**；原58条历史范围记录已全部处理，当前此类待核记录为 **0条**。这些数量表示记录状态，不是全文阅读率或科学正确率。
+当前有明确范围依据的研读记录 **308 条**；原58条历史范围记录已全部处理，当前此类待核记录为 **0条**。这些数量表示记录状态，不是全文阅读率或科学正确率。
 
 2026-10-13 全库内容审查已完成，见[分批记录](LOG.md#2026-10-13%20%C2%B7%20%E5%85%A8%E5%BA%93%E5%88%86%E6%89%B9%E5%AE%A1%E6%9F%A5%EF%BC%9A%E7%AC%AC%2030%20%E6%89%B9)；该轮内容审查定向回查核心主张，保留各来源原有研读范围与日期。
 
@@ -32,6 +32,7 @@ updated: 2026-10-26
 
 | 来源与固定版本 | 可确认的研读范围 | Wiki 成果：主承接页 | 尚未核查或验证 | 有依据的日期 |
 | --- | --- | --- | --- | --- |
+| Deflating the Hessian / H-SVDQuant（`https://arxiv.org/abs/2610.11315v2`）<br>arXiv:2610.11315v2 | 正文两路算子、精确误差/代理、L2消去、M/T目标、加权初始化与平滑；关键附录/详细算法及代表质量/消融表，PDF4公式 | [H-SVDQuant](methods/h-svdquant.md)；[QERA对照](methods/qera.md) | 匹配代码/尺度搜索/打包和设备未核；对角噪声/交叉项、加载目标、参考/量化传播及主表lambda范围分别保留，无运行 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20H-SVDQuant%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | Beyond Expert Rankings / NatScale（`https://arxiv.org/abs/2610.20353v1`）<br>arXiv:2610.20353v1 | 正文三阶段、理论及反差/残差/候选缓存/LP取整附录，基线和代表表；PDF3页公式与反差保持排序教学例 | [NatScale](methods/natscale.md)；[混合精度](theory/mixed-precision-allocation.md) | 本地未取得匹配代码；未重建全部热图/曲线/整模型后端；原始与回放事件、payload/header和适配基线边界保留，无运行 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20NatScale%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | GSQ（`https://arxiv.org/abs/2604.18556v2`）<br>arXiv:2604.18556v2 | 正文Gumbel软选码/硬化、算法与附录A–H相关初始化/饱和/阶段/协议、代表主表及PDF5公式；软导数、预算与温度/噪声区别 | [GSQ](methods/gsq.md)；[表示设计](research/low-bit-representation-design.md) | 未逐项核全部模型/附表，MRCR重复次数差异保留；没有训练或性能复现 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20GSQ%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | Beyond 4 bits（`https://arxiv.org/abs/2610.28537v1`）<br>arXiv:2610.28537v1 | 正文表示/校准/恢复、主表与配置/协议/交叉恢复附录，PDF4–5页图表；二阶矩混合、Kronecker交叉项、码本共享和差中之差教学展开 | [表示、校准与恢复](methods/beyond-4-bits.md)；[校准分工](theory/calibration-and-range-selection.md) | 未逐点重建全部曲线与附表；未取得匹配实现/打包或模型运行，容量与FLOP不当推理性能 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20Beyond%204%20bits%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |

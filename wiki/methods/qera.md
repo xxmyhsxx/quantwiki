@@ -9,7 +9,8 @@ tags:
 sources:
   - raw/papers/2026-09-22/loftq
   - raw/papers/2026-09-22/qera
-updated: 2026-09-22
+  - raw/papers/2026-10-26/h-svdquant
+updated: 2026-10-26
 ---
 
 # QERA：激活二阶矩加权的低秩量化误差修正
@@ -111,6 +112,7 @@ PTQ 的低秩项在离线求出后无需训练；QPEFT 则以误差重构为起�
 | [LoftQ 的交替初始化](loftq.md) | 交替量化 $W-AB$ 与截断当前残差 | 主体也改变；量化子步骤只是近似更新，不能将 QERA 的固定主体最优性套到全部迭代 |
 | LQER 的尺度加权 | 按输入统计缩放残差后分解 | P 附录算法 2 写为平均绝对激活；QERA-approx 使用 RMS，并给出对应二阶目标的条件 |
 | QERA-exact / approx | 固定量化主体，求高精度低秩补偿 | 完整二阶矩与对角二阶矩的区别，不是不同的推理运算图 |
+| [H-SVDQuant](h-svdquant.md) | 固定输入侧保护子空间时消去可重拟合的输出因子，反过来优化低比特残差 | 量化目标使用消去后的度量；W4A4扩展还改变目标与激活噪声代理，不能套用固定主体的QERA最优性 |
 | MASQuant | 用文字量化主体近似各模态需要的缩放权重 | 同属激活加权低秩近似，但残差还包括模态尺度差异 |
 | SplitQ | 从主体拆出低秩成分，并另外补偿激活残差 | 改变主体与分支结构，因子还有量化、子空间与门控约束 |
 
@@ -172,3 +174,5 @@ P 图 3 的样本量曲线是特定实验中的观察，不能证明增加数据
 ## 教学计算材料
 
 [check_math.py](../assets/qera/check_math.py) 与 [math-validation.json](../assets/qera/math-validation.json) 核对小矩阵上的加权目标、最优尾和、对角近似反例、非零均值条件、替代因子、奇异统计和存储记账。它们不调用官方 QERA，不构成模型或性能复现。
+
+- Deflating the Hessian: Rank-4 W4A4 Quantization for Multimodal Diffusion Transformers（`https://arxiv.org/abs/2610.11315v2`），arXiv:2610.11315v2；§3的低秩输出因子消去与残差选码，见对应方法页。

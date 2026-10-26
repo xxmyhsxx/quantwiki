@@ -2,6 +2,12 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · H-SVDQuant 讲解式 ingest
+
+- 新增[H-SVDQuant](methods/h-svdquant.md)，从两路W4A4算子推到精确交叉项、L2解析消去、残差M/T、加权子空间、平滑与两轮保留；用对角教学例说明保护方向与激活目标收缩。
+- student只听讲解后追问子空间/外轮和选码/保留判据；补清加权SVD、D/L1重建、原坐标旧因子、GPTQ近似与缓存完整动态算子MSE，听补讲后无阻塞追问。未把主表lambda=0写成W4A16或将离线费用当推理速度。
+- 同步QERA对照与SELF，新增论文记录至308条；未取得匹配实现、运行模型或GPU。教学矩阵/目标算术、记录计数与相关链接检查通过。
+
 ## 2026-10-26 · NatScale 讲解式 ingest
 
 - 新增[NatScale](methods/natscale.md)，讲分数排序与反差、平方权重KL、原生梯度/暴露/回放RMS、联合投影/结构项、LP下界与可行取整；区分payload/header、模型KLD/PPL和代理证书。
