@@ -2,7 +2,18 @@
 
 范围：2026-10-15 的 213 个知识页，分为 54 批。覆盖基础 21 页、理论 16 页、方法 97 页、综合研究 3 页、实现 76 页；不包含管理页、Skill 和 raw 原件。原件只在核验相应主张时读取。
 
-当前进度：01–52批已完成内容审核、必要正文改善和改后阅读复核，共203/213页、52/54批；这203页也已全部完成独立子代理的表达与结构复核。第53–54批共10页尚未完成审核。范围仍为2026-10-15清单，不将清单外新增页计入分母。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+当前进度：01–54批已完成内容审核、必要正文改善和改后阅读复核，共213/213页、54/54批；这213页也已全部完成独立子代理的表达与结构复核。2026-10-15清单已收尾，不将清单外新增页计入分母，也不据此宣称新增页全部经过同轮审核。01–07批原定的统一推送尚未完成，本轮不推送。勾选表示已改善并复核，或确认正文已充分、无需修改；仅有阅读记录或待修建议不计完成。
+
+## 53–54批内容审核与独立表达复核（2026-10-26）
+
+本轮10页均全文阅读并改善，按固定来源定向回查核心定义、公式、代表数字和重要实现分支。内容审核后交换三个子代理的负责范围，独立逐页检查整体作用、前后过程、局部解释与用词；表达轮再改8页，LongBench v2与RULER两页确认已充分而保留。改稿均由复核代理全文复读，主代理检查全部差异及必要上下文。
+
+- **53批4页：质量、可靠性与排序。** 补全质量评测的选择主线、PPL/失败计分定义，接通离线校准与部署判别。明确Selector只读信号、不修复激活；补语言模型噪声命题的联合密度条件，修复LVLM逐token优势遗漏的K/V位宽条件，并区分LLM压缩范围与完整模型评测。
+- **54批6页：具体协议与服务指标。** 串清题目、请求、生成、解析与聚合；明确MMLU-Pro删选项的对象，区分RULER答案前缀与计分器的作用。服务页按客户端等待、起计时、响应片段和汇总解释，并限定成功集合、Completion/Chat事件及SLO口径。
+
+本轮原件核验覆盖PPL固定文档、可靠性论文、检索稳定性与Decision Flips必要理论/结果、LVLM主体及代表表，HELM/MMLU-Pro/LongBench/RULER核心协议、所选harness执行链，以及服务论文关键条件与vLLM两个流式端点。其他有效来源证据复用，未重新逐表全文审计全部引用。来源登记仍320条，本轮更新16条既有记录；未运行模型、服务或性能实验，未修改raw。原文冲突、匹配代码缺失和未核运行继续保留。
+
+统一验证覆盖10页及READING、LOG，共12个Wiki文件、1,471处本地链接与静态锚点，0错误、0警告；新增或变更关系已按上下文检查，差异空白检查通过。这些检查不替代全文表达判断。
 
 ## 43–52批内容审核与独立表达复核（2026-10-24）
 
@@ -970,18 +981,26 @@ QIG本地两个缩放源码为占位文件，整包下载返回404，改从固�
 
 重点：指标要回答的问题、判据、统计条件与结论边界；通用页和专题页的解释分工。
 
-- [ ] [模型质量评测：PPL、任务协议与选择性预测](wiki/implementation/model-quality-evaluation.md)
-- [ ] [量化与可靠性：选择性预测评测](wiki/theory/quantization-reliability-and-selective-prediction.md)
-- [ ] [量化后的排序稳定性：间隔、检索损害与精度分配](wiki/theory/quantization-ranking-stability.md)
-- [ ] [VLM 压缩评测框架：从任务精度到可信度](wiki/implementation/lvlm-compression-benchmark.md)
+- [x] [模型质量评测：PPL、任务协议与选择性预测](wiki/implementation/model-quality-evaluation.md)
+- [x] [量化与可靠性：选择性预测评测](wiki/theory/quantization-reliability-and-selective-prediction.md)
+- [x] [量化后的排序稳定性：间隔、检索损害与精度分配](wiki/theory/quantization-ranking-stability.md)
+- [x] [VLM 压缩评测框架：从任务精度到可信度](wiki/implementation/lvlm-compression-benchmark.md)
+
+改善与复核（2026-10-26）：4页均完成内容审核、必要修正及独立表达复核。质量页补评测目标到判据的主线与关键变量；可靠性页说明生成、评分、阈值的职责，收窄Selector机制解释；排序页接通校准/部署并补齐噪声命题条件；LVLM页补分组维度、FP16残组和位宽条件，避免跨模型归因过强。唯一改名的可靠性结果标题已查无外部锚点入链。
+
+定向回查固定PPL文档、可靠性v1全文、检索v1稳定/校准/分配、Decision Flips v1关键公式和LVLM v1主体/表格，其他专题沿用既有有效证据。改后全文复读与跨页条件核对完成；Selector实现、检索作者代码、LVLM消融模型身份冲突等原有边界保留。
 
 ## 54 · 具体评测协议与服务指标（6 页）
 
 重点：输入构造、调用、计分和统计口径是否连贯，避免将不同协议的数字直接比较。
 
-- [ ] [HELM：场景、提示协议与多指标评测](wiki/implementation/helm-evaluation-protocol.md)
-- [ ] [lm-evaluation-harness：请求、答案过滤与聚合](wiki/implementation/lm-evaluation-harness-request-filter-and-aggregation.md)
-- [ ] [MMLU-Pro：题目构建、选项数与答案解析](wiki/implementation/mmlu-pro-options-and-answer-extraction.md)
-- [ ] [LongBench v2：实际上下文、推理调用与答案计分](wiki/implementation/longbench-v2-context-and-scoring.md)
-- [ ] [RULER：任务复杂度、召回与有效上下文](wiki/implementation/ruler-task-complexity-and-effective-context.md)
-- [ ] [推理服务评测：负载、延迟、吞吐与 SLO](wiki/implementation/serving-performance-evaluation.md)
+- [x] [HELM：场景、提示协议与多指标评测](wiki/implementation/helm-evaluation-protocol.md)
+- [x] [lm-evaluation-harness：请求、答案过滤与聚合](wiki/implementation/lm-evaluation-harness-request-filter-and-aggregation.md)
+- [x] [MMLU-Pro：题目构建、选项数与答案解析](wiki/implementation/mmlu-pro-options-and-answer-extraction.md)
+- [x] [LongBench v2：实际上下文、推理调用与答案计分](wiki/implementation/longbench-v2-context-and-scoring.md)
+- [x] [RULER：任务复杂度、召回与有效上下文](wiki/implementation/ruler-task-complexity-and-effective-context.md)
+- [x] [推理服务评测：负载、延迟、吞吐与 SLO](wiki/implementation/serving-performance-evaluation.md)
+
+改善与复核（2026-10-26）：6页均完成内容审核及独立表达复核，首轮全部改善，表达轮再改HELM、harness、MMLU-Pro和服务页4页，另两页保留。先讲输入/调用/计分过程，再解释协议例外；harness区分题目与请求、文本首匹配与响应首项，服务页区分客户端等待、逐片段事件、成功计数与整轮时间。
+
+定向核固定论文协议、harness所选路径和vLLM/SGLang指标分支。vLLM新增核读Completion/Chat流式端点：并发名额等待不入单请求计时却入总时长，Chat尾usage可更新延迟终点。没有启动评测服务；原有parser/数据版本、原文图表差异和历史性能条件继续保留。改稿全文复读，统一链接与差异检查见本轮总记录。

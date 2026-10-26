@@ -7,16 +7,18 @@ tags:
   - reproducibility
 sources:
   - raw/repositories/2026-09-21/lm-evaluation-harness
-updated: 2026-10-12
+updated: 2026-10-26
 ---
 
 # lm-evaluation-harness：请求、答案过滤与聚合
 
-本页跟踪Summer-Summer fork的固定commit `62617a8cbd7f3beddc2a9c029536e0e387976beb`，选MMLU-Pro配置和共用执行入口。任务名相同不保证分数与论文同口径；生成、抽取、逐例打分和汇总是四个不同步骤。
+lm-evaluation-harness把任务配置和数据变成模型请求，收集返回值，再按任务规则提取答案、逐题计分和汇总。模型后端负责生成或概率计算，任务配置决定提示、停止条件和计分方式。本页沿MMLU-Pro跟踪Summer-Summer fork的固定commit `62617a8cbd7f3beddc2a9c029536e0e387976beb`；这个配置生成推理文本后抽取字母，任务名相同不保证它与论文采用相同解析或失败处理。
 
 ## 1. 从任务配置到模型请求
 
-`simple_evaluate`解析模型/任务，设置随机种子与覆盖项；`Task.build_all_requests`构造few-shot上下文和`Instance`；`evaluate`按request_type分发给LM方法，把响应按doc_id及idx归回任务。Instance保留arguments、repeats、原始resps与filtered_resps；`TaskConfig`默认repeats=1。（`evaluator.py`、`api/task.py`、`api/instance.py`。）
+任务数据中的一条`doc`是一道题或一个测试实例，`Instance`则描述为它发出的一个模型请求。生成式题目通常只需一条请求；逐候选比较概率时，同一道题会产生多条请求。因此请求数不能直接当作评测题数。
+
+`simple_evaluate`先解析模型/任务并设置随机种子和覆盖参数；`Task.build_all_requests`把少样本示范和测试题组成上下文，再创建`Instance`。`evaluate`按`request_type`调用模型后端，把返回值存入各请求的`resps`；过滤器生成`filtered_resps`后，再按`doc_id`归组、按`idx`排序，交给任务计分。`Instance`还保存请求参数`arguments`及重复次数`repeats`；默认`repeats=1`，重复响应保存在同一请求中。（`evaluator.py`、`api/task.py`、`api/instance.py`。）
 
 | output_type | 实际请求与输出 | 下游判断 |
 | --- | --- | --- |
@@ -25,7 +27,7 @@ updated: 2026-10-12
 | loglikelihood | context/continuation→同一二元结果 | 指标由任务指定，isgreedy不是概率 |
 | loglikelihood_rolling | 文档→累计loglikelihood | 词/字节计数参与PPL/BPB聚合；接口约定不代表每个backend已核 |
 
-通用multiple_choice的acc取最大loglikelihood，acc_norm除以**Python字符串len(choice)**后再选，不是按token数归一；`acc_mutual_info`另减无上下文的候选loglikelihood。三者不能混用，也不能直接称已校准答案概率。MMLU-Pro在本快照走generate_until分支。（`ConfigurableTask.construct_requests/process_results`。）
+表中的logprob是续写的对数似然，isgreedy表示续写是否与逐token贪心选择一致，两者用途不同。通用multiple_choice的acc取最大loglikelihood，acc_norm除以**Python字符串len(choice)**后再选，不是按token数归一；`acc_mutual_info`另减无上下文的候选loglikelihood。三者不能混用，也不能直接称已校准答案概率。MMLU-Pro在本快照走generate_until分支。（`ConfigurableTask.construct_requests/process_results`。）
 
 ## 2. MMLU-Pro输入与论文保持哪些差别
 
@@ -37,7 +39,7 @@ updated: 2026-10-12
 
 ## 3. 两个“取第一个”发生在不同层次
 
-`custom-extract`只有`RegexFilter`的 `answer is \(?([ABCDEFGHIJ])\)?`，然后`TakeFirstFilter`。Regex用默认大小写敏感的`re.compile`、findall第0个匹配；没有匹配返回`[invalid]`。TakeFirst再选**重复生成中的第一个响应**，不是在一段文字内找最后答案。secondary Answer: regex仅为注释，没有论文的随机选择兜底。（`filters/extraction.py`、`filters/selection.py`。）
+`custom-extract`先对每个响应应用`RegexFilter`，再用`TakeFirstFilter`选一个结果。Regex只有 `answer is \(?([ABCDEFGHIJ])\)?` 这一条规则，默认大小写敏感，并取`findall`找到的第0个匹配；没有匹配则返回`[invalid]`。TakeFirst再选**重复生成中的第一个响应所对应的提取结果**，不是在一段文字内找最后答案。作为备用的`Answer:`正则仅为注释，代码也没有论文的随机选择兜底。（`filters/extraction.py`、`filters/selection.py`。）
 
 | 合成响应 | 固定代码过滤结果 |
 | --- | --- |
@@ -57,7 +59,7 @@ generate_until的process_results把过滤后的字母与doc.answer交给exact_ma
 
 ## 5. 两层缓存要随对照条件隔离
 
-请求缓存保存已构造的Instances，键含task、shot、rank/world、chat/multiturn标志、system hash与tokenizer。它没有全面编码数据修订、模板正文、few-shot seed或generation_kwargs；改变协议后应刷新或重建，防止沿用旧prompt/生成参数。（`Task.build_all_requests`。）
+请求缓存保存已构造的Instances，键含task、shot、rank/world、chat/multiturn标志、system hash与tokenizer。它没有全面编码数据修订、模板正文、few-shot seed、所选样本`samples`或`generation_kwargs`；改变协议后应刷新或重建，防止沿用旧prompt/生成参数。（`Task.build_all_requests`。）
 
 响应缓存CachingLM以`hash_args(method, req.args)`索引指定数据库；key不含模型权重/量化配置身份。相同请求若让浮点与量化模型共用DB，可直接读到先前输出。隔离夹具用dict和stub LM核到第二模型未被调用；这是缓存主链验证，不是实际数据库/模型评测。`do_sample=true`读取时绕过缓存，源码随后仍可写入该请求结果；不能仅凭采样设置推断数据库不存它。（`api/model.py`。）
 

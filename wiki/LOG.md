@@ -2,6 +2,13 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · 第53–54批审核与独立表达复核收尾
+
+- 完成原2026-10-15清单最后10页，累计54批、213页均已完成内容审核与独立表达复核；清单外新增页不计入这一覆盖。10页均有正文改善，表达轮交换代理后再改8页、保留2页，所有改稿全文复读，主代理检查全部差异和必要上下文。
+- [质量总览](implementation/model-quality-evaluation.md)补评测选择主线与计数；[可靠性](theory/quantization-reliability-and-selective-prediction.md)明确Selector只读信号；[排序稳定性](theory/quantization-ranking-stability.md)接通校准/部署并补噪声条件；[VLM压缩评测](implementation/lvlm-compression-benchmark.md)补分组轴、K/V位宽条件及压缩/评测范围。
+- [HELM](implementation/helm-evaluation-protocol.md)、[harness](implementation/lm-evaluation-harness-request-filter-and-aggregation.md)、[MMLU-Pro](implementation/mmlu-pro-options-and-answer-extraction.md)、[LongBench v2](implementation/longbench-v2-context-and-scoring.md)与[RULER](implementation/ruler-task-complexity-and-effective-context.md)串清输入、请求、解析与计分。[服务评测](implementation/serving-performance-evaluation.md)补成功计数和客户端计时边界：等待并发名额只入总时长；Completion与Chat按不同片段更新终点。
+- 按固定来源回查核心主张与所选代码分支，复用其他有效证据；更新16条既有研读记录，来源记录总数仍320。未重新逐格审计全部论文表、未运行模型/服务/性能实验、未改raw；原文冲突、作者实现和运行缺口保留。12个受影响Wiki文件的1,471处本地链接与静态锚点检查通过，新增或变更关系已按上下文复核；差异空白检查通过。
+
 ## 2026-10-26 · 五项讲解的师生复读
 
 - 老师复读五讲并定向回核原件，原三学生仍只读讲解和必要Wiki前置。补[PrismQuant](methods/prismquant.md)的Householder后坐标能量、未用首槽低能量填充的消融目的及二次幂块条件，分清标准名义秩与性能附录仅替换在线R4的k=8；不将随机权重测速扩写为整套谱校准接入证据。
