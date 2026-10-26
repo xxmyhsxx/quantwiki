@@ -7,13 +7,14 @@ tags:
   - quantization-error
   - sensitivity
 sources:
+  - raw/papers/2026-10-21/pn-mix
   - raw/papers/2026-09-21/nova-kv
   - raw/papers/2026-09-22/qjl
   - raw/papers/2026-09-21/turboquant
   - raw/papers/2026-09-21/kivi
   - raw/papers/2026-10-03/wush-kv
   - raw/papers/2026-09-21/calibquant
-updated: 2026-10-23
+updated: 2026-10-26
 ---
 
 # Attention 量化误差传播：从 KV 重构到输出与生成
@@ -52,6 +53,8 @@ $M_q=Q^\top Q$ 是未归一化的 Gram 矩阵，对应误差求和；有 $N$ 个
 $$\frac1d\sum_j e_jM_{q,j}e_j^\top,\qquad M_{q,j}=\sum_{i\in I_j}q_i^\top q_i.$$
 
 对所有 key 使用一个全局 $M_q$ 是全配对代理，或是当前 decode query 对全部有效历史可见时的特例。全配对误差仍可上界可见部分，但不应把它与一般 causal prefill 的精确目标混同。
+
+[PN-Mix](../methods/pn-mix.md)据此为 RoPE 通道对分配 K 位宽：用 prefill 中 Q/K 对范数均值的乘积评分，再跨共享 KV head 的 query heads 平均，一次选择后复用到 decode。它把 query 作用纳入代理，但舍弃精确因果配对和实际角度/径向误差，不等价于最小化上面的完整 logit 或输出误差。（PN-Mix v1 §4–5。）
 
 ## 3. softmax 如何改变误差方向
 
@@ -156,6 +159,8 @@ $$A^V_{t,s}=\sum_g p_{g,t,s}W_{O,g}^\top.$$
 WUSH-KV 主方法使用更便宜的 $H_K=2\sum_g Q_gQ_g^\top$、$H_V=2\sum_gW_{O,g}W_{O,g}^\top$；WUSH-A 才按上述位置 Hessian 累加校准。两者都用于选择变换，不是已证明的最终语言任务敏感度。前向可构造这些矩阵，也不表示没有统计、矩阵构造与校准成本。（§4.2、附录 C.2/C.4–C.6。）
 
 ## 来源身份
+
+- *PN-Mix: Pair-Norm Guided Mixed-Precision Key Cache Quantization for Efficient Long-Output LLM Inference*，arXiv:2610.19605v1，`https://arxiv.org/abs/2610.19605v1`。
 
 - NOVA-KV，arXiv:2608.04074v1（`https://arxiv.org/abs/2608.04074v1`）：§3、附录 E/F 的 logit 加权、softmax 范数和输出交叉项。
 - QJL，arXiv:2406.03482v2（`https://arxiv.org/abs/2406.03482v2`）：非对称内积随机估计；原文精确概率常数的限制见方法页。

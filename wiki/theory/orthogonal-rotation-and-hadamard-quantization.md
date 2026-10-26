@@ -6,6 +6,7 @@ tags:
   - equivalent-transform
   - outliers
 sources:
+  - raw/papers/2026-10-20/prismquant
   - raw/papers/2026-10-26/lirquant
   - raw/papers/2026-09-21/resq
   - raw/repositories/2026-09-21/resq
@@ -51,6 +52,8 @@ $$
 这是教学展开：变换是否有效要同时考察两侧误差及其对输出的影响，不能只展示某一侧最大值下降。
 
 [LIRQuant](../methods/lirquant.md)把局部通道分为两组，高敏感组学习正交变换，另一组使用固定 Hadamard；分配的是变换能力，未改变组间位宽。隔离也限制跨组扩散离群能量，因此小学习块未必更好。其全局残差旋转仍为全宽，RoPE 后 Q/K 和 FFN down 输入仍有在线变换，不能从局部参数减少推断全部旋转免费。
+
+[PrismQuant](../methods/prismquant.md)进一步按分组量化器的几何选择目标：将主要激活方向对齐组常数子空间，让已有浮点 offset 承载共同水平，整数网格分辨组内剩余变化。其谱最优针对对齐能量，实际范围、FP16 元数据误差和在线修正成本仍需分别判断。（PrismQuant v2 §3。）
 
 ## 2. 为什么使用快速哈达玛变换
 
@@ -231,6 +234,8 @@ $$J(P_h)=a\|XP_l\|_F^2+b\|XP_h\|_F^2
 最后，组内随机旋转保持能量不代表每个样本峰值都下降，也不使有限维数据严格高斯。选子空间、改善分布、实际量化误差与任务质量是需要分别核验的结论。（ResQ v2 §4.1–4.2、附录A；固定 `get_basis.py` 的 `full_shared` 分支。）
 
 ## 来源身份
+
+- *PrismQuant: Optimal Null-Space Rotations for Grouped Quantizers*，arXiv:2609.32429v2，`https://arxiv.org/abs/2609.32429v2`。
 
 | 来源 | 版本或快照 | 说明 |
 | --- | --- | --- |

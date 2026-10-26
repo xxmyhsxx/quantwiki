@@ -6,6 +6,7 @@ tags:
   - clipping
   - sensitivity
 sources:
+  - raw/papers/2026-10-20/fidelityq
   - raw/papers/2026-10-26/tgq
   - raw/articles/2026-09-24/modelopt-ptq-guides
   - raw/papers/2026-09-21/norm-tweaking
@@ -195,6 +196,8 @@ $$p_{\pi,\theta}(u)=\sum_s\pi(s)p_\theta(u\mid s).$$
 
 [Beyond 4 bits](../methods/beyond-4-bits.md)将校准统计、离散表示和量化后恢复分开：校准改变选码目标与初始有效权重，恢复在固定索引下训练连续码本。其YAQA网页/数学短预算交叉实验中，恢复数据的效果随校准基座改变；应对每个基座比较不恢复及不同恢复来源，不能先各自选出一个“最佳数据”再无条件组合。输入二阶矩的混合是线性期望，但分别混合Kronecker因子不等于混合完整曲率；具体公式、例子与模型/提示协议见该页。（v1 §3–4.2。）
 
+[FidelityQ](../methods/fidelityq.md)在已经量化的模型上，以教师/学生 token 分歧的最高四分位均值给完整序列评分，再用选中序列训练每行两个重构幅值、固定离散码。评分阶段双方都限制到教师 top-512 支持集，恢复软 CE 则使用学生全词表归一化概率；这两种目标不能混用。来源未给出联合 A4/KV4 恢复量化器的完整反向规则，正文保留该实现缺口。（FidelityQ v1 §3.3、算法 1、训练协议。）
+
 ## 6. 图文校准增加的是数据与目标条件
 
 [视觉语言模型](../fundamentals/model/vision-language-model-tokens-and-quantization.md) 沿用前述网格和误差基础，但同一校准序列含有视觉、提示和回答等不同位置。必须记录图像处理后的 token 数、模板、截断、padding、回答是否进入输入，以及重构 mask 与交叉熵标签的区别；不能把所有非视觉位置一概视作同一监督对象。
@@ -378,6 +381,8 @@ OnPTQ 的两条 token 分支与这里观察到的未来差异也不同：前者�
 锚点本身也须记录来源与刷新：PIVOT-Q 正文称原训练数据集，主代码却采 clean LIBERO 的学生短轨迹并存入 replay；这项差异随方法页保留。
 
 ## 来源身份
+
+- *FidelityQ: Preserving Predictive Fidelity in Ultra-Low-Bit Language Model Quantization*，arXiv:2610.14934v1，`https://arxiv.org/abs/2610.14934v1`。
 
 - ModelOpt Post-Training Quantization Guides（`https://github.com/NVIDIA/Model-Optimizer/tree/f2f0d6958eb95374d816f3d6256a0be3738231a3`），固定commit `f2f0d6958eb95374d816f3d6256a0be3738231a3`，获取于2026-09-24T02:12:20+08:00；Recipes的全局/块尺度与校准条件，具体流程由实现页承接。
 

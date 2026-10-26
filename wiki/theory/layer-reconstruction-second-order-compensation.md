@@ -6,6 +6,7 @@ tags:
   - second-order
   - quantization-error
 sources:
+  - raw/papers/2026-10-20/revisiting-error-feedback
   - raw/papers/2026-09-21/norm-tweaking
   - raw/repositories/2026-09-21/aqlm
   - raw/papers/2026-09-22/gptvq
@@ -38,6 +39,8 @@ updated: 2026-10-26
 量化改变权重，但我们关心的是这种改变怎样影响计算结果。层输出重构用一批代表性输入衡量误差；二阶补偿进一步利用输入通道之间的关系，在固定一个量化值后调整其他权重，减少输出变化。
 
 本页先从 GPTQ v2 §3–4、式 (1)–(5)解释一条完整过程：用校准输入建立误差目标，固定一个量化值，补偿剩余权重，再沿列顺序重复。随后讨论向量码本、不同参考输入、联合重构和损失归约怎样改变这套问题。推导与教学例子由本项目整理，不是模型复现实验。
+
+[误差反馈设计](../methods/error-feedback-quantizer-design.md)将这类补偿进一步写成 $e=G_{\rm EF}q$：$q$ 是逐步相对当前输入的舍入误差，$G_{\rm EF}$ 是因果反馈矩阵，$G_{\rm EF}q$ 才是最终权重误差。它按指定输入度量选择因果反馈，并讨论下游敏感度与联合旋转；固定白噪声 trace 最优和真实有限网格的优劣分别保留，不能从解析反馈解直接推出整模型最优。（Revisiting Error Feedback v1 §3–4。）
 
 ## 1. 输出误差如何引入输入统计
 
@@ -536,6 +539,8 @@ $$L_{\rm moment}=\frac1C\sum_c\left(|\mu_F^c-\mu_Q^c|+|v_F^c-v_Q^c|\right),\qqua
 优化变量同样重要：只更新norm参数、更新全部权重、学习舍入或插入残差，其可达输出集合不同，不能单靠损失名称比较恢复能力。Norm Tweaking的参考由浮点当前块接收量化前缀输入产生；这与全浮点路径的参考不同，需连同[非对称输入](#7.%20%E5%8A%A0%E6%9D%83%E9%87%8D%E6%9E%84%E4%B8%8E%E9%9D%9E%E5%AF%B9%E7%A7%B0%E8%BE%93%E5%85%A5)一并记录。小参数量会减少优化状态，却仍可能需要穿过固定线性计算的输入反向。
 
 ## 来源身份
+
+- *Revisiting Error Feedback for Model Quantization*，arXiv:2610.18139v1，`https://arxiv.org/abs/2610.18139v1`。
 
 - Norm Tweaking: High-performance Low-bit Quantization of Large Language Models（`https://arxiv.org/abs/2309.02784v2`），`arXiv:2309.02784v2`；算法1、式2；第14节统计定义与反例为整理者教学展开。
 

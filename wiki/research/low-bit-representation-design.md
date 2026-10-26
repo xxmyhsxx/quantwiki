@@ -7,6 +7,7 @@ tags:
   - vector-quantization
   - sparsity
 sources:
+  - raw/papers/2026-10-20/fidelityq
   - raw/papers/2026-09-21/quip
   - raw/papers/2026-09-21/quip-sharp
   - raw/papers/2026-09-21/aqlm
@@ -76,6 +77,8 @@ SqueezeLLM 使用的任务敏感性目标则为 $\sum_i f_i e_i^2$：$e_i=\wideh
 
 [GSQ](../methods/gsq.md)在普通分组标量网格内训练每个权重的候选偏好与尺度，说明表示集合相同也可能因离散优化不同而得到不同质量。其软训练前向、无噪声硬导出和最后的尺度恢复应分别计入效果；[Beyond 4 bits](../methods/beyond-4-bits.md)则比较表示、校准与恢复数据的共同影响。两篇的局部配置不能直接拼成标量/向量表示的普遍优劣定理。（GSQ v2 §3–4。）
 
+[FidelityQ](../methods/fidelityq.md)在两位标量家族内拟合每行四个镜像值，再精确转换成两个符号平面和行幅度。它用表示约束换取规则的两路算术解码，并在固定码后按预测分歧选数据、训练幅值。转换无额外实数表示误差不等于模型无损；表示拟合、顺序补偿、恢复预算与 W2A16 实际内核各自承担不同部分。（FidelityQ v1 §3、附录算法与部署。）
+
 ## 3. 例外保留本质上是一次局部预算分配
 
 在第 1 节的直接编码表示中，给定候选例外集合 $S$，应比较“允许保留 $S$ 后重新优化主体”的误差与原误差，而不是只按原始权重大小排序。以存储为预算的问题可写成
@@ -117,6 +120,8 @@ DBW 与 StagQ 还改变了比较的前提：前者把存储对象换成两侧因
 这里给出的是后续研究的可检验设计，不报告已经执行组合实验。
 
 ## 来源身份
+
+- *FidelityQ: Preserving Predictive Fidelity in Ultra-Low-Bit Language Model Quantization*，arXiv:2610.14934v1，`https://arxiv.org/abs/2610.14934v1`。
 
 - QuIP: 2-Bit Quantization of Large Language Models With Guarantees（`https://arxiv.org/abs/2307.13304v2`），arXiv:2307.13304v2；坐标处理、谱界及有限网格边界。
 - Differentiable Bit-Widths: Co-optimizing Pruning and Quantization via SVD for Ultra-Efficient LLM Compression（`https://arxiv.org/abs/2610.06026v1`），`arXiv:2610.06026v1`；主体因子宽度、成对位宽与两阶段执行。

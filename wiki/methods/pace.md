@@ -7,6 +7,7 @@ tags:
   - mixed-precision
   - memory
 sources:
+  - raw/papers/2026-10-20/dynamic-scaling-fails
   - raw/papers/2026-10-26/pace
 paper_version: arXiv:2610.29545v1
 updated: 2026-10-26
@@ -40,6 +41,8 @@ $$
 $u_t$ 是 delta value，包含当前 value 与旧状态沿 key 返回值之间的差，不能直接把它当原始 $v_t$。（Background，式 GDR、delta。）
 
 因此状态量化与 KV 量化有不同的时间问题：递归状态每次更新后又被下一步读取，旧舍入误差会继续传播。固定容量不代表误差不会随时间变化。混合模型也仍可能有 full-attention 层的 KV cache；压缩递归状态并未压缩整个模型的所有请求状态。
+
+[尺度—状态反馈诊断](recurrent-state-scale-feedback.md)进一步区分每步写回误差与动态网格反馈：用浮点参考提供尺度可控制所测 GDN 的范数爆涨，但仍留下较大预测损伤。它要求同时报告尺度来源、粒度与量化暴露长度；其逐步量化实验未采用 PACE 的周期 buffer，不能直接视作 PACE 的质量结论。（When Dynamic Scaling Fails v1 §2、§4–7。）
 
 ## 2. 怎样减少写回次数而继续生成每个 token
 
@@ -248,5 +251,7 @@ $$
 延长decode周期没有消除所有质量差距，RULER的部分差距在不同decode周期下相似，作者推测与prefill有关；prefill周期变化没有实验。其他模型的列结构、head排序、静态尺度／随机舍入／旋转组合，以及完整服务下的状态提交与恢复，都不由本页所读论文自动覆盖。
 
 ## 来源身份
+
+- *When Dynamic Scaling Fails: A Scale-State Feedback Governs Recurrent-State Quantization in Linear-Attention and SSM LLMs*，arXiv:2610.15139v1，`https://arxiv.org/abs/2610.15139v1`。
 
 - PACE: Periodic and Channel-Aligned Encoding of Four-Bit Recurrent States，arXiv:2610.29545v1，`https://arxiv.org/abs/2610.29545v1`。
