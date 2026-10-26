@@ -8,9 +8,10 @@ tags:
   - matmul
   - performance
 sources:
+  - raw/papers/2026-10-26/24-sparsity
   - raw/papers/2026-09-21/marlin
   - raw/repositories/2026-09-21/marlin
-updated: 2026-10-23
+updated: 2026-10-26
 ---
 
 # Marlin：批处理 W4A16 GEMM 内核
@@ -109,6 +110,8 @@ Sparse-MARLIN 在 4 bit 权重之上叠加 NVIDIA Ampere 的结构化 2:4 稀疏
 
 两种新结构：非零值按 $N\times K/2$ 表示，再套用密集 Marlin 的压缩方式，8 个 4 bit 值装进一个 32 bit，得到 $N/8\times K/2$ 的最终尺寸，且每个 $64\times16$ tile 重排后每线程可做 128 bit 的连续加载与转置写出；元数据保存原矩阵中非零元素的位置，2:4 下每个索引 2 bit，并按 `mma.sp` 的 sparsity selector 约束重新排列，使一条 `ldmatrix` 覆盖后续四次 `mma.sp` 所需信息。这些预处理都是离线一次完成。
 
+是否值得在四位权重上增加稀疏，还需与同预算的更低密集位宽比较：[2:4 与继续降位](../research/structured-sparsity-versus-quantization.md)按每个原元素计值、位置码和尺度，给出组长128时 sparse INT4 与 dense INT3 同为3.125 bit的例子；它还区分精度下限、重训成本和整网收益。这是另一份固定版本研究的比较口径，不改变本页 MARLIN 的布局和原实验条件。
+
 ## 9. 证据与解释边界
 
 **内核层（论文的内核基准图与真实层形状图）。** 在 A10、$72\text{k}\times18\text{k}$ 的大矩阵、4 bit、$G=128$ 下：图1比较的是包含四位 PyTorch 实现在内的量化内核，加速比分母是调用 cuBLAS 的 FP16 PyTorch。各实现的单 token 收益已有差异；其他实现随输入数增加迅速退化。Marlin 在 batch 约 16–32 之前保持接近 $3.87\times$，之后随进入计算受限区间而下降，batch 128 时约 $1.5\times$。作者明确说明不同方法的尺度格式并非完全一致，因此这是量级比较而非严格同构比较。
@@ -129,3 +132,5 @@ Sparse-MARLIN 在 4 bit 权重之上叠加 NVIDIA Ampere 的结构化 2:4 稀疏
 | --- | --- |
 | MARLIN: Mixed-Precision Auto-Regressive Parallel Inference on Large Language Models（`https://arxiv.org/abs/2408.11743v1`） | `arXiv:2408.11743v1` |
 | IST-DASLab/marlin（`https://github.com/IST-DASLab/marlin/tree/1f25790bdd49fba53106164a24666dade68d7c90`） | `1f25790bdd49fba53106164a24666dade68d7c90` |
+
+- Is 2:4 Sparsity Still Worth It? Semi-Structured Sparsity versus Quantization in LLM Inference（`https://arxiv.org/abs/2610.28947v1`），arXiv:2610.28947v1；Equal Bits 与 Bit Accounting；详细范围见关联比较页。

@@ -6,12 +6,13 @@ tags:
   - second-order
   - quantization-error
 sources:
+  - raw/papers/2026-10-26/yaqa
   - raw/papers/2026-09-21/llm-mq
   - raw/papers/2026-09-23/rgsq
   - raw/papers/2026-09-26/casa-cross-layer-sensitivity
   - raw/papers/2026-09-22/hawq-v2
   - raw/papers/2026-09-26/quantization-price-prediction
-updated: 2026-10-13
+updated: 2026-10-26
 ---
 
 # 曲率加权量化误差：Fisher、双侧度量与量化集合
@@ -52,6 +53,8 @@ $$\operatorname{vec}_{col}(E)^\top(A\otimes S)\operatorname{vec}_{col}(E)
 行优先展开对应 $S\otimes A$，两种记号都可用，但不能混用。RGSQ 式 14 的中间乘积遵循列优先，末行却交换了因子，本页依恒等式修正。Kronecker 与 reshape 的基本关系见 [可逆变换与 Kronecker 乘积](../fundamentals/mathematics/invertible-transforms-and-kronecker-products.md)。
 
 当 $S=I$、$A=XX^\top/N$，该二次型为 $\|EX\|_F^2/N$，即按 token 平均的平方输出误差。若按全部输出元素取 MSE，还需除以输出通道数 $d_o$。固定候选的排序不受这个正比例因子影响，梯度与阈值的尺度却会改变；归约口径见[二阶重构](layer-reconstruction-second-order-compensation.md#1.1%20%E4%BA%8C%E9%98%B6%E7%9F%A9%E7%9A%84%E5%BD%92%E7%BA%A6%E4%B8%8E%E5%88%86%E7%89%87%E5%90%88%E5%B9%B6)。输入 Gram 已表达方向差异，欧氏输出重构并不等于各权重方向等价。
+
+[YAQA](../methods/yaqa.md)进一步区分怎样估计两侧因子：token 级 sketch A 降低方差但舍弃部分序列相关项，逐序列 sketch B 保留整段权重梯度结构但只做一轮因子迭代。两者从原模型输出采样目标来估计模型 Fisher，不是直接用真实标签的经验梯度外积；后续双向舍入反馈也不等于对原网格作任意欧氏化。统计估计、因子近似和离散求解须分别判断。
 
 ## 3. 阻尼与模态融合都会改变度量
 
@@ -107,3 +110,5 @@ $$|\mathcal L(W+E)-\mathcal L(W)|\le\sum_i s_i+\frac\Lambda2\|E\|^2.$$
 | Beyond Scalar Sensitivity（`https://arxiv.org/abs/2609.25916v1`） | arXiv:2609.25916v1 | Theorem 3.1，标量最坏乘性失真及其量词 |
 | HAWQ-V2（`https://arxiv.org/abs/1911.03852v1`） | arXiv:1911.03852v1 | §2.1，平均trace的方向假设 |
 | Predicting Quantization Price（`https://arxiv.org/abs/2609.28270v1`） | arXiv:2609.28270v1 | §3、附录B.1/D.2，因子分离与实际评分 |
+
+- Model-Preserving Adaptive Rounding（`https://arxiv.org/abs/2505.22988v1`），arXiv:2505.22988v1；§3.1–3.2 的序列统计、两类 sketch 和舍入反馈。

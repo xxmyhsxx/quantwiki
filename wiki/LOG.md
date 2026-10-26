@@ -2,6 +2,13 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · YAQA到2:4取舍的五项讲解式 ingest
+
+- 新增[YAQA](methods/yaqa.md)、[LIRQuant](methods/lirquant.md)、[TGQ](methods/tgq.md)、[QSelect](methods/qselect.md)及[2:4与继续降位](research/structured-sparsity-versus-quantization.md)。依次解释模型Fisher/序列sketch与双向反馈、噪声加权局部分组与全宽残差、扫描前预测/固定范围表/FPR、当前组合的最终KL接受与静态导出，以及强制轴/索引预算/删除能量/精度下限和质量恢复。
+- 同一student只读新增正文及必要Wiki前置，能复述五条主线；按其问题补清LIRQuant输入评分用于残差分析、实际只在三类局部位置分组，复读后接通。独立编辑逐页阅读全文，提出局部失真定义、排列与注意力符号混用、QSelect反例指代和FP8下限硬件范围等问题；回查原文后修订，并明确期望输出误差的归约。
+- 同步六个相关正文入口、SELF画像/下一项及READING。YAQA由局部补读扩展为方法主线，另增四篇固定版本论文，研读记录313条；未新增代码研读记录。下一项建议先核现成TGQ代码中预测组、范围重校准与部署buffer的衔接。
+- 独立编辑定向复读修订处及六处入口连接，无仍须修订的问题。新页元数据与来源目录、教学trace/位预算/范围表/删除能量算术及313条记录计数已核；13个受影响Wiki文件的1468处链接/静态锚点及差异空白检查通过。未取得LIRQuant/QSelect匹配实现，未核TGQ/2:4存档代码内部，也未运行作者程序、模型、训练、GPU或性能复现；作者报告、近似、教学推导和未核分支分别保留。
+
 ## 2026-10-26 · GSQ Q/K内部优化订正
 
 - 修正[GSQ](methods/gsq.md)对Q/K仅做初始化的误判：所核2 bit稠密Attention在`gptq.skip=false`时，先在`fasterquant()`内部以Gumbel/Lion更新logits与尺度2000步，再硬化写回；补清Cholesky重构损失、外层V/O→MLP衔接及`skip=true`的RTN分支。

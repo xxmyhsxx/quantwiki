@@ -7,6 +7,7 @@ tags:
   - memory
   - deployment
 sources:
+  - raw/papers/2026-10-26/qselect
   - raw/papers/2026-09-26/casa-cross-layer-sensitivity
   - raw/papers/2026-09-22/hawq-v2
   - raw/papers/2026-09-21/coopq
@@ -50,6 +51,8 @@ $$\min_{\boldsymbol b}\mathcal E(\boldsymbol b)\quad
 [SpQR](../methods/spqr.md) 和 [SqueezeLLM](../methods/squeezellm.md) 将额外精度分配到零散权重，分别按可补偿误差与任务敏感性等依据选择。此时高精度值之外还需保存位置，并执行稀疏修正；细粒度分配的预算分析见 [低比特表示设计空间](../research/low-bit-representation-design.md)。
 
 [ProQuant](../methods/proquant.md) 把选择单元扩展为整个 MoE 专家的“删除或保留位宽”：候选为0/2/3 bit，0 bit 删除专家并改变可路由集合；按原专家数计的平均1.5 bit，可能由部分0 bit和部分3 bit组成。它用量化前缀上的路由加权专家输出误差分配，随后用GPTQ及路由补偿的RMSNorm微调恢复质量。局部成本没有精确包含删除后的替代路由，固定代码还要求各层删除同样数量；预算、代理和最终模型需分别判断。（ProQuant v1 §3、算法附录。）
+
+[QSelect](../methods/qselect.md)固定所有层的位宽、组长和存储格式，只选每个模块采用 AWQ、GPTQ 或 AutoRound 的哪份候选。它在当前完整组合上临时替换并以最终输出 KL 决定接受，因而不把孤立层代价简单相加；默认模式仅保证选择数据上的已提交 KL 不增。跨层变换不一定能封装成独立候选，AWQ 的静态输入尺度也必须随模块保存。
 
 ## 2. 平均位宽和完整内存必须分别计算
 
@@ -183,3 +186,5 @@ $$C=\begin{pmatrix}1&-1\\-1&1\end{pmatrix}.$$
 补充来源身份：ProQuant: Preserving Expert Quality over Quantity in Ultra-Low-Bit Quantization of Mixture-of-Experts Models，arXiv:2610.30779v1，`https://arxiv.org/abs/2610.30779v1`。
 
 - Beyond Expert Rankings: Contrast Calibration for Mixed-Precision MoE Quantization（`https://arxiv.org/abs/2610.20353v1`），arXiv:2610.20353v1；反差校准、联合误差与字节预算。
+
+- Compressing Onboard Language Models for Space Robots under a Behavioral-Fidelity Requirement（`https://arxiv.org/abs/2610.29302v1`），arXiv:2610.29302v1；固定格式候选、算法 1/2、当前组合评分与导出状态。

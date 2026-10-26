@@ -6,6 +6,7 @@ tags:
   - clipping
   - sensitivity
 sources:
+  - raw/papers/2026-10-26/tgq
   - raw/articles/2026-09-24/modelopt-ptq-guides
   - raw/papers/2026-09-21/norm-tweaking
   - raw/papers/2026-09-21/quasar
@@ -82,6 +83,8 @@ $$
 W §3.1 的 MSE+Xent 案例在最后层使用输出分布相关目标，不等于“所有层都应改成交叉熵”。[层输出重构](layer-reconstruction-second-order-compensation.md)说明 $\|(W-\widehat W)X\|_F^2$ 如何包含输入的二阶统计；[AWQ](../methods/awq.md)采用的分组输出裁剪目标也不能叫作纯权重 MSE。
 
 范围还可以用梯度学习。[OmniQuant](../methods/omniquant.md) v3 §3.2 将当前权重极值 $a,b$ 映射为 $l=\beta a,u=\gamma b$，学习 $\beta,\gamma$，用 Transformer block 输出误差决定裁剪。相对强度使端点跟随等价变换后不断变化的权重范围；它不是直接最小化权重张量 MSE，也不表示按比例删掉权重。若 $\gamma=0.5$，只说明正端点变为当前最大值的一半，不能据此推断有一半元素被裁剪。
+
+[TGQ](../methods/tgq.md)在 Mamba 图像超分模型中，把“范围表是否固定”和“当前 token 选哪项范围”分开：用下游激活的量化相关描述量离线生成伪标签，训练扫描前预测器，再按实际预测分组重新校准每层/位置的范围。部署时表和预测器固定，组 ID 仍随输入变化；不重新统计裁剪边界不等于没有输入相关选择。其教师频域目标只用于离线优化边界。
 
 ### 2.1 选码范围和恢复参数可以分开优化
 
@@ -418,3 +421,5 @@ OnPTQ 的两条 token 分支与这里观察到的未来差异也不同：前者�
 - Beyond 4 bits: Data-Centric Post-training Quantization and Recovery（`https://arxiv.org/abs/2610.28537v1`），arXiv:2610.28537v1；校准统计与短预算恢复的数据交互。
 
 - Right On Q: Recovering Reasoning under Quantization via Self-Generated Trajectories（`https://arxiv.org/abs/2610.29378v1`），arXiv:2610.29378v1；自生前缀刷新与量化恢复训练。
+
+- Hardware-Friendly Token-Group Activation Quantization for Low-Bit Mamba Super-Resolution（`https://arxiv.org/abs/2610.16261v1`），arXiv:2610.16261v1；Method 的分组预测、范围重收集与 FPR 校准。

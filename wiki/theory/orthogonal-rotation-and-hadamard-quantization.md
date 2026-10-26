@@ -6,6 +6,7 @@ tags:
   - equivalent-transform
   - outliers
 sources:
+  - raw/papers/2026-10-26/lirquant
   - raw/papers/2026-09-21/resq
   - raw/repositories/2026-09-21/resq
   - raw/papers/2026-09-21/turboquant
@@ -23,7 +24,7 @@ sources:
   - raw/papers/2026-09-21/saw-int4
   - raw/papers/2026-10-07/centriq
   - raw/repositories/2026-09-21/quip
-updated: 2026-10-14
+updated: 2026-10-26
 ---
 
 # 正交旋转与量化：等价条件、离群值和在线代价
@@ -48,6 +49,8 @@ $$
 $$
 
 这是教学展开：变换是否有效要同时考察两侧误差及其对输出的影响，不能只展示某一侧最大值下降。
+
+[LIRQuant](../methods/lirquant.md)把局部通道分为两组，高敏感组学习正交变换，另一组使用固定 Hadamard；分配的是变换能力，未改变组间位宽。隔离也限制跨组扩散离群能量，因此小学习块未必更好。其全局残差旋转仍为全宽，RoPE 后 Q/K 和 FFN down 输入仍有在线变换，不能从局部参数减少推断全部旋转免费。
 
 ## 2. 为什么使用快速哈达玛变换
 
@@ -248,6 +251,8 @@ $$J(P_h)=a\|XP_l\|_F^2+b\|XP_h\|_F^2
 | MQuant: Unleashing the Inference Potential of Multimodal Large Language Models via Full Static Quantization（`https://arxiv.org/abs/2502.00425v2`） | `arXiv:2502.00425v2` | — |
 | TurboQuant（`https://arxiv.org/abs/2504.19874v1`） | arXiv:2504.19874v1 | 引理 1、算法 1；Haar 球面边缘与标量码本 |
 | NOVA-KV（`https://arxiv.org/abs/2608.04074v1`） | arXiv:2608.04074v1 | §3、附录 F；查询加权变换及满秩条件 |
+
+| LIRQuant: An Efficient Locally Isolated Rotation Quantization Method for Large Language Models（`https://arxiv.org/abs/2610.25675v1`） | arXiv:2610.25675v1 | §3 的局部隔离、全局残差与位置接入 |
 
 ## 教学计算材料
 
