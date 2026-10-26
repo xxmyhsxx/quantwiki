@@ -52,7 +52,9 @@ Llama 主设置把 $\tau$ 从 2 降到 0.05，将 $\kappa$ 从 100 增到 500。
 
 `main.py` 对非 MoE 且启用 `self_attn` 的路径先训练 Attention，再训练 MLP。`BaseModelWrapper.get_layer_initialization` 遇到 Q/K 时直接写入 GPTQ/RTN 初始化结果，只有其余投影调用 `setup_layer_training`，因此**这份代码没有复现论文所述的 Q/K GSQ 优化阶段**。V/O 完成后通过 `get_hard_weights()` 写回硬权重，训练 MLP 时不再优化 Attention 参数。
 
-`calculate_mse` 让参考与量化分支接收同一个当前输入 `batch`。参考通过 `forward_with_quantized(..., None, ...)` 恢复临时保存的浮点 Attention 权重，量化分支用 hook 替换相应投影；Attention 路径比较残差后的 Attention 输出，MLP 路径比较当前 block 输出。它是 $\|\widehat F(x_q)-F_{\rm ref}(x_q)\|^2$，不维护单独的浮点前缀输入 $x_{\rm fp}$。每块完成后重新加载硬权重，再推进训练/验证输入到下一块，所以输入已包含量化前缀误差。这与 EfficientQAT 所核的双前缀非对称重构有区别。
+`calculate_mse` 让参考与量化分支接收同一个当前输入 `batch`。Attention阶段，参考恢复临时保存的浮点Q/K，V/O仍用原浮点权重；量化分支使用已硬化冻结的Q/K和正在训练的V/O软权重，比较残差后的Attention输出。MLP阶段，参考分支把Q/K/V/O全部临时恢复成浮点，MLP也用未替换的浮点权重；量化分支则保持已经硬化冻结的Attention，hook仅替换正在训练的MLP，比较完整block输出。因此MLP重构目标也包含本块Attention的量化影响。
+
+这两阶段都是 $\|\widehat F(x_q)-F_{\rm ref}(x_q)\|^2$，不维护单独的浮点前缀输入 $x_{\rm fp}$。GPTQ初始化在克隆权重上计算并返回候选，不覆盖MLP原参数；`update_quantized_weights`保存原Attention权重后才替换，参考hook退出时恢复当前硬权重。每块完成后重新加载硬权重，再推进训练/验证输入到下一块，所以输入已包含量化前缀误差。这与 EfficientQAT 所核的双前缀非对称重构有区别。（补核`src/prior/gptq.py::fasterquant`与`BaseModelWrapper.forward_with_quantized`。）
 
 `GumbelSoftmaxFunction.backward` 保存并重放同一次 CUDA RNG 状态，重建前向概率再手写软梯度，避免持有整份概率张量；它没有另采一组独立噪声来代替前向的导数。以上为源码核对，不代表已验证训练随机数、分布式同步或所有模型 wrapper 的运行行为。
 
