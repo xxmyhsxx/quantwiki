@@ -16,7 +16,7 @@ updated: 2026-10-26
 
 GSQ 在保持普通分组标量表示的前提下，优化每个权重选择哪个整数码。训练时为候选码引入可微的随机软选择，与组尺度共同重构线性层、Attention 或 block 输出；导出时去掉辅助 logit 和随机噪声，只保留整数码及尺度。它说明标量表示内仍有离散优化空间，不要求部署一个可学习向量码本。
 
-本页依据 arXiv:2604.18556v2，静态核对作者仓库 `03fc16484c369e3127225615d5e03e8d3a6043e3` 的 2 bit 主体、局部位移、训练与保存入口。论文与固定代码的阶段安排有差异，分别说明；未运行作者训练、导出、模型或 kernel。
+本页依据 arXiv:2604.18556v2，静态核对作者仓库 `03fc16484c369e3127225615d5e03e8d3a6043e3` 的 2 bit 主体、局部位移、训练与保存入口。下文说明 Q/K 内部优化与外层训练的衔接、分支条件及论文与代码的位移边界处理差异；未运行作者训练、导出、模型或 kernel。
 
 ## 1. 训练候选偏好，而不是浮点潜权重
 
@@ -50,7 +50,11 @@ Llama 主设置把 $\tau$ 从 2 降到 0.05，将 $\kappa$ 从 100 增到 500。
 
 ### 固定代码的阶段与参考输入
 
-`main.py` 对非 MoE 且启用 `self_attn` 的路径先训练 Attention，再训练 MLP。`BaseModelWrapper.get_layer_initialization` 遇到 Q/K 时直接写入 GPTQ/RTN 初始化结果，只有其余投影调用 `setup_layer_training`，因此**这份代码没有复现论文所述的 Q/K GSQ 优化阶段**。V/O 完成后通过 `get_hard_weights()` 写回硬权重，训练 MLP 时不再优化 Attention 参数。
+`main.py` 对非 MoE 且启用 `self_attn` 的路径先处理 Attention，再训练 MLP。以下以含独立 `q_proj/k_proj` 的稠密 Attention 和所核 2 bit 路径为准：当 `gptq.skip=false` 时，`BaseModelWrapper.get_layer_initialization` 先调用 `GPTQ.fasterquant()`；Q/K 在这个函数内部完成 GPTQ 初始化和 GSQ 优化，再硬化写回，并非只做初始化。
+
+Q/K 的内部循环创建 Gumbel 量化器，用 Lion 同时更新候选 logits 和组尺度，固定执行 2000 次优化迭代，温度与 logit 倍率按配置调度。损失为代码中的 `torch.linalg.norm((W - W_q) @ self.H, ord='fro')**2`，以原权重 `W` 和当前软权重 `W_q` 比较线性重构；此时 `self.H` 已是加阻尼输入二阶统计矩阵的 Cholesky 因子，而非统计矩阵本身。循环结束后，`get_hard_weights()` 返回无噪声硬权重与尺度，由调用方写入 Q/K。（`src/prior/gptq.py::cholesky/fasterquant`、`src/models/base.py::get_layer_initialization`。）
+
+随后 V/O 进入外层 `setup_layer_training` 联合优化 Attention 输出，完成后硬化写回；训练 MLP 时不再优化 Attention 参数。因此 Q/K 没有进入外层 trainer，是因为它们已在 `fasterquant()` 内部优化。若 `gptq.skip=true`，调用方改走 `rtn_quantize` 并直接写入 Q/K，不进入上述内部循环；这一分支不能与前面的 GPTQ→GSQ 路径混为一谈。
 
 `calculate_mse` 让参考与量化分支接收同一个当前输入 `batch`。Attention阶段，参考恢复临时保存的浮点Q/K，V/O仍用原浮点权重；量化分支使用已硬化冻结的Q/K和正在训练的V/O软权重，比较残差后的Attention输出。MLP阶段，参考分支把Q/K/V/O全部临时恢复成浮点，MLP也用未替换的浮点权重；量化分支则保持已经硬化冻结的Attention，hook仅替换正在训练的MLP，比较完整block输出。因此MLP重构目标也包含本块Attention的量化影响。
 
@@ -92,4 +96,4 @@ loss  = mean((Y_q - stopgrad(Y_ref))**2)
 ## 来源身份
 
 - GSQ: Highly-Accurate Low-Precision Scalar Quantization for LLMs via Gumbel-Softmax Sampling，arXiv:2604.18556v2，`https://arxiv.org/abs/2604.18556v2`；正文、算法1–2、附录A–H与代表表，PDF第5页公式回查；其余附表与全部模型分支未逐项重核。
-- IST-DASLab/GSQ，commit `03fc16484c369e3127225615d5e03e8d3a6043e3`，`https://github.com/IST-DASLab/GSQ/tree/03fc16484c369e3127225615d5e03e8d3a6043e3`；`src/quantization/gumbel_quantizer_2bit.py`、`gumbel_quantizer_int.py`、`src/trainer.py`、`src/models/base.py`、`llama.py`、`main.py`和`save_model.py`所述路径；未安装或执行上游。
+- IST-DASLab/GSQ，commit `03fc16484c369e3127225615d5e03e8d3a6043e3`，`https://github.com/IST-DASLab/GSQ/tree/03fc16484c369e3127225615d5e03e8d3a6043e3`；`src/quantization/gumbel_quantizer_2bit.py`、`gumbel_quantizer_int.py`、`src/trainer.py`、`src/models/base.py`、`llama.py`、`src/prior/gptq.py::cholesky/fasterquant`、`main.py`和`save_model.py`所述路径；未安装或执行上游。

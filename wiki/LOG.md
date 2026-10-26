@@ -2,6 +2,13 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · GSQ Q/K内部优化订正
+
+- 修正[GSQ](methods/gsq.md)对Q/K仅做初始化的误判：所核2 bit稠密Attention在`gptq.skip=false`时，先在`fasterquant()`内部以Gumbel/Lion更新logits与尺度2000步，再硬化写回；补清Cholesky重构损失、外层V/O→MLP衔接及`skip=true`的RTN分支。
+- 同步SELF画像与优先项、READING既有代码范围及下方原入库记录；撤回由该误判推导的版本缺口，保留位移clip/mask、外部导出与运行限制。不新增来源，研读记录仍309条。
+- 定向静态回查固定commit的`main.py`、`src/models/base.py::get_layer_initialization`和`src/prior/gptq.py::cholesky/fasterquant`；未运行训练、压缩器、模型或GPU。
+- 三个受影响Wiki文件的1309处链接/静态锚点及差异空白检查通过；修订正文按调用顺序复核，未扩大为整仓库或运行验证。
+
 ## 2026-10-26 · 第二位 student 的机制追问补充
 
 - 新student只依据老师讲解提出五个机制问题，不读原文。完善[Beyond 4 bits](methods/beyond-4-bits.md)两侧曲率与KL连接、[GSQ](methods/gsq.md)完整block MSE调用、[NatScale](methods/natscale.md)平方能量/one-nat与LP取整例，以及[H-SVDQuant](methods/h-svdquant.md)代理L2闭式和确定性完整输出LS的区别。
@@ -35,7 +42,7 @@
 ## 2026-10-26 · GSQ 讲解式 ingest
 
 - 新增[GSQ](methods/gsq.md)，连接候选logit/尺度、Gumbel软前向/导数、退火/硬化、局部位移与阶段重构；保留训练辅助状态、未量化张量、整网尺度恢复和性能口径。
-- student只对老师讲解追问尺度与阶段/输入关系；定向核固定代码后补清Q/K只初始化、V/O硬化、参考与量化分支共享量化前缀输入；区别论文的Q/K训练、位移clip与代码mask，以及MRCR重复次数。student听补讲后无阻塞追问。
+- student只对老师讲解追问尺度与阶段/输入关系；当时补入V/O硬化与两分支共享量化前缀输入，但将Q/K误判为只初始化，后续review已回查并在本日“GSQ Q/K内部优化订正”中修正。保留论文位移clip与代码mask的差异，以及MRCR重复次数分歧。student听补讲后无阻塞追问，不代表来源事实已核全。
 - 连接表示页与前篇，新增论文/代码两条范围，记录306条；没有运行上游训练、压缩器、模型或GPU。算术、范围计数及相关链接检查通过。
 
 ## 2026-10-26 · Beyond 4 bits 讲解式 ingest
