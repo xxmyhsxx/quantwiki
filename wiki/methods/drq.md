@@ -93,6 +93,43 @@ $$
 
 精确 min-max 恒等式不等于实际搜索得到全局最优：数值求最坏方向、受限整数搜索和最终任务质量还要分别判断。附录关于更多校准样本的定理，也预先假设总体重构最优与评价目标存在失配；它证明这种既有失配不一定被增加同分布样本消除，没有证明增加数据总是无用。
 
+### 3.1 最大特征向量怎样变回输入方向
+
+$B=C^{-1/2}E^\top EC^{-1/2}$ 的单位最大特征向量 $z$ 位于变换后的坐标，原输入方向是
+
+$$
+u=C^{-1/2}z,\qquad \|z\|_2=1
+\ \Longrightarrow\ u^\top Cu=1.
+$$
+
+这是把 $C$ 定义的椭球归一化变成单位球，再将方向变回输入坐标。$C^{-1/2}$ 指正定矩阵的对称逆平方根；一般不能把 $z$ 原样当作 $u$。等价地，输入方向满足广义特征方程 $E^\top Eu=\lambda Cu$，无需把两套坐标的“单位长度”混为一谈。
+
+取整理者构造的二维例子：
+
+$$
+C=\begin{bmatrix}2&1\\1&2\end{bmatrix},\qquad E=(1,1).
+$$
+
+这可由论文配方的 $\beta=0.5$、$H=\left[\begin{smallmatrix}3&2\\2&3\end{smallmatrix}\right]$ 得到。$C$ 沿 $(1,1)$ 的特征值为3，因此
+
+$$
+B=\frac13\begin{bmatrix}1&1\\1&1\end{bmatrix},\quad
+\lambda_{\max}=\frac23,\quad
+z=\frac1{\sqrt2}(1,1)^\top,\quad
+u=\frac1{\sqrt6}(1,1)^\top.
+$$
+
+$u$ 的欧氏长度不是1，但 $u^\top Cu=1$；$\|Eu\|_2^2=2/3$。若预算 $\alpha=3$，取
+
+$$
+\Delta^*=3uu^\top=
+\frac12\begin{bmatrix}1&1\\1&1\end{bmatrix},
+$$
+
+就有 $\operatorname{tr}(C\Delta^*)=3$，新增误差
+$E\Delta^*E^\top=2=\alpha\lambda_{\max}$，恰好用满预算并达到最坏值。
+若误用 $\Delta=3zz^\top$，成本为9，已经超出预算。该例只核对坐标、约束与目标，没有模拟作者的数值特征方向求解器。（§3.2；附录 Worst-case reconstruction loss，例子为整理者展开。）
+
 ## 4. 怎样修改整数码
 
 固定组尺度 $s>0$ 与 zero-point $z$ 后，权重 $\hat w=s(q-z)$ 只随整数码 $q$ 改变。DRQ 使用基方法完成缩放／旋转后的浮点参考和同坐标激活，避免拿变换前后不同对象作比较。处理完当前 block 后，用细化后的 block 生成下一 block 的校准输入。（附录 Algorithmic Details。）

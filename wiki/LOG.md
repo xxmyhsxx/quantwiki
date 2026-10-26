@@ -2,6 +2,13 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · 五篇方法的推导与教学例补充
+
+- 根据student提出的七个问题完善原有五页，没有另建聊天问答页。[DualQuant](methods/dualquant.md)补两组尺度恢复/归约；[DRQ](methods/drq.md)补非对角C的坐标与预算；[ProQuant](methods/proquant.md)补条件平均成本与频率加权目标、共享尺度补偿及冲突；[Low-Bit N-Gram](methods/lowbit-ngram.md)补非单位码本端点和完整BF16候选例；[PACE](methods/pace.md)补两token消去中间状态和buffer/flush误差递推。
+- 定向复核相应原文与固定代码；例子和扩展式标为整理者推导，区分实际输入坐标、条件期望、参考/近似递推、输出与提交阶段。SELF与七条既有研读范围同步，不新增来源，记录仍302条。
+- 同一提问student读新增对应段落后，原七个卡点已能接上，暂无追问；没有把这轮反馈写成源码事实或实验验证。数学例只在CPU核算，未运行作者程序、模型、求解器或设备。
+- 独立编辑阅读全文五页，指出ProQuant新增符号未定义、N-Gram窗口计分总量有歧义；补清符号与条件，并回查论文及固定perplexity函数后，编辑定向复读确认两处已解决。两组归约、坐标预算、共享尺度、BF16候选与精确分数递推核算通过；7个受影响Wiki文件的1278处链接/静态锚点、302条记录及差异空白检查通过。
+
 ## 2026-10-26 · Engram FP8 scale打包、分片与投影消费
 
 - 完善[Engram执行](implementation/deepinfer-engram-execution.md)现有页第9节：沿token2的表行18/404，核已有E4M3表/E8M0 scale加载、FP32正常二次幂恢复与指数打包、all-gather后本地组SF分片、数据owner/SF peer的不同坐标、跨层SF prefix和取回列主序stride。

@@ -69,6 +69,60 @@ buffer 只覆盖近期尚未提交的更新，不是完整历史 KV；未满周�
 
 论文未提供本轮可核对的完整 buffer 物理字段和 kernel 实现，尤其写入强度及量化元数据怎样保存、末尾不足周期怎样封装，不能由这份调度示意补猜；这不影响上述“从起点与近期递推求输出、周期末提交”的数学主线。
 
+### 2.1 两个 token 怎样在不保存中间状态时相接
+
+数学递推需要第一步的结果，但第二步未必需要整张 $S_1$。将
+$S_1=a_1S_0+k_1u_1^\top$ 代入第二步所需的投影，得到
+
+$$
+S_1^\top k_2=a_1S_0^\top k_2+u_1(k_1^\top k_2),
+$$
+$$
+u_2=\beta_2\left[v_2-a_2a_1S_0^\top k_2
+-a_2u_1(k_1^\top k_2)\right].
+$$
+
+右边只需要起点状态的投影、第一步的 delta value 和两个 key 的内积。随后当前输出也能直接展开：
+
+$$
+o_2=a_2a_1S_0^\top q_2
++a_2u_1(k_1^\top q_2)+u_2(k_2^\top q_2).
+$$
+
+一般周期中的依赖同样满足
+
+$$
+u_i+\beta_i\sum_{j<i}\frac{\alpha_i}{\alpha_j}
+(k_j^\top k_i)u_j
+=\beta_i(v_i-\alpha_iS_0^\top k_i).
+$$
+
+它对 $u_1,\ldots,u_C$ 是下三角关系：当前项只依赖更早的项，这正是前述三角求解的来源。decode时未来token尚未知，只能随当前前缀增长计算；并没有预先拿到未来输入。$u_j$ 是可由近期输入生成的中间量，这里不指定作者实际buffer是否保存它。
+
+取一个周期为2的教学例，$S_0$ 视为已解码的起点，先不加入buffer误差和本轮flush舍入：
+
+$$
+S_0=I_2,\quad a_1=a_2=\beta_1=\beta_2=0.5,\quad
+k_1=k_2=(1,0)^\top,
+$$
+$$
+v_1=(3,1)^\top,\quad v_2=(1,3)^\top,\quad q_2=(1,1)^\top.
+$$
+
+第一步 $u_1=0.5[(3,1)-0.5(1,0)]^\top=(1.25,0.5)^\top$。第二步所需投影直接为
+$0.5(1,0)^\top+u_1=(1.75,0.5)^\top$，所以
+$u_2=0.5[(1,3)-0.5(1.75,0.5)]^\top=(0.0625,1.375)^\top$。
+不写出 $S_1$，也能得到
+
+$$
+o_2=0.25(1,1)^\top+0.5u_1+u_2
+=(0.9375,1.875)^\top.
+$$
+
+周期末要提交时才形成完整
+$S_2=\left[\begin{smallmatrix}0.9375&1.625\\0&0.25\end{smallmatrix}\right]$，
+再交给状态量化器。上述结果与显式逐步递推相同。不保存完整中间矩阵，并不消除因果依赖、起点状态读取或小型临时计算；它改变的是怎样组织这些依赖以及何时写回全状态。公式与数字均为按论文Background递推展开的教学计算，没有核作者kernel的具体寄存器、缓存或调度。
+
 ## 3. 周期怎样影响误差传播
 
 若参考与量化状态使用相同的递推输入，尚未注入下一次舍入时，状态误差满足
@@ -90,6 +144,56 @@ $$
 例如同样 $e_h$、$a_h=0.99$，每 token 注入的系数约为 50.25，每 8 token 注入时约为 6.73。它解释了减少注入次数的方向；不是实测模型误差倍数，也不表示延长周期后每次注入能量、buffer 误差都相同。
 
 论文用 head 的平均衰减代入上式作保留误差评分。对时变 $a_t$，逐段严格传播涉及实际乘积；仅有全局均值不能无条件替代每段乘积上界。独立误差假设也不是确定性最近舍入自动满足的性质。因此不把该评分当成任意输入下的严格任务误差保证。周期越长虽减少舍入次数，却线性增加 buffer，也不能推到周期无限长最好。（Rounding Period and Error Propagation。）
+
+### 3.1 将 buffer 误差与状态写回误差放进同一递推
+
+前面的齐次传播式只隔离已有状态误差。为加入buffer量化，先固定参考与近似路径的 $a_t,\beta_t,q_t$，令实际从buffer解码并完成必要归一化的输入为 $\widetilde k_t,\widetilde v_t$。定义
+
+$$
+A_t=a_t(I-\beta_tk_tk_t^\top),\quad
+b_t=\beta_tk_tv_t^\top,\qquad
+\widetilde A_t=a_t(I-\beta_t\widetilde k_t\widetilde k_t^\top),\quad
+\widetilde b_t=\beta_t\widetilde k_t\widetilde v_t^\top.
+$$
+
+参考状态满足 $S_t=A_tS_{t-1}+b_t$。将近似路径区分成“本步递推后、写回舍入前”的 $\widehat S_t^-$，以及计入写回舍入后的 $\widehat S_t^+$：
+
+$$
+\widehat S_t^-=\widetilde A_t\widehat S_{t-1}^++\widetilde b_t,
+\qquad
+\widehat S_t^+=\widehat S_t^-+r_t,
+$$
+
+其中非flush时 $r_t=0$，flush时
+$r_t=Q_{\rm state}(\widehat S_t^-)-\widehat S_t^-$，
+$Q_{\rm state}$ 包含编码后恢复成数值的过程。两种 $\widehat S$ 是分析用的等效状态，不要求在周期内逐步物化或保存全矩阵。
+
+记 $\delta S_t^\pm=\widehat S_t^\pm-S_t$，整理者直接展开得到
+
+$$
+\boxed{\delta S_t^+
+=\widetilde A_t\delta S_{t-1}^+
++\underbrace{(\widetilde A_t-A_t)S_{t-1}
++(\widetilde b_t-b_t)}_{d_t:\ \text{本步输入误差}}
++\underbrace{r_t}_{\text{flush状态舍入}}.}
+$$
+
+第一项传播旧误差；$d_t$ 同时包含key改变状态更新方向和key/value改变新写入的影响。若只有value变为 $v_t+\delta v_t$、key保持相同，就简化为
+$d_t=\beta_tk_t\delta v_t^\top$。若key也变，$\widetilde A_t-A_t$ 一般非零，不能只给写入项增加误差。这里的key误差指量化并重新归一化后的差，不能直接用原始舍入差代替。
+
+按照第2节“先算当前输出、再提交状态”的数学调度，
+$\widehat o_t=(\widehat S_t^-)^\top q_t$，所以当前输出误差为
+$(\delta S_t^-)^\top q_t$。本次flush新增的 $r_t$ 影响后续递推，不能提前加到已经算出的当前输出中。若query也改变，输出还要加上 $(\widehat S_t^-)^\top(\widetilde q_t-q_t)$；若衰减或写入强度改变，也须将相应差异计入 $\widetilde A,\widetilde b$。这不是对全模型所有误差都共享同输入的假设。
+
+沿用第2.1节例子，只人为令buffer中的
+$\widetilde v_1=v_1+(0,0.25)^\top$，其他输入相同，并且第一步不flush。第一步状态误差为
+$\left[\begin{smallmatrix}0&0.125\\0&0\end{smallmatrix}\right]$。
+第二步的传播矩阵为
+$A_2=\operatorname{diag}(0.25,0.5)$，没有新的输入误差，于是flush前误差为
+$\left[\begin{smallmatrix}0&0.03125\\0&0\end{smallmatrix}\right]$，
+当前输出误差为 $(0,0.03125)^\top$。若此时flush，提交状态还要再加实际量化产生的 $r_2$；本例没有指定某个4 bit量化器，因而不猜它的数值。
+
+延长周期减少的是 $r_t$ 非零的次数，并不让每个token的 $d_t$ 自动消失。buffer位宽、key归一化、输入范围和递推收缩共同决定这些输入误差；单次flush的舍入误差本身也可能随周期变化。第3节的几何级数只解释固定条件下的舍入注入，不能当作含buffer误差的完整质量界。（依据论文Background、Error Propagation和Separate Key and Value Buffer Widths展开；计算为教学例，未运行模型或kernel。）
 
 ## 4. 为什么沿 key 轴分组，以及哪些 heads 用 8 bit
 
