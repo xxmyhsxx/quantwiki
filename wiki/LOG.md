@@ -2,6 +2,12 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · DualQuant 讲解式 ingest
+
+- 新增[DualQuant](methods/dualquant.md)，讲清权重双尺度、列尺度移到激活、固定量化值的闭式更新、尺度格式与收敛前提；保留激活侧证据和所选质量/部署结果的条件。
+- 核固定代码单 split 主线，区分模拟与真实打包报告；记录论文两侧约束与代码只投影 alpha、初始化方向和内部块尺度的差异，外部格式 backend 未取得。校准页与 SELF 衔接，新增论文/代码两条研读记录。
+- student 仅读正文，能复述表示、求解、推理和条件，未发现必须补写的理解缺口。标量教学例、296条研读计数、4个受影响Wiki文件的1280处链接/静态锚点和差异空白检查通过；本轮只做静态研读，没有模型、GPU或性能复现。
+
 ## 2026-10-26 · Engram 接收区复用与 Graph 衔接
 
 - 扩充[Engram执行](implementation/deepinfer-engram-execution.md)现有页：固定层stride与from_blob别名、请求记录和hook寿命、逐层GIN wait与issue计数复位、投影设备读完的边界、下一次全层fetch的覆盖依赖，以及主图捕获/重放不再执行Python hook的衔接。

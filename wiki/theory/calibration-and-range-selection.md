@@ -34,7 +34,8 @@ sources:
   - raw/repositories/2026-10-07/pivot-q
   - raw/papers/2026-09-21/smoothquant-plus
   - raw/papers/2026-09-21/veq
-updated: 2026-10-23
+  - raw/papers/2026-10-26/dualquant
+updated: 2026-10-26
 ---
 
 # 校准数据与量化范围选择
@@ -118,6 +119,8 @@ $$
 这种做法依赖模型中可用的 BN 统计。LayerNorm/RMSNorm 的输入相关归一化没有相同的固定总体统计，不能照抄 BN 范围公式；[等价变换页](diagonal-scaling-equivalent-transform.md)进一步区分固定 BN 融合与归一化输出侧缩放。缺少真实数据时，应降低对部署分布覆盖的确信程度，而不是宣称“无需数据所以没有分布风险”。
 
 ### 免校准仍可使用当前 token 的统计
+
+[DualQuant](../methods/dualquant.md) 提供只用静态权重求通道变换的例子：离线交替拟合行列尺度以降低权重 MSE，推理时用列尺度缩放激活，再按当前输入求原生 token／块尺度。因而“无校准前向”不等于“无在线统计”，权重重构最优也不等于对任意输入的激活量化最优；其激活侧收益、格式约束与固定代码差异分别见方法页。（DualQuant v1 §4、激活消融附录。）
 
 [CentriQ](../methods/centriq.md#3.%20%E5%85%8D%E6%A0%A1%E5%87%86%E4%B8%8D%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%9C%89%E5%9C%A8%E7%BA%BF%E7%BB%9F%E8%AE%A1) v1 §4.2 提供一个不同于固定 BN 统计的例子：先移除当前 token 的均值并旋转，再用其绝对值的0.9995分位数除以半正态分位数，估计散布；固定高斯4位裁剪常数与位宽共同确定动态步长。它没有先用 prompt 数据拟合逐模型参数，但每个 token 仍需在线统计。
 
@@ -380,6 +383,7 @@ OnPTQ 的两条 token 分支与这里观察到的未来差异也不同：前者�
 | 来源 | 版本或快照 | 说明 |
 | --- | --- | --- |
 | CentriQ（`https://arxiv.org/abs/2610.06260v1`） | arXiv:2610.06260v1 | 免校准与在线分位数、分布假设和开发集的区别 |
+| DualQuant（`https://arxiv.org/abs/2610.13767v1`） | arXiv:2610.13767v1 | 权重求变换、在线原生激活尺度与任务质量的区别 |
 | PIVOT-Q（`https://arxiv.org/abs/2610.05745v1`）；作者实现（`https://github.com/ruanruan-andy/PIVOT-Q/tree/74d6e1f8994a03eb45aae5c316a743abda2cba15`） | arXiv:2610.05745v1；`74d6e1f8994a03eb45aae5c316a743abda2cba15` | 学生环境状态、段内选择、锚点来源与恢复预算；代码限定 GR00T+QuantVLA 主路径 |
 | Calibrate the Decisions That Change the Future（`https://arxiv.org/abs/2609.36828v1`） | `arXiv:2609.36828v1` | 当前量化前缀、静态 anchor、风险选择与轨迹刷新 |
 | QERA: an Analytical Framework for Quantization Error Reconstruction（`https://arxiv.org/abs/2410.06040v2`） | `arXiv:2410.06040v2` | 二阶矩、校准规模与 padding 假设 |
