@@ -11,7 +11,7 @@ updated: 2026-10-26
 
 本次于 2026-10-05 依据当前正文与历史 LOG 建立索引，不表示在这一天重新研读所有来源。初始范围是当前知识页登记使用的外部资料：127 份本地资料（74 篇论文、16 份文章/文档、37 个代码仓库版本）及 3 个仅以固定 commit 外链登记的仓库版本。后续实际研读可以补入尚未写入 Wiki 的资料；原始资料的文件核验与模型运行另按任务记录说明。
 
-当前有明确范围依据的研读记录 **304 条**；原58条历史范围记录已全部处理，当前此类待核记录为 **0条**。这些数量表示记录状态，不是全文阅读率或科学正确率。
+当前有明确范围依据的研读记录 **306 条**；原58条历史范围记录已全部处理，当前此类待核记录为 **0条**。这些数量表示记录状态，不是全文阅读率或科学正确率。
 
 2026-10-13 全库内容审查已完成，见[分批记录](LOG.md#2026-10-13%20%C2%B7%20%E5%85%A8%E5%BA%93%E5%88%86%E6%89%B9%E5%AE%A1%E6%9F%A5%EF%BC%9A%E7%AC%AC%2030%20%E6%89%B9)；该轮内容审查定向回查核心主张，保留各来源原有研读范围与日期。
 
@@ -32,6 +32,7 @@ updated: 2026-10-26
 
 | 来源与固定版本 | 可确认的研读范围 | Wiki 成果：主承接页 | 尚未核查或验证 | 有依据的日期 |
 | --- | --- | --- | --- | --- |
+| GSQ（`https://arxiv.org/abs/2604.18556v2`）<br>arXiv:2604.18556v2 | 正文Gumbel软选码/硬化、算法与附录A–H相关初始化/饱和/阶段/协议、代表主表及PDF5公式；软导数、预算与温度/噪声区别 | [GSQ](methods/gsq.md)；[表示设计](research/low-bit-representation-design.md) | 未逐项核全部模型/附表，MRCR重复次数差异保留；没有训练或性能复现 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20GSQ%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | Beyond 4 bits（`https://arxiv.org/abs/2610.28537v1`）<br>arXiv:2610.28537v1 | 正文表示/校准/恢复、主表与配置/协议/交叉恢复附录，PDF4–5页图表；二阶矩混合、Kronecker交叉项、码本共享和差中之差教学展开 | [表示、校准与恢复](methods/beyond-4-bits.md)；[校准分工](theory/calibration-and-range-selection.md) | 未逐点重建全部曲线与附表；未取得匹配实现/打包或模型运行，容量与FLOP不当推理性能 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20Beyond%204%20bits%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | Model-Preserving Adaptive Rounding / YAQA（`https://arxiv.org/abs/2505.22988v1`）<br>arXiv:2505.22988v1 | 为Beyond 4 bits定向补读§3.1–3.2：输入/输出曲率因子、量化器独立与两侧反馈 | [前置机制](methods/beyond-4-bits.md) | 非完整YAQA ingest，未核全部sketch/证明/实验、匹配代码与trellis物理配置 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20Beyond%204%20bits%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | PACE（`https://arxiv.org/abs/2610.29545v1`）<br>arXiv:2610.29545v1 | 正文递推/chunk/误差/列结构/方法与设置；主表、buffer位宽、零点及吞吐/内存附录；核状态与buffer预算、平均衰减条件；补两token消去中间状态、三角关系及buffer输入/flush误差展开 | [PACE](methods/pace.md)；[KV对象对照](theory/kv-cache-quantization-objects-and-granularity.md) | 匹配代码/buffer物理门控字段未核；未逐点重建图或所有周期表；完整PACE混合配置未计时，无运行 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20PACE%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest)；[2026-10-26 讲解补充](LOG.md#2026-10-26%20%C2%B7%20%E4%BA%94%E7%AF%87%E6%96%B9%E6%B3%95%E7%9A%84%E6%8E%A8%E5%AF%BC%E4%B8%8E%E6%95%99%E5%AD%A6%E4%BE%8B%E8%A1%A5%E5%85%85) |
@@ -275,6 +276,7 @@ updated: 2026-10-26
 
 | 来源与固定版本 | 可确认的研读范围 | Wiki 成果：主承接页 | 尚未核查或验证 | 有依据的日期 |
 | --- | --- | --- | --- | --- |
+| IST-DASLab/GSQ（`https://github.com/IST-DASLab/GSQ/tree/03fc16484c369e3127225615d5e03e8d3a6043e3`）<br>`03fc16484c369e3127225615d5e03e8d3a6043e3` | 2 bit/local-shift量化器的初始化/软前向/RNG重放梯度/硬化，trainer与Llama/base重构、main阶段及保存配置；核Q/K不建GSQ优化器、同输入参考分支 | [GSQ实现边界](methods/gsq.md) | 与论文Q/K阶段、边界clip/mask有差异；外部压缩器/完整GGUF/分布式和全部wrapper未核，无运行 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20GSQ%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | dualverse-ai/lowbit-ngram（`https://github.com/dualverse-ai/lowbit-ngram/tree/a1d5f4d5ecc7e1a82d86de5f355e5e9c4831506d`）<br>commit `a1d5f4d5ecc7e1a82d86de5f355e5e9c4831506d` | quantization码本/尺度/pack/compress、模型四表输入与质量评估decompress、宽160 Qwen Triton按行解码；补复核top尺度、候选逐次舍入/选码与SSE评分；定向核perplexity每窗后512位置计分与总token数 | [Low-Bit N-Gram](methods/lowbit-ngram.md) | 大模型完整加载/DeepSeek设备分支、checkpoint代码未核；未运行训练/质量或设备性能 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20Low-Bit%20N-Gram%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest)；[2026-10-26 讲解补充](LOG.md#2026-10-26%20%C2%B7%20%E4%BA%94%E7%AF%87%E6%96%B9%E6%B3%95%E7%9A%84%E6%8E%A8%E5%AF%BC%E4%B8%8E%E6%95%99%E5%AD%A6%E4%BE%8B%E8%A1%A5%E5%85%85) |
 | ThrowBug/ProQuant（`https://github.com/ThrowBug/ProQuant/tree/2a6926222970944772a7751125a415bd19946b5e`）<br>commit `2a6926222970944772a7751125a415bd19946b5e` | Qwen3成本/前缀、无token均值插补、PoPSolver额外等剪枝约束、物理删除/映射、RoCo hook/折叠与蒸馏损失 | [ProQuant](methods/proquant.md) | Qwen3.5另分支未取得；未完整核GPTQ/保存/设备路径，未执行求解或微调 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20ProQuant%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | MahsaMoonlike/dualquant（`https://github.com/MahsaMoonlike/dualquant/tree/d84b7e9dff653320e47c06a365eb8295c1825bc3`）<br>commit `d84b7e9dff653320e47c06a365eb8295c1825bc3` | main→Dualquant.wrap→单split分组迭代/重构→PermLinear；配置、初始化、alpha投影/beta未投影与外部backend入口；补复核分组重构后拼接与浮点Linear的归约关系 | [DualQuant](methods/dualquant.md) | 外部BLOCKFMT_BACKEND未取得；未核完整真实打包/设备内核、所有split/格式分支；未加载pt或运行 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20DualQuant%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest)；[2026-10-26 讲解补充](LOG.md#2026-10-26%20%C2%B7%20%E4%BA%94%E7%AF%87%E6%96%B9%E6%B3%95%E7%9A%84%E6%8E%A8%E5%AF%BC%E4%B8%8E%E6%95%99%E5%AD%A6%E4%BE%8B%E8%A1%A5%E5%85%85) |

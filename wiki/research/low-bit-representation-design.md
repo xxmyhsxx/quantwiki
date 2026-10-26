@@ -15,7 +15,8 @@ sources:
   - raw/papers/2026-10-07/dbw
   - raw/repositories/2026-10-07/dbw
   - raw/papers/2026-10-07/stagq
-updated: 2026-10-23
+  - raw/papers/2026-10-25/gsq
+updated: 2026-10-26
 ---
 
 # 低比特表示的设计空间：坐标、码本与例外预算
@@ -73,6 +74,8 @@ SqueezeLLM 使用的任务敏感性目标则为 $\sum_i f_i e_i^2$：$e_i=\wideh
 
 这些是由各方法目标整理出的分析，不是跨模型实验证明。具体推导见 [层重构](../theory/layer-reconstruction-second-order-compensation.md) 与 [码本距离](../theory/codebook-quantization-and-bit-budget.md)。
 
+[GSQ](../methods/gsq.md)在普通分组标量网格内训练每个权重的候选偏好与尺度，说明表示集合相同也可能因离散优化不同而得到不同质量。其软训练前向、无噪声硬导出和最后的尺度恢复应分别计入效果；[Beyond 4 bits](../methods/beyond-4-bits.md)则比较表示、校准与恢复数据的共同影响。两篇的局部配置不能直接拼成标量/向量表示的普遍优劣定理。（GSQ v2 §3–4。）
+
 ## 3. 例外保留本质上是一次局部预算分配
 
 在第 1 节的直接编码表示中，给定候选例外集合 $S$，应比较“允许保留 $S$ 后重新优化主体”的误差与原误差，而不是只按原始权重大小排序。以存储为预算的问题可写成
@@ -123,3 +126,5 @@ DBW 与 StagQ 还改变了比较的前提：前者把存储对象换成两侧因
 - Extreme Compression of Large Language Models via Additive Quantization（`https://arxiv.org/abs/2401.06118v4`），arXiv:2401.06118v4；联合索引、码本优化和存储。
 - SpQR: A Sparse-Quantized Representation for Near-Lossless LLM Weight Compression（`https://arxiv.org/abs/2306.03078v1`），arXiv:2306.03078v1；小组元数据、动态敏感性与例外。
 - SqueezeLLM: Dense-and-Sparse Quantization（`https://arxiv.org/abs/2306.07629v4`），arXiv:2306.07629v4；任务敏感性与主体/例外分工。
+
+- GSQ: Highly-Accurate Low-Precision Scalar Quantization for LLMs via Gumbel-Softmax Sampling（`https://arxiv.org/abs/2604.18556v2`），arXiv:2604.18556v2；候选选码优化与最终标量表示的区别。
