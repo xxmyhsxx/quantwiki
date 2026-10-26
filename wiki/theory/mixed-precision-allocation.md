@@ -23,7 +23,8 @@ sources:
   - raw/papers/2026-10-07/dbw
   - raw/repositories/2026-10-07/dbw
   - raw/papers/2026-10-07/stagq
-updated: 2026-10-23
+  - raw/papers/2026-10-26/proquant
+updated: 2026-10-26
 ---
 
 # 混合精度分配：选择变量、预算与部署口径
@@ -46,6 +47,8 @@ $$\min_{\boldsymbol b}\mathcal E(\boldsymbol b)\quad
 层间、层内通道和 token 精度分配的执行代价不同。层间选择通常较容易映射到每层可用的内核；“存在对应内核”仍不保证选择代价可逐层简单相加。共享缓冲区、内存带宽、调度和输入形状会改变收益，见 [量化矩阵乘法的执行路径](../implementation/quantized-matmul-scaling-execution.md)。
 
 [SpQR](../methods/spqr.md) 和 [SqueezeLLM](../methods/squeezellm.md) 将额外精度分配到零散权重，分别按可补偿误差与任务敏感性等依据选择。此时高精度值之外还需保存位置，并执行稀疏修正；细粒度分配的预算分析见 [低比特表示设计空间](../research/low-bit-representation-design.md)。
+
+[ProQuant](../methods/proquant.md) 把选择单元扩展为整个 MoE 专家的“删除或保留位宽”：候选为0/2/3 bit，0 bit 删除专家并改变可路由集合；按原专家数计的平均1.5 bit，可能由部分0 bit和部分3 bit组成。它用量化前缀上的路由加权专家输出误差分配，随后用GPTQ及路由补偿的RMSNorm微调恢复质量。局部成本没有精确包含删除后的替代路由，固定代码还要求各层删除同样数量；预算、代理和最终模型需分别判断。（ProQuant v1 §3、算法附录。）
 
 ## 2. 平均位宽和完整内存必须分别计算
 
@@ -173,3 +176,5 @@ $$C=\begin{pmatrix}1&-1\\-1&1\end{pmatrix}.$$
 - FoldQuantVLA（`https://arxiv.org/abs/2609.24433v1`），arXiv:2609.24433v1；共享输入折叠、目标投影位宽和编译基线。
 
 - Same Bit Width, Different Outcomes: Post-Training Quantization of Text-to-Speech Across Architectures（`https://arxiv.org/abs/2609.28974v1`），v1；组件消融、质量判据与真实执行对照。
+
+补充来源身份：ProQuant: Preserving Expert Quality over Quantity in Ultra-Low-Bit Quantization of Mixture-of-Experts Models，arXiv:2610.30779v1，`https://arxiv.org/abs/2610.30779v1`。
