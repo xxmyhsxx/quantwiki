@@ -24,7 +24,8 @@ sources:
   - raw/papers/2026-09-21/fluxbin
   - raw/repositories/2026-09-21/quip-sharp
   - raw/repositories/2026-09-21/spqr
-updated: 2026-10-15
+  - raw/papers/2026-10-26/lowbit-ngram
+updated: 2026-10-26
 ---
 
 # 码本量化：标量、向量、加性表示与位宽预算
@@ -46,6 +47,8 @@ updated: 2026-10-15
 教学例子：预算为 1 bit/weight、两个数一组。标量方案各选两个值，其四种组合构成矩形；向量方案可把四个码字放在任意四个二维位置，更好覆盖斜向分布。这是更多表示自由度，不是任意任务上的必然优势；向量码本还要付出存储和搜索代价。
 
 [LQ-Nets](../methods/lq-nets.md)提供另一种结构约束：一个标量由$k$个基系数与二进制标签内积生成，最多$2^k$个不同值，不能任意独立设置全部中心；标签组合还可能生成重复值。每输出filter一套基、每filter含$D$个权重、基以$p_v$ bit保存时，理想预算为$k+p_vk/D$ bit/weight，不含未量化层、对齐或运行状态。非均匀值、低码本存储和位运算兼容来自同一表示约束，实际计算仍要按标签域和基系数恢复。（LQ-Nets v1 §3.2–3.3，式5–8；预算为形状展开。）
+
+[Low-Bit N-Gram Embeddings](../methods/lowbit-ngram.md) 将非均匀标量码本用于参数查表：每张表共享码本、每行一个16 bit尺度、每个分量存索引。$R$行、每行$p$维、$K$个BF16码字时，理想容量为$Rpb+16R+16K$ bit；还需计打包对齐。它没有把一整行变成一个向量码字；压缩后扩大表、动态训练副本和真实查表缓冲也要分别计费。（v1 Method、Detailed methods。）
 
 ## 2. 选最近码字时，“距离”是什么
 
@@ -282,3 +285,5 @@ $g=4$、每组 256 个中心意味着索引 8 bit，即主体 2 bit/元素；中
 - NOVA-KV（`https://arxiv.org/abs/2608.04074v1`），v1；§3–4、附录 B/G/H，查询度量、分组与实际码本成本。
 
 - §2.1、§5.3–5.4 依据 TurboQuant v1 §2–3 的 Lloyd–Max/高分辨率讨论与 NOVA-KV v1 附录 G 的 Gaussian 分组模型展开；条件均值、标量信息下界、中心密度及非负预算例子为整理者推导。
+
+- Low-Bit N-Gram Embeddings for Language Models，arXiv:2610.31646v1，`https://arxiv.org/abs/2610.31646v1`；逐行尺度的标量表量化与容量口径。

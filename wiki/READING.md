@@ -11,7 +11,7 @@ updated: 2026-10-26
 
 本次于 2026-10-05 依据当前正文与历史 LOG 建立索引，不表示在这一天重新研读所有来源。初始范围是当前知识页登记使用的外部资料：127 份本地资料（74 篇论文、16 份文章/文档、37 个代码仓库版本）及 3 个仅以固定 commit 外链登记的仓库版本。后续实际研读可以补入尚未写入 Wiki 的资料；原始资料的文件核验与模型运行另按任务记录说明。
 
-当前有明确范围依据的研读记录 **299 条**；原58条历史范围记录已全部处理，当前此类待核记录为 **0条**。这些数量表示记录状态，不是全文阅读率或科学正确率。
+当前有明确范围依据的研读记录 **301 条**；原58条历史范围记录已全部处理，当前此类待核记录为 **0条**。这些数量表示记录状态，不是全文阅读率或科学正确率。
 
 2026-10-13 全库内容审查已完成，见[分批记录](LOG.md#2026-10-13%20%C2%B7%20%E5%85%A8%E5%BA%93%E5%88%86%E6%89%B9%E5%AE%A1%E6%9F%A5%EF%BC%9A%E7%AC%AC%2030%20%E6%89%B9)；该轮内容审查定向回查核心主张，保留各来源原有研读范围与日期。
 
@@ -32,6 +32,7 @@ updated: 2026-10-26
 
 | 来源与固定版本 | 可确认的研读范围 | Wiki 成果：主承接页 | 尚未核查或验证 | 有依据的日期 |
 | --- | --- | --- | --- | --- |
+| Low-Bit N-Gram Embeddings（`https://arxiv.org/abs/2610.31646v1`）<br>arXiv:2610.31646v1 | 方法/结果与详细码本、行尺度、哈希、训练/微调、大模型评测附录；代表large PPL/下游表、容量与改善保留率 | [Low-Bit N-Gram](methods/lowbit-ngram.md)；[码本预算](theory/codebook-quantization-and-bit-budget.md) | 未逐点核全部图/混合精度网格及所有训练表；小模型与大模型基线/接入分开，无运行 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20Low-Bit%20N-Gram%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | ProQuant（`https://arxiv.org/abs/2610.30779v1`）<br>arXiv:2610.30779v1 | 正文方法/设置/代表主表与消融；两算法、实现和容量计算附录；核未平方专家成本、0/2/3预算与同输入路由等价 | [ProQuant](methods/proquant.md)；[混合精度预算](theory/mixed-precision-allocation.md) | 未逐点核图或全部对照实现；消融正文74.07与表74.49差异保留，无运行 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20ProQuant%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | DRQ（`https://arxiv.org/abs/2610.11226v1`）<br>arXiv:2610.11226v1 | 正文目标/算法/实验设置；二阶矩排序反转、最坏风险证明、总体失配前提、搜索/检查子集与MoE稀疏校准、代表主表及开销协议 | [DRQ](methods/drq.md)；[层重构](theory/layer-reconstruction-second-order-compensation.md) | 未逐点核全部图或完整Wasserstein扩展；未核匹配实现/数值求解或模型运行 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20DRQ%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | DualQuant（`https://arxiv.org/abs/2610.13767v1`）<br>arXiv:2610.13767v1 | 正文方法/设置/代表主表；优化、闭式尺度、收敛、激活消融、基线扩展及打包部署附录；核双尺度与激活接法 | [DualQuant](methods/dualquant.md)；[校准和尺度](theory/calibration-and-range-selection.md) | 未逐格核全部附录表或重证完整收敛；两侧格式约束与代码有差异；无模型/设备复现 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20DualQuant%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
@@ -271,6 +272,7 @@ updated: 2026-10-26
 
 | 来源与固定版本 | 可确认的研读范围 | Wiki 成果：主承接页 | 尚未核查或验证 | 有依据的日期 |
 | --- | --- | --- | --- | --- |
+| dualverse-ai/lowbit-ngram（`https://github.com/dualverse-ai/lowbit-ngram/tree/a1d5f4d5ecc7e1a82d86de5f355e5e9c4831506d`）<br>commit `a1d5f4d5ecc7e1a82d86de5f355e5e9c4831506d` | quantization码本/尺度/pack/compress、模型四表输入与质量评估decompress、宽160 Qwen Triton按行解码 | [Low-Bit N-Gram](methods/lowbit-ngram.md) | 大模型完整加载/DeepSeek设备分支、checkpoint代码未核；未运行训练/质量或设备性能 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20Low-Bit%20N-Gram%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | ThrowBug/ProQuant（`https://github.com/ThrowBug/ProQuant/tree/2a6926222970944772a7751125a415bd19946b5e`）<br>commit `2a6926222970944772a7751125a415bd19946b5e` | Qwen3成本/前缀、无token均值插补、PoPSolver额外等剪枝约束、物理删除/映射、RoCo hook/折叠与蒸馏损失 | [ProQuant](methods/proquant.md) | Qwen3.5另分支未取得；未完整核GPTQ/保存/设备路径，未执行求解或微调 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20ProQuant%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | MahsaMoonlike/dualquant（`https://github.com/MahsaMoonlike/dualquant/tree/d84b7e9dff653320e47c06a365eb8295c1825bc3`）<br>commit `d84b7e9dff653320e47c06a365eb8295c1825bc3` | main→Dualquant.wrap→单split分组迭代/重构→PermLinear；配置、初始化、alpha投影/beta未投影与外部backend入口 | [DualQuant](methods/dualquant.md) | 外部BLOCKFMT_BACKEND未取得；未核完整真实打包/设备内核、所有split/格式分支；未加载pt或运行 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20DualQuant%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | Niko1221/Strata（`https://github.com/Niko1221/Strata/tree/96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59`）<br>`v0.2.4`，commit `96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59` | 根 README、HOW_IT_WORKS/DETAILS/DEEPSEEK41 所选说明；CLI launch、Control runtime、serve 单序列文本/进程协议与所选桌面职责；Qwen native pack、Session/verify、CPU/GPU/PCIe 专家分发、Prefill ring/借槽回填、热度替换、checkpoint/对话保存与尾部跳过；DeepSeek 独立目标/pack、Engram 元数据及大表、RAM store/文件来源、CPU lane 汇合、长 Prefill 流送、DSpark round/verify/rollback 与续接；续核 Q2_0 布局样例、18B 块、CPU ActQ/专用 AVX2 分派及8lane修正、CUDA Q8_1/DP4A/sub16、两次激活量化、FP32 SwiGLU/down/vec4汇合；两token构造块算术与格式/路径/跳过三项差分 | [整体执行](implementation/strata-inference-execution.md)；[Qwen 专家内存与执行](implementation/strata-qwen-expert-memory-and-execution.md)；[DeepSeek V4.1 分层执行](implementation/strata-deepseek-v41-tiered-execution.md)；[Q2_0 专家数值](implementation/strata-q2-expert-numerics.md)；部署入口 | 未取得实际 GGUF 及量化前权重、PTX/SASS或设备阶段值，构造参考不模拟设备指数/乘加收缩；未完整审查桌面 agent/更新安全、GSQ/RCO 算法、其余数值格式与 CPU/GPU kernel、全部后端/多卡/并发/故障组合；DSpark 采样设备体未逐项核验；未安装、编译、运行模型或测容量、质量、速度，不以静态核读背书作者性能 | [2026-10-25](LOG.md#2026-10-25%20%C2%B7%20Strata%20%E5%B8%88%E7%94%9F%E9%97%AE%E7%AD%94%20ingest)；[2026-10-25 数值续读](LOG.md#2026-10-25%20%C2%B7%20Strata%20Q2_0%20%E4%B8%93%E5%AE%B6%E6%95%B0%E5%80%BC%20ingest) |
