@@ -54,7 +54,13 @@ $$H_{\rm mix}=\sum_j\alpha_jH_j.$$
 
 **教学例：**令网页和数学输入二阶矩分别为 $\operatorname{diag}(9,1)$ 与 $\operatorname{diag}(1,9)$。两个可用候选的行误差分别为 $e_A=(0,1)$、$e_B=(1,0)$。网页目标下代价为 1 和 9，数学目标下为 9 和 1；混合目标下为 $9-8\alpha$ 和 $1+8\alpha$，$\alpha$ 是网页比例，选择在 $\alpha=1/2$ 处反转。这说明校准改变“哪种误差更贵”，没有证明该局部目标等于生成质量。
 
-YAQA 对一个 $m\times n$ 线性层，用 $n\times n$ 输入因子和 $m\times m$ 输出因子近似整模型 KL 的 $mn\times mn$ 曲率。前者保留输入方向的交互，后者引入后续网络对当前输出误差的敏感性；输入因子也不能默认等于普通未加权输入二阶矩。（补读 YAQA v1 §3.1–3.2，只核因子职责和两侧反馈，不展开完整 sketch。）
+YAQA 对一个 $m\times n$ 线性层，用输入因子 $H_I\in\mathbb R^{n\times n}$ 和输出因子 $H_O\in\mathbb R^{m\times m}$ 近似该层相对整模型KL的参数曲率。仍令 $E=W-\widehat W$，两侧二阶代理可写为
+
+$$J(E)=\tfrac12\operatorname{Tr}(H_OEH_IE^\top).$$
+
+取 $H_O=I,H_I=H_X$ 就退回局部输出MSE的一半；输出因子不为单位阵时，同样大小的层输出误差会因下游敏感性而承担不同费用，其非对角项还关联不同输出方向。这里是原生模型处、其他层固定时的KL二阶近似，再对曲率做因子近似，不是整网联合量化损失的恒等式。（YAQA v1导论式3、§2.1与§3。）
+
+为连接到最终预测，作单位置的整理者展开：令当前层输出为 $y$，后续logits为 $z(y)$，$J_z=\partial z/\partial y$，教师概率为 $p$。输出侧KL局部曲率为 $B_x=J_z^\top[\operatorname{Diag}(p)-pp^\top]J_z$，层扰动 $\delta y=-Ex$ 引起的二阶项为 $\tfrac12x^\top E^\top B_xEx$。这说明后续网络与最终softmax为何进入度量。YAQA实际还处理序列统计并用sketch估计因子，不能据这个教学式直接断言 $H_O=\mathbb E B_x,H_I=\mathbb E[xx^\top]$，或把期望的乘积当作乘积的期望。
 
 作者分别混合输入和输出因子，这通常不是混合完整曲率的恒等式：$(\sum_j\alpha_jA_j)\otimes(\sum_k\alpha_kB_k)$ 含跨领域交叉项，而 $\sum_j\alpha_j(A_j\otimes B_j)$ 不含这些项。因此论文将这种混合视为重新估计的近似。（§3 的 Calibration mixtures；展开为整理者推导。）
 
@@ -98,6 +104,6 @@ Llama-3.1-8B 的数学校准基座 AvgGen 为 27.4，网页与数学恢复后为
 ## 来源身份
 
 - Beyond 4 bits: Data-Centric Post-training Quantization and Recovery，arXiv:2610.28537v1，`https://arxiv.org/abs/2610.28537v1`；§3–5、附录 A.1–A.8 的配置、恢复和交互；本页教学例与 Kronecker 展开为整理者推导。
-- Model-Preserving Adaptive Rounding，arXiv:2505.22988v1，`https://arxiv.org/abs/2505.22988v1`；定向补读 §3.1–3.2，区分 YAQA 舍入算法、量化器与两侧曲率因子。
+- Model-Preserving Adaptive Rounding，arXiv:2505.22988v1，`https://arxiv.org/abs/2505.22988v1`；定向补读导论层KL目标、§2.1与§3.1–3.2，区分量化器、两侧曲率及舍入；trace/Jacobian连接为整理者展开。
 - QTIP: Quantization with Trellises and Incoherence Processing，arXiv:2406.11235v4，`https://arxiv.org/abs/2406.11235v4`；复用 §3 的位窗口例解释 trellis，不作为本篇 YAQA 具体实现依据。
 - VPTQ: Extreme Low-bit Vector Post-Training Quantization for Large Language Models，arXiv:2409.17066v2，`https://arxiv.org/abs/2409.17066v2`；已有方法页所核的同列选码与列间反馈。

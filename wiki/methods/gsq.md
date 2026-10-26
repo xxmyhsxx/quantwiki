@@ -56,6 +56,18 @@ Llama 主设置把 $\tau$ 从 2 降到 0.05，将 $\kappa$ 从 100 增到 500。
 
 这两阶段都是 $\|\widehat F(x_q)-F_{\rm ref}(x_q)\|^2$，不维护单独的浮点前缀输入 $x_{\rm fp}$。GPTQ初始化在克隆权重上计算并返回候选，不覆盖MLP原参数；`update_quantized_weights`保存原Attention权重后才替换，参考hook退出时恢复当前硬权重。每块完成后重新加载硬权重，再推进训练/验证输入到下一块，所以输入已包含量化前缀误差。这与 EfficientQAT 所核的双前缀非对称重构有区别。（补核`src/prior/gptq.py::fasterquant`与`BaseModelWrapper.forward_with_quantized`。）
 
+所核代码的实际损失为 $L=N^{-1}\sum_{a=1}^N(Y_{q,a}-Y_{{\rm ref},a})^2$，$N$ 是被比较输出张量的元素总数；参考分支在 `torch.no_grad()` 下计算。对LLaMA wrapper，Attention阶段比较 `get_mlp_input` 返回的Attention加残差，MLP阶段比较完整block最终输出，不是仅比较MLP线性层或其分支输出。以 $N_1,N_2$ 表示原block的两次归一化，MLP阶段可简写为：
+
+```text
+a_ref = x_q + Attention_fp(N1(x_q))
+Y_ref = a_ref + MLP_fp(N2(a_ref))
+a_q   = x_q + Attention_hard(N1(x_q))
+Y_q   = a_q + MLP_soft(N2(a_q))
+loss  = mean((Y_q - stopgrad(Y_ref))**2)
+```
+
+两支的 $a$ 因Attention量化而不同；冻结Attention只是不再更新其参数，$a_q$ 的偏差仍经MLP输入与残差路径影响最终损失。该调用展开对应 `calculate_mse`、`forward_with_quantized` 与 `LLaMAWrapper.get_mlp_input`，不替代其他模型wrapper的独立核查。
+
 `GumbelSoftmaxFunction.backward` 保存并重放同一次 CUDA RNG 状态，重建前向概率再手写软梯度，避免持有整份概率张量；它没有另采一组独立噪声来代替前向的导数。以上为源码核对，不代表已验证训练随机数、分布式同步或所有模型 wrapper 的运行行为。
 
 ## 4. 作者结果支持的范围

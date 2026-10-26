@@ -2,6 +2,12 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · 第二位 student 的机制追问补充
+
+- 新student只依据老师讲解提出五个机制问题，不读原文。完善[Beyond 4 bits](methods/beyond-4-bits.md)两侧曲率与KL连接、[GSQ](methods/gsq.md)完整block MSE调用、[NatScale](methods/natscale.md)平方能量/one-nat与LP取整例，以及[H-SVDQuant](methods/h-svdquant.md)代理L2闭式和确定性完整输出LS的区别。
+- 对完整算子补充带输入/激活误差交叉矩的重拟合式，明确实数条件最优、条件零均值期望与确定性缓存MSE的范围；不声称作者实现有误或已实现新公式。新student听补讲后能接上原五个问题；同一独立编辑定向复读新增段落及上下文，无必须修订项。
+- 定向回查已有论文与固定代码，不新增来源，309条既有范围同步；SELF画像与YAQA条目读取范围同步。两侧trace、完整LS正规方程、两专家枚举/LP差和Weibull one-nat数值核算通过；受影响Wiki链接与差异空白检查通过。没有运行作者程序、模型、GPU或性能实验。
+
 ## 2026-10-26 · 五篇讲解的独立表达复核
 
 - 按Beyond 4 bits、GSQ、NatScale、H-SVDQuant、Right On Q逐篇完成老师先讲、student仅据讲解提问与补讲；共处理13个具体问题，答复已进入对应正文，student不读原文，理解反馈不代替来源核验。

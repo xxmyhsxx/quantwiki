@@ -49,6 +49,20 @@ $$H_\perp=H-HL_1(L_1^\top HL_1)^\dagger L_1^\top H,\qquad H_\perp L_1=0,$$
 
 **教学例：**固定 $H=\operatorname{diag}(100,1)$、$L_1=(1,0)^\top$，有 $L_1^\top HL_1=100$，消去后 $H_\perp=\operatorname{diag}(0,1)$。第一方向可由重拟合的 $L_2$ 吸收，所以不再向残差量化计权重重构费用；第二方向仍要由残差表示。此例固定保护子空间，没有声称完整初始化必然选坐标轴，也没有模拟实际INT4码字。（§3.2命题1、附录B；例子为整理者展开。）
 
+### 2.1 解析最优不等于确定性W4A4输出最优
+
+上式在实数最小二乘模型中，对论文代理的 $L_2$ 条件子问题精确最优。下一节的激活惩罚 $\lambda_A\|\widehat R\|_{\overline\Sigma_A}^2/2$ 不含 $L_2$，因此启用它也不改变这一步的闭式解。在固定 $D,L_1,\widehat R$、满足条件零均值激活噪声的期望模型下，同一公式也可解释为期望重构目标的解。
+
+但对缓存中实际确定性 $E_A$，完整输出最小二乘的目标是
+
+$$\min_{L_2}\frac1{2m}\left\|\widetilde X\widetilde W-Q_A(\widetilde X)\widehat R-\widetilde XL_1L_2\right\|_F^2.$$
+
+令 $K=\widetilde X^\top E_A/m$、$G=L_1^\top HL_1$，由完整算子作正规方程，得到一个最小范数解
+
+$$L_{2,\rm full}^*=G^\dagger L_1^\top\left[H(\widetilde W-\widehat R)-K\widehat R\right].$$
+
+相对论文代理公式，多出 $-G^\dagger L_1^\top K\widehat R$；只有这项为零时两式一致。此式是按第1节精确误差作的整理者推导，不声称作者实现了这一步完整输出拟合。最后按完整W4A4 MSE筛选访问状态，也不会自动将其 $L_2$ 重新优化为 $L_{2,\rm full}^*$。（原文§3式4–8、附录B及D末明确分开的精确误差与代理。）
+
 ## 3. 激活感知为何同时改变目标和距离
 
 作者用分组范围构造激活噪声的对角代理：
