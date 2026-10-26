@@ -24,6 +24,7 @@ sources:
   - raw/repositories/2026-10-07/dbw
   - raw/papers/2026-10-07/stagq
   - raw/papers/2026-10-26/proquant
+  - raw/papers/2026-10-26/natscale
 updated: 2026-10-26
 ---
 
@@ -86,6 +87,8 @@ LUQ §3.2–3.3 以层输出的 K-means 簇频率熵升序构造 $\pi$。它用�
 另一类有序分配见 [HAWQ-V2](../methods/hawq-v2.md)，它使用多档有序分组：按平均 Hessian trace 排序，只允许敏感度高的层位宽不低，再以“平均曲率乘候选量化扰动能量”的总和选择存储—误差 Pareto 前沿。固定排序缩小搜索空间但仍可能排除更优配置；trace 估计准确不能补回它丢失的误差方向。其最终结果还包含 QAT，不能直接当作无需训练的 PTQ 结果。
 
 另一条路线为每个“模块—候选配置”分别评分，再从每个模块的候选中选一个，使总代价满足预算；这类问题称为多选背包（MCKP）。[CASA](../methods/casa.md)按候选误差所在方向加权，用对角统计建立初始分配，再根据跨层误差上界提出交换，由实际校准损失决定是否接受。评分方式与求解方式各有作用：同一个预算求解器，换一张候选评分表也可能得到不同结果。连续高码率模型的闭式位宽公式与实际离散配置搜索是两个层次，不能以连续最优性证明局部搜索全局最优。
+
+[NatScale](../methods/natscale.md)进一步区分排序与反差：幂变换保持专家排序，却改变其局部候选收益的权重，从而改变同一预算下的配置。它以平方权重分布相对均匀分布的双向KL设反差，结合联合gate/up/down误差与结构先验，再按载荷字节求LP下界和可行配置；反差目标不是模型输出KL，求解差距也不保证任务质量。其固定回放与头信息计费边界见方法页。（v1 §3–5。）
 
 ## 4. 二分搜索需要可检验的单调性
 
@@ -178,3 +181,5 @@ $$C=\begin{pmatrix}1&-1\\-1&1\end{pmatrix}.$$
 - Same Bit Width, Different Outcomes: Post-Training Quantization of Text-to-Speech Across Architectures（`https://arxiv.org/abs/2609.28974v1`），v1；组件消融、质量判据与真实执行对照。
 
 补充来源身份：ProQuant: Preserving Expert Quality over Quantity in Ultra-Low-Bit Quantization of Mixture-of-Experts Models，arXiv:2610.30779v1，`https://arxiv.org/abs/2610.30779v1`。
+
+- Beyond Expert Rankings: Contrast Calibration for Mixed-Precision MoE Quantization（`https://arxiv.org/abs/2610.20353v1`），arXiv:2610.20353v1；反差校准、联合误差与字节预算。
