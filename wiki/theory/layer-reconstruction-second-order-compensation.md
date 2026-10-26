@@ -6,6 +6,7 @@ tags:
   - second-order
   - quantization-error
 sources:
+  - raw/papers/2026-10-26/mpq
   - raw/papers/2026-10-20/revisiting-error-feedback
   - raw/papers/2026-09-21/norm-tweaking
   - raw/repositories/2026-09-21/aqlm
@@ -31,7 +32,7 @@ sources:
   - raw/papers/2026-09-21/quantization-white-paper
   - raw/papers/2026-09-21/gptq
   - raw/papers/2026-10-26/drq
-updated: 2026-10-26
+updated: 2026-10-27
 ---
 
 # 层输出重构与二阶误差补偿
@@ -41,6 +42,8 @@ updated: 2026-10-26
 本页先从 GPTQ v2 §3–4、式 (1)–(5)解释一条完整过程：用校准输入建立误差目标，固定一个量化值，补偿剩余权重，再沿列顺序重复。随后讨论向量码本、不同参考输入、联合重构和损失归约怎样改变这套问题。推导与教学例子由本项目整理，不是模型复现实验。
 
 [误差反馈设计](../methods/error-feedback-quantizer-design.md)将这类补偿进一步写成 $e=G_{\rm EF}q$：$q$ 是逐步相对当前输入的舍入误差，$G_{\rm EF}$ 是因果反馈矩阵，$G_{\rm EF}q$ 才是最终权重误差。它按指定输入度量选择因果反馈，并讨论下游敏感度与联合旋转；固定白噪声 trace 最优和真实有限网格的优劣分别保留，不能从解析反馈解直接推出整模型最优。（Revisiting Error Feedback v1 §3–4。）
+
+[MPQ](../methods/mpq.md)在固定码本的同类重构目标中改变求解顺序：先用有限温度近似推断保留候选不确定性，再硬化为码字，用完整重构残差逐块修复。有限温度阶段含锚定先验，最终 CD 才只优化重构误差；块内精确搜索与整体最优、全码本与 Top-K 候选范围分别判断。它不新增部署时的概率权重。（MPQ v1 §2–4。）
 
 ## 1. 输出误差如何引入输入统计
 

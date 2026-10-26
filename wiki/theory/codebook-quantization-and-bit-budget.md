@@ -7,6 +7,7 @@ tags:
   - data-format
   - memory
 sources:
+  - raw/papers/2026-10-20/apexquant
   - raw/papers/2026-09-22/lq-nets
   - raw/papers/2026-09-21/lc-qat
   - raw/papers/2026-09-22/gptvq
@@ -25,7 +26,7 @@ sources:
   - raw/repositories/2026-09-21/quip-sharp
   - raw/repositories/2026-09-21/spqr
   - raw/papers/2026-10-26/lowbit-ngram
-updated: 2026-10-26
+updated: 2026-10-27
 ---
 
 # 码本量化：标量、向量、加性表示与位宽预算
@@ -79,6 +80,8 @@ $$c_i=\frac{\int_{a_{i-1}}^{a_i}x f(x)\,dx}{\int_{a_{i-1}}^{a_i}f(x)\,dx}=\mathb
 AQLM 使用残差 K-means 初始化，随后交替更新索引和码本。原文 §3 的目标展开含码本间、输入组间交叉项，因此最终过程超出了单次贪心残差编码。QuIP# 的 3/4 bit 实验则用带尺度的固定格码本顺序量化残差。两者都能写成向量和，优化算法仍然不同。
 
 一个码本有 $2^{MB}$ 项时可以直接表达全部组合；使用 $M$ 个各 $2^B$ 项码本仅需线性数量的存储，但将表示限制为码字之和。它在表示自由度、码本内存和解码加法之间取舍，不是无代价保留任意大码本的全部能力。（AQLM §3；QuIP#“Scaling E8 to Higher Bitrates”。）
+
+[ApexQuant](../methods/apexquant.md)每级重新随机旋转并编码当前残差，保存各级索引和组尺度。令 $P$ 为级数、$\rho^2$ 为单级平均平方误差比例，独立 Haar 旋转下期望平方残差降为原来的 $\rho^{2P}$；实际随机 Hadamard 的经验接近不等于同一定理。前缀不回改，使固定编码条件下读取较少级等同较低级产物；每级新增尺度，设 $b$ 为每级每元素索引位数、$g$ 为组宽，预算为 $P(b+16/g)$。不能仅计索引或推定低级质量足够。（ApexQuant v1，Theory、Elastic inference。）
 
 ## 4. 结构约束怎样减少码本存储
 

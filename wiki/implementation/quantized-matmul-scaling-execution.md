@@ -7,6 +7,8 @@ tags:
   - data-format
   - performance
 sources:
+  - raw/papers/2026-10-26/biloco
+  - raw/repositories/2026-10-26/biloco
   - raw/papers/2026-09-28/same-bit-width-different-outcomes
   - raw/papers/2026-09-26/ramp-edge-cpu-mixed-precision
   - raw/papers/2026-09-28/foldquantvla
@@ -42,7 +44,7 @@ sources:
   - raw/papers/2026-09-21/sharq
   - raw/repositories/2026-09-21/sharq
   - raw/repositories/2026-10-25/strata
-updated: 2026-10-25
+updated: 2026-10-27
 ---
 
 # 量化矩阵乘法的缩放与执行路径
@@ -231,6 +233,8 @@ SplitQ 的 prefill 消融显示辅助分支增加延迟，具体条件与数值�
 比较这些方法至少应同时给出主体与旁路位宽、实际秩、适用 token、变换成本以及 prefill/decode；不能只按论文的 W/A 标签匹配速度和质量。
 
 [QERA](../methods/qera.md) v2 附录 A.7–A.8 进一步区分了离线分解与推理：exact 比 approx 多计算完整二阶矩与矩阵平方根，但在相同秩、dtype 和执行方式下，都可保存为 $x\widetilde W+(xA)B$。这只说明 exact 没有引入额外种类的在线分支，不说明两者相对无补偿模型没有成本。教学例：$4096\times4096$ 主体、秩 32、FP16 因子，会新增 262,144 个因子元素，即 0.5 MiB，摊到主体参数上增加 0.25 bit/weight；若主体含尺度为 4.25 bit/weight，二者合计 4.50，仍未包含其他模块与运行缓冲。把 $AB$ 合并回主体后再次量化，又会改变残差，不能继续沿用合并前的精度保证。
+
+[BiLoCo](../methods/biloco.md)把旁路两侧改成符号向量，每项另存 BF16 系数，$m\times n$ 矩阵的分支只需约 $r(m+n+16)$ bit，而非 $16r(m+n)$。符号乘法可化为加减，但尺度、归约和同步仍有成本。其 B300 融合核利用侧 CTA 与主 GEMM 重叠，输出 tile 驻留是进展前提，是否隐藏修正又取决于 batch、秩与形状；单次 launch 不能作为无开销证据。精度模拟层的稠密因子与实际符号打包也分别核对。（BiLoCo v1 §3–4，固定代码所选路径见方法页。）
 
 ### 7.3 稀疏主干与量化残差怎样共用权重
 

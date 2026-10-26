@@ -6,6 +6,7 @@ tags:
   - equivalent-transform
   - outliers
 sources:
+  - raw/papers/2026-10-20/spectrumquant
   - raw/papers/2026-10-20/prismquant
   - raw/papers/2026-10-26/lirquant
   - raw/papers/2026-09-21/resq
@@ -25,7 +26,7 @@ sources:
   - raw/papers/2026-09-21/saw-int4
   - raw/papers/2026-10-07/centriq
   - raw/repositories/2026-09-21/quip
-updated: 2026-10-26
+updated: 2026-10-27
 ---
 
 # 正交旋转与量化：等价条件、离群值和在线代价
@@ -182,6 +183,8 @@ $$\det\Sigma\le\prod_j\Sigma_{jj}\le(\max_j\Sigma_{jj})^d,$$
 可得这个体积比不超过 $v_d/2^d$，白化达到该值。这给 OSTQuant v1 式 8、附录 A.2.3 的白化结论一个条件明确的证明，不能顺带证明其原式 7 的一般正确性。
 
 边界也明确：非零均值和范围定义会改变分母；奇异经验协方差使全维体积为零且无法直接白化；小特征值求逆可能放大扰动。真实模型的重尾、不同量化组、有限网格相位、裁剪、逆变换后权重和多分支共享都未被这个单分布体积比控制。保持一侧 QSUR 高，不代表另一侧量化容易或输出误差小；OSTQuant 实际用整网 KL-Top 学习，而非直接最大化 QSUR。
+
+[SpectrumQuant](../methods/spectrumquant.md)将“特征基对齐再 Hadamard 混合”用于闭式校准旋转：最大化协方差非对角平方和等价于最小化坐标方差平方和，等方差达到下界。它对共享范围 $A=c\sqrt{\max_i\Sigma_{ii}}$ 和高分辨率噪声代理进一步给出最优解释；实际逐 token 非对称范围、权重量化与汇总统计下的单层质量不由此保证。方法页区分居中协方差、全局残差流旋转和仍在线的 R3/R4。（SpectrumQuant v1 §4–5。）
 
 ## 非相干性与码本的进一步联系
 
