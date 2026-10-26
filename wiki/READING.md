@@ -11,7 +11,7 @@ updated: 2026-10-26
 
 本次于 2026-10-05 依据当前正文与历史 LOG 建立索引，不表示在这一天重新研读所有来源。初始范围是当前知识页登记使用的外部资料：127 份本地资料（74 篇论文、16 份文章/文档、37 个代码仓库版本）及 3 个仅以固定 commit 外链登记的仓库版本。后续实际研读可以补入尚未写入 Wiki 的资料；原始资料的文件核验与模型运行另按任务记录说明。
 
-当前有明确范围依据的研读记录 **301 条**；原58条历史范围记录已全部处理，当前此类待核记录为 **0条**。这些数量表示记录状态，不是全文阅读率或科学正确率。
+当前有明确范围依据的研读记录 **302 条**；原58条历史范围记录已全部处理，当前此类待核记录为 **0条**。这些数量表示记录状态，不是全文阅读率或科学正确率。
 
 2026-10-13 全库内容审查已完成，见[分批记录](LOG.md#2026-10-13%20%C2%B7%20%E5%85%A8%E5%BA%93%E5%88%86%E6%89%B9%E5%AE%A1%E6%9F%A5%EF%BC%9A%E7%AC%AC%2030%20%E6%89%B9)；该轮内容审查定向回查核心主张，保留各来源原有研读范围与日期。
 
@@ -32,6 +32,7 @@ updated: 2026-10-26
 
 | 来源与固定版本 | 可确认的研读范围 | Wiki 成果：主承接页 | 尚未核查或验证 | 有依据的日期 |
 | --- | --- | --- | --- | --- |
+| PACE（`https://arxiv.org/abs/2610.29545v1`）<br>arXiv:2610.29545v1 | 正文递推/chunk/误差/列结构/方法与设置；主表、buffer位宽、零点及吞吐/内存附录；核状态与buffer预算、平均衰减条件 | [PACE](methods/pace.md)；[KV对象对照](theory/kv-cache-quantization-objects-and-granularity.md) | 匹配代码/buffer物理门控字段未核；未逐点重建图或所有周期表；完整PACE混合配置未计时，无运行 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20PACE%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | Low-Bit N-Gram Embeddings（`https://arxiv.org/abs/2610.31646v1`）<br>arXiv:2610.31646v1 | 方法/结果与详细码本、行尺度、哈希、训练/微调、大模型评测附录；代表large PPL/下游表、容量与改善保留率 | [Low-Bit N-Gram](methods/lowbit-ngram.md)；[码本预算](theory/codebook-quantization-and-bit-budget.md) | 未逐点核全部图/混合精度网格及所有训练表；小模型与大模型基线/接入分开，无运行 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20Low-Bit%20N-Gram%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | ProQuant（`https://arxiv.org/abs/2610.30779v1`）<br>arXiv:2610.30779v1 | 正文方法/设置/代表主表与消融；两算法、实现和容量计算附录；核未平方专家成本、0/2/3预算与同输入路由等价 | [ProQuant](methods/proquant.md)；[混合精度预算](theory/mixed-precision-allocation.md) | 未逐点核图或全部对照实现；消融正文74.07与表74.49差异保留，无运行 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20ProQuant%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | DRQ（`https://arxiv.org/abs/2610.11226v1`）<br>arXiv:2610.11226v1 | 正文目标/算法/实验设置；二阶矩排序反转、最坏风险证明、总体失配前提、搜索/检查子集与MoE稀疏校准、代表主表及开销协议 | [DRQ](methods/drq.md)；[层重构](theory/layer-reconstruction-second-order-compensation.md) | 未逐点核全部图或完整Wasserstein扩展；未核匹配实现/数值求解或模型运行 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20DRQ%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |

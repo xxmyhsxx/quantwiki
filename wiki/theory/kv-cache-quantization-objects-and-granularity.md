@@ -25,7 +25,8 @@ sources:
   - raw/articles/2026-09-21/flashinfer-append-paged-kv-cache
   - raw/articles/2026-09-21/flashinfer-kv-cache-layout
   - raw/articles/2026-09-21/flashinfer-nvfp4-kv-cache
-updated: 2026-10-23
+  - raw/papers/2026-10-26/pace
+updated: 2026-10-26
 ---
 
 # KV cache 量化的对象与粒度
@@ -35,6 +36,8 @@ updated: 2026-10-23
 本页从 [KIVI](../methods/kivi.md) 的分布与误差分析、[SAW-INT4](../methods/saw-int4.md) 的系统约束出发，结合各方法与固定实现，解释粒度、流式更新和物理格式。模型与性能数值的出处及条件见对应方法页，实际研读范围见[资料研读目录](../READING.md)；字节预算与缓存时间线包含整理者推导，未运行模型或性能实验。
 
 以下主要采用显式保存 K/V 的注意力结构。[MLA](../fundamentals/model/multi-head-latent-attention.md) 则保存联合 KV 潜变量与共享位置 key，潜变量误差同时影响内容匹配与 Value；其量化对象和容量不能直接套用普通 K/V head 的粒度与形状。这个结构区别来自 DeepSeek-V2 v5 §2.1.3、Appendix C；共同的流式、格式与预算问题仍然适用。
+
+递归状态则是另一种历史表示。[PACE](../methods/pace.md) 的gated-delta状态以固定大小矩阵汇总历史，每次更新又读旧状态，舍入误差会被后续递推继续使用；它用decode buffer暂存近期更新，降低完整状态重新量化的频率。因此逐token追加的KV记录与周期提交的递归状态，不能套用同一个写入生命周期；混合模型可能同时保存两者，容量应分别计入。（PACE v1 Background、Method。）
 
 ## 1. 为什么 KV cache 要单独讨论
 
@@ -268,3 +271,5 @@ VidKV算法1的prefill返回原始K/V，压缩状态用于后续decode；decode�
 - Plug-and-Play 1.x-Bit KV Cache Quantization for Video Large Language Models（`https://arxiv.org/abs/2503.16257v2`），`arXiv:2503.16257v2`；式5–7、算法1–3，三值/FFT预算和残差后整段K重新量化的证据范围。
 
 - FlashInfer 0.6.14三份官方文档，`snapshot-2026-07-02`；append调用前页表状态、KV轴序及NVFP4产物接口，具体身份与阅读范围见实现页。
+
+补充来源身份：PACE: Periodic and Channel-Aligned Encoding of Four-Bit Recurrent States，arXiv:2610.29545v1，`https://arxiv.org/abs/2610.29545v1`。
