@@ -35,6 +35,7 @@ sources:
   - raw/papers/2026-09-21/smoothquant-plus
   - raw/papers/2026-09-21/veq
   - raw/papers/2026-10-26/dualquant
+  - raw/papers/2026-10-26/beyond4bits
 updated: 2026-10-26
 ---
 
@@ -185,6 +186,10 @@ $$p_{\pi,\theta}(u)=\sum_s\pi(s)p_\theta(u\mid s).$$
 没有使用答案标签，也可能已针对评测输入选择量化配置。[SmoothQuant+](../methods/smoothquant-plus.md) v1用HumanEval的164个题目描述统计通道最大值并搜索α，再用同一基准比较校准集和网格间隔。这与在未见输入上作独立测试不同；它支持已知prompt集合的适配，未单独验证新任务或新分布。
 
 需分别记录输入是否参与统计、标签/教师是否参与优化，以及任务分数是否参与最终配置选择。论文称最小化“全模型量化损失”时，还要明确比较张量、归约和量化前缀；仅有单层平方输出差不足以补出最终logit MSE。表3显示校准集有影响，但子集规模/预处理不充分时，不能将差异全部归因于语料名称。（v1 §2.2、§3.1、§3.4、表3–4。）
+
+### 5.4 校准与恢复数据需要联合选择
+
+[Beyond 4 bits](../methods/beyond-4-bits.md)将校准统计、离散表示和量化后恢复分开：校准改变选码目标与初始有效权重，恢复在固定索引下训练连续码本。其YAQA网页/数学短预算交叉实验中，恢复数据的效果随校准基座改变；应对每个基座比较不恢复及不同恢复来源，不能先各自选出一个“最佳数据”再无条件组合。输入二阶矩的混合是线性期望，但分别混合Kronecker因子不等于混合完整曲率；具体公式、例子与模型/提示协议见该页。（v1 §3–4.2。）
 
 ## 6. 图文校准增加的是数据与目标条件
 
@@ -406,3 +411,5 @@ OnPTQ 的两条 token 分支与这里观察到的未来差异也不同：前者�
 
 - PV-Tuning: Beyond Straight-Through Estimation for Extreme LLM Compression（`https://arxiv.org/abs/2405.14852v2`），arXiv:2405.14852v2；文档与token采样分布、分实验预处理条件。
 - Vahe1994/AQLM（`https://github.com/Vahe1994/AQLM/tree/e79a896ed6656fe4ed06193d42d004e7d0bbdbb2`），固定commit `e79a896ed6656fe4ed06193d42d004e7d0bbdbb2`；PV文本分块与map批次尾部。
+
+- Beyond 4 bits: Data-Centric Post-training Quantization and Recovery（`https://arxiv.org/abs/2610.28537v1`），arXiv:2610.28537v1；校准统计与短预算恢复的数据交互。

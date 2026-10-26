@@ -2,6 +2,12 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · Beyond 4 bits 讲解式 ingest
+
+- 新增[表示、校准与恢复](methods/beyond-4-bits.md)，解释三类变量、二阶矩/因子混合、固定索引码本训练及网页/数学交互；保留单独差值与交互置信区间、无恢复优选、浮点评测和物理预算边界。
+- 老师先讲，student只依据讲解提出更新信号、相关选码和trellis/因子三个问题；定向补YAQA原论文与既有VPTQ/QTIP，答复同步写入正文，student听补讲后已接上，不要求学生阅读原文。补充材料只登记所核局部范围，研读记录增至304条。
+- 同步校准页及SELF；本轮未运行上游、模型或GPU，未核本篇匹配YAQA打包。相关算术和链接检查结果在本批交付说明中记录。
+
 ## 2026-10-26 · 五篇方法的推导与教学例补充
 
 - 根据student提出的七个问题完善原有五页，没有另建聊天问答页。[DualQuant](methods/dualquant.md)补两组尺度恢复/归约；[DRQ](methods/drq.md)补非对角C的坐标与预算；[ProQuant](methods/proquant.md)补条件平均成本与频率加权目标、共享尺度补偿及冲突；[Low-Bit N-Gram](methods/lowbit-ngram.md)补非单位码本端点和完整BF16候选例；[PACE](methods/pace.md)补两token消去中间状态和buffer/flush误差递推。
