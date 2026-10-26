@@ -2,6 +2,12 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · 新student追问的YAQA推导与TGQ数据路径
+
+- 根据新student的三个问题补[YAQA](methods/yaqa.md)因子最小二乘展开/收缩更新，以及D加权残差、固定独立标量与耦合块选码的区别；给出欧氏与加权码字选择反转的教学例，未把块条件界写成精确最优选码。
+- 补[TGQ](methods/tgq.md)从pre-ASSM预测到xs、低秩dts、升维delta、B/C、out_proj和第二FFN的八位置路径；区分实际softplus步长与delta hook、递归状态与非分组hs hook、共享标签与不同范围表。核固定代码后发现原空间ID未随扫描特征重排，描述量同样未逆置换对齐；记录静态语义差异，不推断模型质量或论文结果无效。
+- 同步SELF画像与下一项、两篇论文范围，新增TGQ固定代码的所选路径记录，合计314条。新student定向复读后原三个问题已接通；独立编辑指出并复读块LDL范围、hook前后符号和论文设计的指回，修订后无仍须修改项。数学恒等/因子收缩、标量/码字反例、矩形块度量及排列坐标核算通过；4个受影响Wiki文件的1336处链接/静态锚点、来源目录与差异空白检查通过。未运行上游程序、模型或GPU，未修改raw源码。
+
 ## 2026-10-26 · YAQA到2:4取舍的五项讲解式 ingest
 
 - 新增[YAQA](methods/yaqa.md)、[LIRQuant](methods/lirquant.md)、[TGQ](methods/tgq.md)、[QSelect](methods/qselect.md)及[2:4与继续降位](research/structured-sparsity-versus-quantization.md)。依次解释模型Fisher/序列sketch与双向反馈、噪声加权局部分组与全宽残差、扫描前预测/固定范围表/FPR、当前组合的最终KL接受与静态导出，以及强制轴/索引预算/删除能量/精度下限和质量恢复。

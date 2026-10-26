@@ -8,6 +8,7 @@ tags:
   - state-space-model
 sources:
   - raw/papers/2026-10-26/tgq
+  - raw/repositories/2026-10-26/tgq-mambasr
 updated: 2026-10-26
 ---
 
@@ -15,7 +16,7 @@ updated: 2026-10-26
 
 Token-Group Quantization（TGQ）针对 Mamba 图像超分辨率模型的激活量化。同一层的空间 token 经过输入相关的 selective scan 后，数值范围可能差别很大；一个共享裁剪范围难以兼顾。TGQ 离线学习少量分组范围，并训练一个扫描前预测器，推理时为每个 token 选择范围表中的一项，不重新统计或优化裁剪边界。
 
-本页依据 arXiv:2610.16261v1。论文的主要流程冻结主干权重；训练预测器和校准裁剪范围属于两个不同阶段。它量化的是指定激活和权重路径，不是 [PACE](pace.md) 的长序列递归状态存储，也不补齐 PACE 的 buffer 提交实现。
+本页依据 arXiv:2610.16261v1，并定向核对作者源码 `09e77d91b4ff8a1940197bc8d401334eada00d38` 的 MambaIRv2 数据路径。论文的主要流程冻结主干权重；训练预测器和校准裁剪范围属于两个不同阶段。它量化的是指定激活和权重路径，不是 [PACE](pace.md) 的长序列递归状态存储，也不补齐 PACE 的 buffer 提交实现。下文区分论文分组设计、固定代码行为和未验证的运行影响。
 
 ## 1. 分组要解决哪一种范围冲突
 
@@ -25,9 +26,48 @@ Selective scan 的简化递推为 $h_t=\bar A_th_{t-1}+\bar B_tx_t$、$y_t=C_th_
 
 最直接的分组需要看到扫描后的激活，但本 block 的扫描内部量化已经需要组 ID，不能等 block 执行完才决定。论文的下游 oracle 要先观察各目标位置、再分组并重跑量化 block；TGQ 则用扫描前特征预测这个分组，解除观察与使用之间的时序依赖。
 
+### 1.1 八个量化位置怎样接到递推
+
+固定代码的 `MAMBAIRV2` 配置从 `assm` 的输入读取 $[B,L,C]$ 特征来预测分组。它位于本 AttentiveLayer 的窗口 Attention 和第一个 FFN 之后、第二段状态空间模块之前，并非整个 block 最早的输入。八个位置中，三个是线性层的**输入激活量化器**，五个是扫描操作数的 hook；不能把八处都叫作递推后的输出。（`tgq/backbones.py::MAMBAIRV2`，`AttentiveLayer.forward`。）
+
+省略已说明的量化算子内部、暂以扫描次序 $t$ 表示 token，一次前向沿以下路径展开：
+
+```text
+ASSM输入特征 -> TGQ预测器生成组ID
+           -> 原模型语义路由、输入投影/CPE -> 按语义路由重排token
+重排后的特征 -> xs量化 -> x_proj -> 拆出 r、B、C0
+r -> dts量化 -> dt_proj升维 -> delta量化 -> 加bias、softplus -> 正步长Δ
+B -> Bs量化；C0加prompt -> Cs量化
+(xs, Δ, A, B, C, D) -> 状态递推与读取 -> LayerNorm
+    -> out_proj输入量化/线性 -> 逆置换回空间顺序 -> 残差相加
+    -> norm4 -> convffn2.fc1输入量化/线性 -> 激活与空间混合
+    -> convffn2.fc2输入量化/线性 -> 残差输出
+```
+
+TGQ 的组预测器与原模型的语义路由是两个对象：前者预测量化组，后者产生 prompt 和扫描排列，不能把两种标签混为一类。具体量的对应关系是：
+
+| 量化位置 | 输入到量化器的对象 | 在状态空间计算中的作用 |
+| --- | --- | --- |
+| `xs` | 输入投影、CPE 与 token 重排后的特征 $u_t$ | 同时送入参数投影和状态写入/跳连，是递推式的输入 |
+| `dts` | `x_proj` 拆出的低秩时间特征 $r_t$，宽度 `dt_rank` | 之后再经 `dt_proj` 升到内部通道宽度，尚非正步长 |
+| `delta` | 升维后的时间参数 $\tau_t$ | hook 之后才加 bias、做 softplus，得到 $\Delta_t=\operatorname{softplus}(Q_{delta}(\tau_t)+b_\Delta)$ |
+| `Bs` | `x_proj` 拆出的 $B_t$ | 控制当前输入写入各状态分量的系数；不是已形成的 $\bar B_tu_t$ |
+| `Cs` | `x_proj` 拆出的 $C_t^0$ 加上 prompt | 从状态读取当前输出的系数，不是递归状态本身 |
+| `out_proj` | 扫描读取结果经 `out_norm` 后的激活 | 从内部扫描通道投回模型宽度，尚未逆置换 |
+| `convffn2.fc1` | ASSM 输出逆置换、残差相加、`norm4` 后的激活 | 第二个 FFN 的输入投影 |
+| `convffn2.fc2` | FFN 激活/门控与空间混合后的特征 | 第二个 FFN 的输出投影 |
+
+`Selective_Scan.forward_core` 中，`dts`、`delta` hook 位于低秩和升维后的两个不同张量上；Python 变量 `dts` 被复用，不能因此认为两处量化同一个量。`selective_scan_ref` 随后明确先加 bias/softplus，再形成离散更新。表中描述的是量化器输入；以下用 $\widehat u_t=Q_{xs}(u_t)$、$\widehat B_t=Q_{Bs}(B_t)$、$\widehat C_t=Q_{Cs}(C_t^0+\mathrm{prompt}_t)$ 表示 hook 后的数值。$A,D,b_\Delta$ 也取扫描调用实际传入的数值。忽略浮点舍入，对内部通道 $d$、状态分量 $n$，参考路径可写为
+
+$$h_{t,d,n}=e^{\Delta_{t,d}A_{d,n}}h_{t-1,d,n}
++\Delta_{t,d}\widehat B_{t,n}\widehat u_{t,d},\qquad
+y_{t,d}=\sum_n\widehat C_{t,n}Q_{hs}(h)_{t,d,n}+D_d\widehat u_{t,d}.$$
+
+这是所选代码的输入项离散化约定，用来连接第 1 节的 $\bar A_t$ 与 $\bar B_tu_t$，不替所有 SSM 指定同一离散化。$h_t$ 是由历史递推得到的状态，不在上述八个分组位置中。$Q_{hs}$ 对应参考路径在整个 parallel scan 之后的单独、非分组 `mymodule_hs` 模拟量化，它参与输出读取，却没有逐步反馈到上式的状态递推；外部 `mamba_ssm` 快路径跳过这个 hook。两者不能写成每步将递归状态低比特写回的同一流程，也不能由此推定外部 CUDA 内部精度。（`arch/mambairv2_arch.py::Selective_Scan.forward_core/selective_scan_ref/selective_scan_fast`。）
+
 ## 2. 离线标签怎样变成推理前可用的组 ID
 
-校准时，对每个 token、每个目标位置提取四维描述量：
+按论文同一 token 对齐的设计，校准时对每个 token、每个目标位置提取四维描述量：
 
 $$\phi(x_i)=[q_{0.99}(|x_i|),q_{0.999}(|x_i|),\operatorname{RMS}(x_i),\max|x_i|].$$
 
@@ -51,7 +91,7 @@ $$\widehat x_i^{(\ell,m)}=Q(x_i^{(\ell,m)};l_{\ell,m,\widehat g_i^{(\ell)}},u_{\
 
 $$Q(x;l,u,b)=l+s\operatorname{clip}\!\left(\operatorname{round}\frac{x-l}{s},0,2^b-1\right),\quad s=\frac{u-l}{2^b-1}.$$
 
-同一 token 在一个 block 的八个位置共享组 ID，但每个位置有自己的表。因此“同组”不要求扫描内部参数与后续线性输入具有相同尺度。默认 20 blocks、8 sites、8 groups、每项两个边界，共 2560 个边界标量；按每个 2 字节存约 5KB，未计预测器、对齐与其他量化状态。这是按论文结构的教学计数，不是设备内存测量。
+论文设计让同一 token 在一个 block 的八个位置共享组 ID，但每个位置有自己的表。一个标签联合描述八处量化行为，再索引八套边界，是降低预测/标签复杂度的设计，不是数学上必须共享，也未证明等于逐位置独立分组的最优方案。“同组”不要求扫描内部参数与后续线性输入具有相同尺度。默认 20 blocks、8 sites、8 groups、每项两个边界，共 2560 个边界标量；按每个 2 字节存约 5KB，未计预测器、对齐与其他量化状态。这是按论文结构的教学计数，不是设备内存测量。
 
 ```mermaid
 flowchart LR
@@ -62,6 +102,16 @@ flowchart LR
 ```
 
 组 ID 随输入变化，预测器和范围表在部署前固定。“无运行时统计”指不计算下游分位数、不重新聚类或调整边界，不表示没有输入相关决策、预测计算和表查找。（Bound Initialization、Deployment Details。）
+
+### 3.1 固定代码的共享 ID 与 token 排列边界
+
+代码先在 ASSM 输入的原空间顺序上预测 $[B,L]$ ID，写入 `TokenGroupContext`。`GroupedFakeQuantizerAct` 将这份 ID 广播到各量化器的 token 轴：线性输入使用倒数第二维，扫描操作数使用最后一维。`fit_token_groups` 确认预测器训练完成后替换量化器，并按预测 ID 重放校准输入、初始化每组边界。（`tgq/predictor.py::register_predictor_hooks`，`tgq/grouped.py`，`tgq/pipeline.py::fit_token_groups`，`quant/quant_arch.py::TokenGroupContext/GroupedFakeQuantizerAct`。）
+
+但 ASSM 随后按原模型语义路由排列特征，扫描和 `out_proj` 在排列后的顺序执行，第二个 FFN 在逆置换后执行。所核快照的 context 与分组量化器只检查 $B,L$ 是否匹配，再直接按位置使用 ID；没有随 `x_sort_indices` 重排 ID。描述量收集同样直接按位置拼接八处统计和原顺序特征，未见逆置换扫描侧描述量的处理。因此“八处读取同一份位置数组”不能直接当作“八处始终对应同一个原空间 token”。这是一处静态索引行为与论文同 token 分组语义的差异。
+
+**教学坐标例：**原 token 为 $(a,b,c)$，ID 为 $(0,1,2)$；扫描排列 $\pi=(2,0,1)$ 后，特征顺序变成 $(c,a,b)$。若希望标签跟随 token，扫描侧应读取 $(2,0,1)$，而未置换的 context 仍提供 $(0,1,2)$。恢复原顺序后的 FFN 又应读取原 ID。若排列恒等或相关 ID 恰好相同则不触发差异；一般情况下仅保证 shape 一样不足以保证语义对齐。这里说明所需对应关系，不是已修改上游实现。
+
+本次只做固定代码路径核对和构造坐标例，没有运行作者模型、测量该差异的质量影响，也未确认作者实验是否使用其他实现版本。因而保留论文方法和作者结果，不将当前快照视为其完整复现证据。本页涉及“同 token 联合描述量/共享组”的方法说明按论文设计理解，不能据这份快照直接宣称实际语义对齐已验证。
 
 ## 4. FPR 怎样让范围校准关注图像结构
 
@@ -100,8 +150,9 @@ Set5、MambaIRv2-Light、2 倍超分、batch 1 的作者端到端延迟：A6000 
 
 论文另给 MambaIRv1/Base、SwinIR、Vision Mamba 等迁移和通道旋转组合，提供有限的可组合证据；不能据此将预测器直接用于语言模型。TGQ 选择 token 的范围，[LIRQuant](lirquant.md)改变通道变换，两者作用轴不同，组合时仍须重做相应统计与校准。
 
-本次研读正文、描述量/预测器/量化范围/部署附录和主要消融；未逐格核全部迁移附表、读取匹配代码内部或运行模型。作者源码已有本地固定快照，但不能将存档视为上述数值和 CUDA 路径已经实现核对。
+本次研读正文、描述量/预测器/量化范围/部署附录和主要消融，并核固定代码的八位置数据路径、分组 hook/context、描述量拼接及边界初始化入口。未逐格核全部迁移附表、核完整训练/序列化/部署设备体或运行模型；已有源码的部分接口和排列差异不代替真实数值、质量和性能验证。
 
 ## 来源身份
 
 - Hardware-Friendly Token-Group Activation Quantization for Low-Bit Mamba Super-Resolution，arXiv:2610.16261v1，`https://arxiv.org/abs/2610.16261v1`；§3–6，附录 Rationale for Descriptors、Predictor Details、Implementation Details、Deployment Details 与相关消融；范围冲突和边界表计数为教学例。
+- imaboybut/TGQ-MambaSR，commit `09e77d91b4ff8a1940197bc8d401334eada00d38`，`https://github.com/imaboybut/TGQ-MambaSR/tree/09e77d91b4ff8a1940197bc8d401334eada00d38`；`models.py`、`arch/mambairv2_arch.py` 所列前向/参考递推、`quant/scope_mambairv2.py`、`quant/quant_arch.py` 分组与线性入口、`tgq/backbones.py/predictor.py/grouped.py/pipeline.py` 所列采集、组传播与初始化；`calibrate.py/infer.py` 仅核选中入口，未运行。
