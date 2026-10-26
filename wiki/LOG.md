@@ -2,6 +2,15 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · Engram FP8 scale打包、分片与投影消费
+
+- 完善[Engram执行](implementation/deepinfer-engram-execution.md)现有页第9节：沿token2的表行18/404，核已有E4M3表/E8M0 scale加载、FP32正常二次幂恢复与指数打包、all-gather后本地组SF分片、数据owner/SF peer的不同坐标、跨层SF prefix和取回列主序stride。
+- 追到ReplicatedLinear的tuple分支，确认跳过普通激活量化；核所锁DeepGEMM的SF检查、SM100 tensor-map/TMA/SMEM排列/UTCCP、按K32选择SFA/SFB、FP32累加与BF16 RN普通写回。区分已有checkpoint量化误差、表示/布局变化、GEMM及写回舍入，不把未知生产量化器补成amax流程或cuBLASLt。
+- 新增[FP8 CPU例](assets/deepinfer-engram-execution/fp8-scale-example.py)：为合法分片改教学第二表长并保留同hash行，d=256保留真实组/pack粒度；核4rank/2本地peer、word字节与512通道、三行batch列主序、稀疏投影、独立RNE中点及旧SF/新q错配。补Python d%128条件之外原生uint64 SF核的d%256约束，保留特殊编码、Graph非私有快照与并发边界。
+- student只读指定正文，能完整复述作用、数值/坐标对应和复用前提，未发现实质理解断点；按其可选建议简释TMA、SMEM、UTCCP和TMEM在scale搬运中的职责。理解反馈不代替主代理源码核对。同步SELF优先缺口和READING既有来源；本轮不新增来源记录，无新取材或设备/性能验证。
+
+- CPU例断言与语法、3个受影响Wiki文件的本地链接/静态锚点及差异空白检查通过。未安装、编译或运行上游、通信、Graph、GEMM及模型；不报告设备逐位结果、质量或性能。
+
 ## 2026-10-26 · PACE 讲解式 ingest
 
 - 新增[PACE](methods/pace.md)，从gated-delta状态、chunk内因果输出和周期提交，解释减少舍入注入、列内分组、head升位及state/scale/zero-point/buffer共同预算。
