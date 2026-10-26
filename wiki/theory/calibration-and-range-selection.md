@@ -36,6 +36,7 @@ sources:
   - raw/papers/2026-09-21/veq
   - raw/papers/2026-10-26/dualquant
   - raw/papers/2026-10-26/beyond4bits
+  - raw/papers/2026-10-26/onq
 updated: 2026-10-26
 ---
 
@@ -347,6 +348,8 @@ Proxy-static 借用 GPTQ 单步补偿的代价权重，却没有对每个候选�
 
 on-policy 覆盖仍不等于合适的目标。OnPTQ 保留原多模态上下文 anchor，并从 top-1 mismatch 或边界被削弱的 near miss 中，用同状态差异和短分支后果筛选、加权关键状态。分支均由当前量化模型继续，浮点模型评估未来分布；这是后果代理，不是任务标签或价值保证。（§4.2–4.4。）
 
+[Right On Q](../methods/right-on-q.md)在语言模型恢复中让当前量化学生持续生成回复，教师在同一学生前缀给概率监督；OPD更新潜权重与尺度、固定零点，但整数码可随重新量化改变。它将前缀来源与候选相关Dynamic KL分开：一次更新固定轨迹和教师，不对采样过程求策略梯度，再用新学生刷新状态；与OnPTQ的多模态anchor/关键状态选择范围不同。（OnQ v1 §3、附录A。）
+
 三种生成数据用途因此需区分：固定生成语料改善输入覆盖；学生随训练迭代产生新轨迹以更新状态分布；在候选状态强制不同 token 估计未来差异。只记录“128 个校准样本”会遗漏轨迹长度、刷新轮数和分支预算，也不能证明三个方案成本相同。
 
 需要记录模型/量化初始化、prompt manifest 与 chat template、生成策略、exact prefix IDs、rollout 长度、状态预算、短分支 horizon、静态 anchor 和更新变量。独立评测还应检查自由生成质量、正确性转移与实际成本；OnPTQ 的默认两轮刷新优于五轮，说明更多适配并非单调改善。（§5.4、表 4、附录 C–D。）
@@ -413,3 +416,5 @@ OnPTQ 的两条 token 分支与这里观察到的未来差异也不同：前者�
 - Vahe1994/AQLM（`https://github.com/Vahe1994/AQLM/tree/e79a896ed6656fe4ed06193d42d004e7d0bbdbb2`），固定commit `e79a896ed6656fe4ed06193d42d004e7d0bbdbb2`；PV文本分块与map批次尾部。
 
 - Beyond 4 bits: Data-Centric Post-training Quantization and Recovery（`https://arxiv.org/abs/2610.28537v1`），arXiv:2610.28537v1；校准统计与短预算恢复的数据交互。
+
+- Right On Q: Recovering Reasoning under Quantization via Self-Generated Trajectories（`https://arxiv.org/abs/2610.29378v1`），arXiv:2610.29378v1；自生前缀刷新与量化恢复训练。
