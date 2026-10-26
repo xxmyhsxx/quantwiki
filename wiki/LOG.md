@@ -2,6 +2,13 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-26 · 五项讲解的师生复读
+
+- 老师复读五讲并定向回核原件，原三学生仍只读讲解和必要Wiki前置。补[PrismQuant](methods/prismquant.md)的Householder后坐标能量、未用首槽低能量填充的消融目的及二次幂块条件，分清标准名义秩与性能附录仅替换在线R4的k=8；不将随机权重测速扩写为整套谱校准接入证据。
+- 补[递归状态页](methods/recurrent-state-scale-feedback.md)的可靠性轨迹步h与自然续写历史H的区别；定向核固定代码的calib_absmax/calib_group_absmax，确认可靠性入口用跨快照/文章最大值，无MSE搜索，与主文通用描述分别保留，未据此概括全部实验。修[PN-Mix](methods/pn-mix.md)的内核附录G与预算/对照配置附录H定位。
+- 三学生在小例子/短推导中检验理解，原断点补入正文后均定向复读接通；独立编辑审本轮差异和上下文，无仍须修订项。FidelityQ的联合低位宽恢复图、幅值约束与Base+KIC参数化缺口继续保留。
+- 新增坐标均方恒等式与二维范围例的CPU核算通过；同步SELF及六条既有来源的复读/代码范围，研读记录仍320条。5个受影响Wiki文件的1372处链接/静态锚点及差异空白检查通过，新增复读记录链接按上下文复核。未运行作者程序、模型、训练或GPU，未新增来源或改raw。
+
 ## 2026-10-26 · 三位学生的五项讲解式 ingest
 
 - 新增[误差反馈设计](methods/error-feedback-quantizer-design.md)、[PrismQuant](methods/prismquant.md)、[FidelityQ](methods/fidelityq.md)、[PN-Mix](methods/pn-mix.md)及[递归状态尺度反馈](methods/recurrent-state-scale-feedback.md)。连接因果误差/指定度量、分组量化器几何、镜像码点/固定码恢复、query感知缓存和尺度反馈/暴露长度；作者报告、解析条件、教学推导、代码核读与运行证据分别保留。

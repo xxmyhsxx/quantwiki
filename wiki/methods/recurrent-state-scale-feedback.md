@@ -44,7 +44,7 @@ $$
 | 策略 | 尺度来自哪里 | 与当前量化状态的关系 |
 | --- | --- | --- |
 | dynamic | 每步按当前候选状态片的 absmax 更新 | 保留尺度反馈 |
-| persistent static | 多条独立校准序列和时间点上拟合固定尺度，按受约束 MSE 选择 | 推理时尺度不读当前状态 |
+| persistent static | 跨校准序列和时间点确定固定尺度；主文称使用受约束 MSE，已核可靠性入口另用快照 absmax，见第 7 节 | 推理时尺度不读当前状态 |
 | persistent group-wise | 进一步分组，每组使用自己的固定校准尺度，$G=32$ | 同样移除时间上的尺度反馈，但增加尺度数 |
 
 static 与 group-wise 都是持续固定的尺度；这里的 group-wise 不表示每步重估每组尺度。增加位宽、增加尺度数、减少量化次数分别改变不同环节。（§2、§4–6。）
@@ -114,13 +114,15 @@ $$\frac{3\cdot8+15\cdot2}{18}+1=4\text{ bit/element},$$
 
 这里的保护配置需要按附录和固定实现辨明：`scripts/qwen35_survival.py::main` 选择 `get_rstates` 返回的前三个递归层，`group32_first3` 对这三层直接跳过状态量化，保留原生 FP32 状态；其余层用 $G=32$ 的固定尺度 INT4，$q_{\max}=7$、整数范围 $[-8,7]$。它既非仅保护一个层，也不是第 6 节的前三层 INT8/其余 INT2。若同规格的 18 层只计状态码及量化层尺度，理想预算约为 $(3\cdot32+15\cdot5)/18=9.5$ bit/element，不能当作 4-bit 等预算结果；实际脚本仍保存浮点张量用于模拟。状态访问模块记载其面向 Transformers 5.14.1、PyTorch 2.7.1 构建，本项目未安装或核验该运行环境。
 
-30 篇文章中，该保护配置在 0.8B 的 $H\le512$ 仅失败 1 篇，$H=2048$ 已失败 11 篇；2B 对应 0 和 12 篇。随附 `results/survival_08b.json` 和 `survival_2b.json` 的 provenance 与事件重计数匹配这些结果。这是读取已发布结果，不是重跑模型。（论文 §7、附录 Confidence threshold；代码 commit `f3a45ee7bd574a04624160a2bdb0e51d753f9108` 的上述入口、`q_group`、`policy_tau` 及 `src/qwen35_common.py` 的状态访问。）
+该可靠性入口调用 `scripts/qwen35_range.py::calib_absmax` 和 `scripts/qwen35_groupwise.py::calib_group_absmax`：在浮点校准轨迹的固定快照读取状态，对每个尺度覆盖的元素求 absmax，再跨快照/文章取最大值，量化时除以 $q_{\max}$。这两段校准没有 MSE 搜索；$G=32$ 的分组轴是最后的 $d_v$ 维，尺度按 `(head, d_k, group)` 保存。主文的受约束 MSE 描述不能直接当作这组已核可靠性脚本的实际校准步骤，也不能据局部核读判断全部实验都采用哪一种校准。
+
+可靠性轨迹从文章开头逐步运行，不使用前面匹配目标实验的 warm-up/256-token 评分拆分；此处用 $h$ 表示轨迹步数。30 篇文章中，该保护配置在 0.8B 的 $h\le512$ 仅失败 1 篇，$h=2048$ 已失败 11 篇；2B 对应 0 和 12 篇。随附 `results/survival_08b.json` 和 `survival_2b.json` 的 provenance 与事件重计数匹配这些结果。这是读取已发布结果，不是重跑模型。（论文 §7、附录 Confidence threshold；代码 commit `f3a45ee7bd574a04624160a2bdb0e51d753f9108` 的上述入口、`q_group`、`policy_tau` 及 `src/qwen35_common.py` 的状态访问。）
 
 这与平均 NLL 回答不同问题：短测可能保持策略排序，却严重低估后续首次偏离的风险。该失败是相对浮点模型的高置信预测翻转，不代表浮点答案必然正确，也不直接等于自由生成任务失败概率。
 
-本页未复现模型、校准、统计检验或设备存储，未逐格核全部长程/随机舍入控制；代码核读限于上述可靠性入口、状态访问与随附结果，未核完整校准实现或其他实验。结论保留架构、量化频次、尺度粒度、输入轨迹和长度条件。
+本页未复现模型、校准、统计检验或设备存储，未逐格核全部长程/随机舍入控制；代码核读限于上述可靠性入口、两段 absmax 校准、状态访问与随附结果，未核其他校准和实验入口。结论保留架构、量化频次、尺度粒度、输入轨迹和长度条件。
 
 ## 来源身份
 
 - *When Dynamic Scaling Fails: A Scale-State Feedback Governs Recurrent-State Quantization in Linear-Attention and SSM LLMs*，arXiv:2610.15139v1，`https://arxiv.org/abs/2610.15139v1`。
-- Avalon-S/dynamic-scaling-fails，commit `f3a45ee7bd574a04624160a2bdb0e51d753f9108`，`https://github.com/Avalon-S/dynamic-scaling-fails/tree/f3a45ee7bd574a04624160a2bdb0e51d753f9108`；仅核可靠性配置、状态访问和两份结果 JSON。
+- Avalon-S/dynamic-scaling-fails，commit `f3a45ee7bd574a04624160a2bdb0e51d753f9108`，`https://github.com/Avalon-S/dynamic-scaling-fails/tree/f3a45ee7bd574a04624160a2bdb0e51d753f9108`；仅核可靠性配置、所调用的两段 absmax 校准、状态访问和两份结果 JSON。
