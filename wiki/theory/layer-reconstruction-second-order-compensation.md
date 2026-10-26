@@ -29,7 +29,8 @@ sources:
   - raw/papers/2026-09-21/vlmq
   - raw/papers/2026-09-21/quantization-white-paper
   - raw/papers/2026-09-21/gptq
-updated: 2026-10-23
+  - raw/papers/2026-10-26/drq
+updated: 2026-10-26
 ---
 
 # 层输出重构与二阶误差补偿
@@ -51,6 +52,8 @@ $$
 因此各输出行可以独立优化，同时共享 $G=XX^{\mathsf T}$。$G_{ij}=\sum_tX_{it}X_{jt}$ 是未中心化的二阶乘积，不应无条件称为协方差；$G_{ii}$ 衡量该输入通道在校准数据上的平方幅度，非对角项反映不同通道共同变化的影响。
 
 若用权重 MSE，即 $\|W-\widehat W\|_F^2$，等于忽略这些输入统计。只有在 $XX^{\mathsf T}$ 与单位阵成比例等特殊条件下，两种目标才等价。一个权重偏移大，并不必然意味着输出误差大；不同通道造成的输出误差还可能互相抵消。
+
+输入统计本身也会变化。[DRQ](../methods/drq.md) 把平均二阶矩写成 $H+\Delta$，限定 $\Delta\succeq0$ 和 $\operatorname{tr}(C\Delta)\le\alpha$ 后，最坏重构等于校准重构加 $\alpha\|(\widehat W-W)C^{-1/2}\|_2^2$。它据此修改固定网格内的整数码，抑制校准覆盖较弱方向的误差；这里的谱范数、扰动预算与层重构条件不能扩大成 PPL 或任意分布的保证。（DRQ v1 §3、理论与算法附录。）
 
 ### 1.1 二阶矩的归约与分片合并
 
@@ -565,3 +568,5 @@ $$L_{\rm moment}=\frac1C\sum_c\left(|\mu_F^c-\mu_Q^c|+|v_F^c-v_Q^c|\right),\qqua
 | VLMQ: Token Saliency-Driven Post-Training Quantization for Vision-language Models（`https://arxiv.org/abs/2508.03351v2`） | `arXiv:2508.03351v2` | — |
 | A White Paper on Neural Network Quantization（`https://arxiv.org/abs/2106.08295v1`） | `arXiv:2106.08295v1` | — |
 | GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers（`https://arxiv.org/abs/2210.17323v2`） | `arXiv:2210.17323v2` | — |
+
+补充来源身份：When Lower Reconstruction Loss Hurts: Distributionally Robust Refinement for Low-Bit LLM Quantization，arXiv:2610.11226v1，`https://arxiv.org/abs/2610.11226v1`。

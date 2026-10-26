@@ -11,7 +11,7 @@ updated: 2026-10-26
 
 本次于 2026-10-05 依据当前正文与历史 LOG 建立索引，不表示在这一天重新研读所有来源。初始范围是当前知识页登记使用的外部资料：127 份本地资料（74 篇论文、16 份文章/文档、37 个代码仓库版本）及 3 个仅以固定 commit 外链登记的仓库版本。后续实际研读可以补入尚未写入 Wiki 的资料；原始资料的文件核验与模型运行另按任务记录说明。
 
-当前有明确范围依据的研读记录 **296 条**；原58条历史范围记录已全部处理，当前此类待核记录为 **0条**。这些数量表示记录状态，不是全文阅读率或科学正确率。
+当前有明确范围依据的研读记录 **297 条**；原58条历史范围记录已全部处理，当前此类待核记录为 **0条**。这些数量表示记录状态，不是全文阅读率或科学正确率。
 
 2026-10-13 全库内容审查已完成，见[分批记录](LOG.md#2026-10-13%20%C2%B7%20%E5%85%A8%E5%BA%93%E5%88%86%E6%89%B9%E5%AE%A1%E6%9F%A5%EF%BC%9A%E7%AC%AC%2030%20%E6%89%B9)；该轮内容审查定向回查核心主张，保留各来源原有研读范围与日期。
 
@@ -32,6 +32,7 @@ updated: 2026-10-26
 
 | 来源与固定版本 | 可确认的研读范围 | Wiki 成果：主承接页 | 尚未核查或验证 | 有依据的日期 |
 | --- | --- | --- | --- | --- |
+| DRQ（`https://arxiv.org/abs/2610.11226v1`）<br>arXiv:2610.11226v1 | 正文目标/算法/实验设置；二阶矩排序反转、最坏风险证明、总体失配前提、搜索/检查子集与MoE稀疏校准、代表主表及开销协议 | [DRQ](methods/drq.md)；[层重构](theory/layer-reconstruction-second-order-compensation.md) | 未逐点核全部图或完整Wasserstein扩展；未核匹配实现/数值求解或模型运行 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20DRQ%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | DualQuant（`https://arxiv.org/abs/2610.13767v1`）<br>arXiv:2610.13767v1 | 正文方法/设置/代表主表；优化、闭式尺度、收敛、激活消融、基线扩展及打包部署附录；核双尺度与激活接法 | [DualQuant](methods/dualquant.md)；[校准和尺度](theory/calibration-and-range-selection.md) | 未逐格核全部附录表或重证完整收敛；两侧格式约束与代码有差异；无模型/设备复现 | [2026-10-26](LOG.md#2026-10-26%20%C2%B7%20DualQuant%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | Evaluating the Impact of Post-Training Quantization on Reliable VQA with Multimodal LLMs（`https://arxiv.org/abs/2602.13289v1`）<br>arXiv:2602.13289v1 | main.tex:110-427两主表、Selector/MaxProb、PTQ/设置/指标、结果与结论；可靠性页全文及模型质量页相关段。 | [量化与可靠性：选择性预测评测](theory/quantization-reliability-and-selective-prediction.md)；[模型质量评测：PPL、任务协议与选择性预测](implementation/model-quality-evaluation.md) | 未逐点读取OOD图；未取得或核Selector训练配置/信号实现，未运行。 | [2026-10-15](LOG.md#2026-10-15%20%C2%B7%20%E5%8E%86%E5%8F%B2%E8%8C%83%E5%9B%B4%E6%A0%B8%E5%AE%9E%E7%AC%AC4%E6%89%B9%EF%BC%9A%E7%B3%BB%E7%BB%9F%E8%AF%84%E6%B5%8B%E4%B8%8E%E5%85%A858%E6%9D%A1%E6%94%B6%E5%B0%BE) |
 | QServe: W4A8KV4 Quantization and System Co-design for Efficient LLM Serving（`https://arxiv.org/abs/2405.04532v3`）<br>arXiv:2405.04532v3 | text/4-algorithm.tex与5-system.tex全文；QServe方法页全文及服务/部署对应段。 | [推理服务的内存管理与批处理](implementation/serving-memory-and-batching.md)；[QServe：W4A8KV4 量化与系统协同](methods/qserve.md) | 本轮未重读全部§3/§6表图与artifact，未核OmniServe全设备/调度代码，未运行模型或性能。 | [2026-10-15](LOG.md#2026-10-15%20%C2%B7%20%E5%8E%86%E5%8F%B2%E8%8C%83%E5%9B%B4%E6%A0%B8%E5%AE%9E%E7%AC%AC4%E6%89%B9%EF%BC%9A%E7%B3%BB%E7%BB%9F%E8%AF%84%E6%B5%8B%E4%B8%8E%E5%85%A858%E6%9D%A1%E6%94%B6%E5%B0%BE) |
