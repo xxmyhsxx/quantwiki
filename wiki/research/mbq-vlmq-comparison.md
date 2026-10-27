@@ -7,6 +7,8 @@ tags:
   - reconstruction
   - calibration
 sources:
+  - raw/papers/2026-10-20/tlq
+  - raw/papers/2026-10-20/quant-experts
   - raw/papers/2026-10-05/onptq
   - raw/papers/2026-09-26/the-alignment-illusion
   - raw/papers/2026-09-21/luq
@@ -17,7 +19,7 @@ sources:
   - raw/papers/2026-09-21/mbq
   - raw/papers/2026-09-21/vlmq
   - raw/repositories/2026-09-21/mbq
-updated: 2026-10-24
+updated: 2026-10-27
 ---
 
 # MBQ 与 VLMQ：重要性怎样进入量化目标
@@ -110,10 +112,20 @@ VLMQ 表 6 在无分组 INT3、Qwen2-VL-7B 上报告：常数权重 69.03，Fast
 
 已有证据支持在论文指定 Qwen/PTQ 设置下继续考虑状态与后果，而没有证明替换 MBQ/VLMQ 的权重必然更优，或任意叠加可同时获益。Qwen2.5-VL 的部分基线转引历史结果，Qwen3-VL 才使用作者共同本地评测；跨论文排名需要先控制这些条件。（§5、附录 C.1。）
 
+## 10. token 重要性还可以改变统计入口和补偿分支
+
+[TLQ](../methods/tlq.md) 把梯度用于离线 token 位置选择，再仅以所选激活计算通道范围。这与 MBQ 的模态损失加权不同：选择统计输入不等于只在这些位置计算重建损失，更不意味着部署时删除它们。跨样本相同位置的梯度求和依赖一致预处理，不能当作语义对齐；其 PassAct2 让浮点参考单元和量化候选共用量化上游输入，主要适应部署输入分布。
+
+[Quant Experts](../methods/quant-experts.md) 则按激活与权重列幅度统计重要通道的频次和共现，离线构建共享及多份路由低秩补偿，推理时按当前 token 选择一个路由分支。它改变的是实际执行的补偿，不是再给视觉/文字损失一个系数；高频通道被称为 token-independent，不代表严格统计独立。
+
+因此比较时可增加两个问题：重要性决定哪项统计或参数，输入变化又会改变哪段推理计算。Quant Experts 的路由残差代理忽略符号抵消，活动秩只统计当次共享与所选分支，存储仍需计全部专家和 router。两种机制都没有证明能与既有模态加权任意叠加；统一质量、全部字节和实际执行协议后才适合比较。
+
 ## 来源身份
 
 | 来源                                                                                                                                                          | 版本或快照                                      | 说明                      |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ----------------------- |
+| TLQ: Rethinking Practical and Efficient Quantization Calibration for Vision-Language Models（`https://arxiv.org/abs/2602.07899v1`） | `arXiv:2602.07899v1` | token 统计选择与量化输入传递 |
+| Quant Experts（`https://arxiv.org/abs/2602.24059v1`） | `arXiv:2602.24059v1` | 共享与按 token 路由的补偿 |
 | Calibrate the Decisions That Change the Future（`https://arxiv.org/abs/2609.36828v1`）                                                                        | `arXiv:2609.36828v1`                       | 生成状态、边界与后果的校准，更新变量及比较协议 |
 | LUQ: Layerwise Ultra-Low Bit Quantization for Multimodal Large Language Models（`https://arxiv.org/abs/2509.23729v3`）                                        | `arXiv:2509.23729v3`                       | —                       |
 | Fine-Grained Post-Training Quantization for Large Vision Language Models with Quantization-Aware Integrated Gradients（`https://arxiv.org/abs/2603.17809v1`） | `arXiv:2603.17809v1`                       | —                       |

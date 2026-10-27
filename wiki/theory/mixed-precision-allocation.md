@@ -7,6 +7,8 @@ tags:
   - memory
   - deployment
 sources:
+  - raw/papers/2026-10-27/agq
+  - raw/repositories/2026-10-27/agq
   - raw/papers/2026-10-26/qselect
   - raw/papers/2026-09-26/casa-cross-layer-sensitivity
   - raw/papers/2026-09-22/hawq-v2
@@ -26,7 +28,7 @@ sources:
   - raw/papers/2026-10-07/stagq
   - raw/papers/2026-10-26/proquant
   - raw/papers/2026-10-26/natscale
-updated: 2026-10-26
+updated: 2026-10-27
 ---
 
 # 混合精度分配：选择变量、预算与部署口径
@@ -161,7 +163,19 @@ $$C=\begin{pmatrix}1&-1\\-1&1\end{pmatrix}.$$
 
 求解器线性化可以精确求固定代理，不能补回代理未表达的真实损失。预算也须明确全低基线：升级增量约束应扣除基线占用；若右侧直接用总预算，则左侧要计入基线。实际方法页保留原文符号、形状、对角与预算衔接的未澄清处，未据此推断作者代码缺陷。
 
+## 11. 单个位宽探测可以提供优先级，不能替代候选代价
+
+[AGQ](../methods/agq.md) 对每个矩阵只做一次 W4 扰动，以同观测下的动作偏差和 W4 恢复时间差构造优先级，再给整矩阵分配 W1–W4。目标为 $\sum_i\rho_i(4-b_i)^2$，视觉和语言分别受物理字节预算约束。它减少了逐精度扫描，但保留两项代理假设：W4 敏感性对更低位宽仍有参考价值，W4 恢复成本值得影响降 bit 的保守程度。
+
+这不是逐候选动作误差表，也不是 $b_i$ 对应的精确延迟模型。即使整数规划准确求解此目标，仍不能证明其解使闭环成功率最高或推理时间最短。动作评分排除夹爪，任务与轨迹等权；不同选择都会改变分数的含义。（AGQ 的 Action-Guided Bit Allocation；固定 `core/allocation.py` 与 `runtime/profiling.py`。）
+
+预算也需分三个阶段：分配时计候选打包与量化元数据，后续无损编码计码表/索引决定是否更小，运行时另加活动块的 BF16 恢复矩阵、激活和解码缓冲。论文没有把编码节省反馈到下一轮分配；其 W1.5* 又是视觉 W4 与语言约 W1.5，目标权重平均约 1.75 bit。不能把名义点、完整模型存储和显存峰值压缩合成一个倍数。
+
 ## 来源身份
+
+- AGQ: Action-Guided Ultra-Low-Bit Quantization for Vision-Language-Action Models，`arXiv:2610.33074v1`，`https://arxiv.org/abs/2610.33074v1`。
+
+- Qiuxu00/AGQ，`commit cb9ea147c7a33904a068efbd3bc9d6a33493ff3f`，`https://github.com/Qiuxu00/AGQ/tree/cb9ea147c7a33904a068efbd3bc9d6a33493ff3f`。
 
 | 来源 | 版本或快照 | 说明 |
 | --- | --- | --- |

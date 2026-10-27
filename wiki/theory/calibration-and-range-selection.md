@@ -6,6 +6,11 @@ tags:
   - clipping
   - sensitivity
 sources:
+  - raw/papers/2026-10-20/tlq
+  - raw/papers/2026-10-20/ttq
+  - raw/papers/2026-10-20/quar
+  - raw/repositories/2026-10-20/tlq
+  - raw/repositories/2026-10-20/quar
   - raw/papers/2026-10-20/fidelityq
   - raw/papers/2026-10-26/tgq
   - raw/articles/2026-09-24/modelopt-ptq-guides
@@ -39,7 +44,7 @@ sources:
   - raw/papers/2026-10-26/dualquant
   - raw/papers/2026-10-26/beyond4bits
   - raw/papers/2026-10-26/onq
-updated: 2026-10-26
+updated: 2026-10-27
 ---
 
 # 校准数据与量化范围选择
@@ -380,7 +385,31 @@ OnPTQ 的两条 token 分支与这里观察到的未来差异也不同：前者�
 
 锚点本身也须记录来源与刷新：PIVOT-Q 正文称原训练数据集，主代码却采 clean LIBERO 的学生短轨迹并存入 replay；这项差异随方法页保留。
 
+## 13. 先区分统计、编码与输入修正的时机
+
+“输入感知”至少包含三个不同操作，不能都写成动态 scale：
+
+| 方法 | 输入信息改变什么 | 推理时保留什么 |
+| --- | --- | --- |
+| [TLQ](../methods/tlq.md) | 离线按回答梯度选 token 位置，只用所选激活计算通道平滑统计；逐层搜索接收量化上游输入 | 固定通道平滑与量化配置，仍计算全部 token |
+| [TTQ](../methods/ttq.md) | 当前调用的激活决定权重列缩放，并在线生成新的权重编码 | 高精度权重/残差访问、在线统计与编码、对应量化投影 |
+| [QuAR](../methods/quar.md) | 测试流统计决定量化器前的通道仿射修正 | 固定权重与网格，在线激活修正和持续统计状态 |
+
+TLQ 的通道平滑向量与推理逐 token 量化步长是不同参数，筛统计位置也不是裁剪推理 token。TTQ 的“零离线校准”把数据依赖转到当前输入，不消除高精度权重来源和编码成本。QuAR 则需离线干净源统计，在线不修改量化器参数；“网格固定”也不表示网络函数和状态固定。（各论文 Method；TLQ / QuAR 的固定实现差异见方法页。）
+
+比较这些策略还应记录统计轴与参考路径。TLQ 跨样本相同位置的梯度相加，不保证语义对齐；QuAR 对 $BN$ 个位置取通道统计，canonical 代码累计均值与二阶矩，不能替换为直接平均各批标准差。QuAR 局部接口先修正再更新、CLS 先更新再修正，首批行为和 reset 协议都是方法的一部分。沿方法页阅读形状、公式和算例后，再判断某个统计是否适合目标分布。
+
 ## 来源身份
+
+- Rethinking Practical and Efficient Quantization Calibration for Vision-Language Models，`arXiv:2602.07899v1`，`https://arxiv.org/abs/2602.07899v1`。
+
+- TTQ: Activation-Aware Test-Time Quantization to Accelerate LLM Inference On The Fly，`arXiv:2603.19296v1`，`https://arxiv.org/abs/2603.19296v1`。
+
+- Test-Time Adaptation of Quantized ViTs via Single-Pass Quantizer-Aligned Recalibration，`arXiv:2610.08358v1`，`https://arxiv.org/abs/2610.08358v1`。
+
+- chairman-lu/TLQ，`commit ad83cfb01c3f1b206a4b800ef244c270b2a4068c`，`https://github.com/chairman-lu/TLQ/tree/ad83cfb01c3f1b206a4b800ef244c270b2a4068c`。
+
+- chahh9808/QuAR，`commit 6e27394d773466c5706722fcd26cb9bce8241ecd`，`https://github.com/chahh9808/QuAR/tree/6e27394d773466c5706722fcd26cb9bce8241ecd`。
 
 - *FidelityQ: Preserving Predictive Fidelity in Ultra-Low-Bit Language Model Quantization*，arXiv:2610.14934v1，`https://arxiv.org/abs/2610.14934v1`。
 
