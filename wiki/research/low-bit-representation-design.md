@@ -7,6 +7,8 @@ tags:
   - vector-quantization
   - sparsity
 sources:
+  - raw/papers/2026-10-20/eora
+  - raw/papers/2026-10-20/apexquant
   - raw/papers/2026-10-20/fidelityq
   - raw/papers/2026-09-21/quip
   - raw/papers/2026-09-21/quip-sharp
@@ -17,7 +19,7 @@ sources:
   - raw/repositories/2026-10-07/dbw
   - raw/papers/2026-10-07/stagq
   - raw/papers/2026-10-25/gsq
-updated: 2026-10-26
+updated: 2026-10-27
 ---
 
 # 低比特表示的设计空间：坐标、码本与例外预算
@@ -111,6 +113,27 @@ DBW 与 StagQ 还改变了比较的前提：前者把存储对象换成两侧因
 
 因此“把 QuIP#、AQLM、SpQR 的优点全部组合”不是已经验证的方法。一个具体可检验的问题是：在相同总字节预算下，给主体增加一个小码本与增加少量高精度例外，哪种在目标 workload 中更合算？要同时观察模型质量、码本访问、稀疏密度与行分布，不能仅看局部权重误差。
 
+### 6.1 主体可截断，不代表补偿也适合每个精度
+
+[ApexQuant](../methods/apexquant.md)每级保存残差增量、旧级不回改；[EoRA](../methods/eora.md)则针对固定主体和输入统计求低秩补偿。两者可以在代数上组合，但主体前缀、补偿最优性和完整层的切换条件必须分别判断。以下为依据这两种机制整理的教学组合，不是作者实现或模型实验。
+
+设同一编码的一级、二级主体解码为 $W_1,W_2\in\mathbb R^{m\times d}$，且 $W_2=W_1+\Delta_2$。固定原权重 $W$、输入 Gram $G=FF^\top\succeq0$ 和秩预算 $r$，针对二级拟合
+
+$$C_2\in\arg\min_{\operatorname{rank}(C)\le r}\|(W-W_2-C)F\|_F^2.$$
+
+如果一级也使用同一 $C_2$，令 $E_2=W-W_2-C_2$，则
+
+$$E_1=W-W_1-C_2=E_2+\Delta_2,$$
+$$\|E_1F\|_F^2=\|E_2F\|_F^2+\|\Delta_2F\|_F^2+2\langle E_2F,\Delta_2F\rangle_F.$$
+
+这里 $\langle A,B\rangle_F=\operatorname{tr}(A^\top B)$。交叉项可能抵消或增强误差，因此二级最佳补偿不保证对一级最佳。一个充分例外是 $\Delta_2F=0$：新增主体增量不影响这份输入度量，两级的补偿目标相同；它不代表未观测输入上也相同。
+
+取二维教学反例 $G=I,r=1$，二级残差 $W-W_2=\operatorname{diag}(0,1)$、新增主体 $\Delta_2=\operatorname{diag}(2,0)$。二级最优 $C_2=\operatorname{diag}(0,1)$，误差为 0；一级沿用它时误差平方为 4，而一级自己的最佳补偿为 $C_1=\operatorname{diag}(2,0)$，误差平方为 1。这些是假设的矩阵，用于否定普遍最优性，不是实际 ApexQuant 码字或收益报告。
+
+共享旁路不改变主体的旧索引和尺度，仍可读取同一 ApexQuant 编码的不同前缀，再加公共 $C_2$。若 $C_2=B_2A_2$，以 $p$ bit 因子保存，旁路载荷约为 $pr(m+d)$ bit，只需存一份，但各请求仍要执行旁路。若每级独立拟合 $C_i$，完整层切换还须同时选择对应的 $A_i,B_i$，记录级别映射、秩、精度与坐标；不能仅截主体码就宣称完整层已切换，也不能无依据按公共一份旁路计费。各级之间的完整权重差包含 $\Delta_2+C_2-C_1$，独立旁路一般没有嵌套保证。
+
+本例刻意固定相同 $G$，仅改变主体就足以改变最优补偿；真实模型切换精度还可能改变上游输入统计、因子舍入和后续非线性。组合后应重新判断受影响的目标与成本，不能从两种方法分别成立的局部性质推出整网质量单调改善。
+
 ## 7. 怎样检验一个新组合
 
 先固定模型、校准输入和质量评测协议，再以实际保存字节比较候选。分别关闭坐标变换、额外码本、例外、微调，区分收益来源；各消融如果改变文件大小，应另设相同预算的比较。
@@ -120,6 +143,9 @@ DBW 与 StagQ 还改变了比较的前提：前者把存储对象换成两侧因
 这里给出的是后续研究的可检验设计，不报告已经执行组合实验。
 
 ## 来源身份
+
+- *EoRA: Fine-tuning-free Compensation for Compressed LLM with Eigenspace Low-Rank Approximation*，arXiv:2410.21271v6，§2–3 的固定主体/输入加权低秩问题；`https://arxiv.org/abs/2410.21271v6`。
+- *ApexQuant: Data-Free Elastic Quantization by Residual Re-Isotropization*，arXiv:2610.07904v1，Theory、Elastic inference 的逐级增量与前缀；`https://arxiv.org/abs/2610.07904v1`。第 6.1 节为组合教学推导，未验证模型或部署收益。
 
 - *FidelityQ: Preserving Predictive Fidelity in Ultra-Low-Bit Language Model Quantization*，arXiv:2610.14934v1，`https://arxiv.org/abs/2610.14934v1`。
 

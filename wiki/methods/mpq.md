@@ -24,7 +24,7 @@ MPQ（Message-Passing Quantization）是在固定量化码本内选择权重的�
 
 $$\min_{x\in\prod_b\mathcal C_b}E(x),\qquad E(x)=\frac12\|Xw-Xx\|_2^2.$$
 
-这是[层输出重构](../theory/layer-reconstruction-second-order-compensation.md)的单行目标。$H=X^\top X$ 的非对角项使一个块的误差改变其他块的最佳选择；总候选数为 $\prod_b|\mathcal C_b|$，不能一般地逐块独立求最近点。（§2。）
+这是[层输出重构](../theory/layer-reconstruction-second-order-compensation.md)的单行目标。$H=X^\top X$ 的非对角项使一个块的误差改变其他块的最佳选择；总候选数为 $\prod_b|\mathcal C_b|$，不能一般地逐块独立求最近点。（§3。）
 
 一个整理者例子：$X=[1,1]$、$w=(0.49,0.49)^\top$，每坐标码本为 $\{0,1\}$。逐权重最近舍入选 $(0,0)$，输出差为 0.98，目标为 0.4802；$(1,0)$ 或 $(0,1)$ 的输出差只有 $-0.02$，目标为 0.0002。这里一个权重的偏差可以补另一个。例子说明耦合与修复价值，不是 MPQ 一定找到全局解的证明。
 
@@ -35,7 +35,7 @@ $$\min_{x\in\prod_b\mathcal C_b}E(x),\qquad E(x)=\frac12\|Xw-Xx\|_2^2.$$
 $$p_\beta(x)\propto e^{-\beta E(x)}\prod_b\rho_b(x_b),\qquad
 \rho_b(c)\propto\exp\!\left[-\frac{\|c-w_b\|_2^2}{2\tau^2\sigma_b^2}\right].$$
 
-$\beta>0$ 是逆温度，$\sigma_b$ 是固定块尺度，$\tau$ 控制向原始权重锚定的宽度。有限温度保留近似等好的候选；锚定抑制过早远离原权重。在有限 $\beta$ 下，精确 MAP 等价于最小化 $E(x)+\beta^{-1}R(x)$，其中 $R(x)=\sum_b\|x_b-w_b\|^2/(2\tau^2\sigma_b^2)$，所以它确实改变这一阶段的搜索目标，不能只称无影响的数值技巧。（§2、附录 Extrinsic-message updates。）
+$\beta>0$ 是逆温度，$\sigma_b$ 是固定块尺度，$\tau$ 控制向原始权重锚定的宽度。有限温度保留近似等好的候选；锚定抑制过早远离原权重。在有限 $\beta$ 下，精确 MAP 等价于最小化 $E(x)+\beta^{-1}R(x)$，其中 $R(x)=\sum_b\|x_b-w_b\|^2/(2\tau^2\sigma_b^2)$，所以它确实改变这一阶段的搜索目标，不能只称无影响的数值技巧。（§3、附录 Extrinsic-message updates。）
 
 有限码本上先验处处为正时，形式上的 $\beta\to\infty$ 会使分布集中到原 $E$ 的最小值集合；但实际算法是有限步近似推断，并不精确枚举联合后验或必须达到无限逆温度。最后坐标下降只优化 $E$，不再包含锚定项。
 
@@ -82,18 +82,20 @@ u\leftarrow u-T_b(x_b^{\rm new}-x_b).$$
 
 固定代码有 `block_cd` 与 `topk_block_cd` 两种候选范围。`E8P12Provider` 的 Gram 模式在码本全表上作度量选点，`E8P12TopKProvider` 只在保留子集内选；另有对角度量和稳定化 Cholesky。不能把全部代码分支都称为原始目标的全码本精确搜索，浮点接受检查也与理论理想步分别说明。本文核读到候选生成、原始局部二次误差接受和残差更新，未执行这些路径。（`solver.py`、`polish/block_cd.py`、`solvers/vamp_topk_polish.py`。）
 
+全表枚举也要核对所用度量。`stabilize_cholesky` 先尝试原始局部 Gram，失败后才加对角扰动。若分解和候选距离均使用同一稳定化度量 $\widetilde G_b=G_b+\lambda I$，其中 $G_b=T_b^\top T_b$、$\lambda>0$，选点中心为 $x_b+\widetilde G_b^{-1}T_b^\top u$，则其候选排序等价于最小化原块目标加 $\lambda\|c-x_b\|^2/2$。这可能改变最佳候选；随后用原始 $G_b$ 检查该候选是否可接受，并不等于重新找到了原目标的最优码字。默认 `accept_tol=0` 按算得的误差拒绝非下降步；若设置正容差，还须另看允许的相对增长。此处是对固定 `linear.py:stabilize_cholesky` 与 `block_cd.py` 的教学展开，不宣称已测得任务质量影响。
+
 ## 5. 理论和实验支持到哪里
 
 论文的集中界使用理想化模型：右正交不变（ROI）的测量矩阵、均匀抽取的真码字、独立 Gaussian 观测噪声，并假设阻尼 VAMP 已到局部稳定的 state-evolution 固定点。在无锚定极限下，每块等效为精度 $\gamma_1^\star$ 的白噪声通道，误选概率由
 
 $$\sum_{j\ne j^\star}\exp\!\left[-\gamma_1^\star\|c^{(j)}-c^{(j^\star)}\|^2/8\right]$$
 
-上界控制。它解释精度提高与码字间距的关系；密集码本可能使界很松。真实激活、有限锚定和有限迭代不满足全部假设，不能以该界证明真实 PTQ 全局收敛或更低 PPL。AWQ 对线性模块谱代理的影响也可能有正有负，论文给出路径导数与实测诊断，而非任意缩放都改善的结论。（§3、理论附录。）
+上界控制。它解释精度提高与码字间距的关系；密集码本可能使界很松。真实激活、有限锚定和有限迭代不满足全部假设，不能以该界证明真实 PTQ 全局收敛或更低 PPL。AWQ 对线性模块谱代理的影响也可能有正有负，论文给出路径导数与实测诊断，而非任意缩放都改善的结论。（§5、理论附录。）
 
-主实验使用 128 条长度 2048 的 C4 校准序列，激活保持 16 bit。3/4 bit 标量配置为组大小 128、AWQ 后接 RHT；2 bit 配置采用 8 维、$2^{16}$ 个码字的 E8P12，索引平均每权重 2 bit，额外元数据另计。默认 16 轮 VAMP 加三遍 CD，贪心基线另加相同三遍 CD，以区分初始化与修复收益。（§5.1。）
+主实验使用 128 条长度 2048 的 C4 校准序列，激活保持 16 bit。3/4 bit 标量配置为组大小 128、AWQ 后接 RHT；2 bit 配置采用 8 维、$2^{16}$ 个码字的 E8P12，索引平均每权重 2 bit，额外元数据另计。默认 16 轮 VAMP 加三遍 CD，贪心基线另加相同三遍 CD，以区分初始化与修复收益。（§6.1。）
 
-Llama-3 8B 主表的 WikiText2/C4 PPL：3 bit MPQ 为 7.81/10.88，GPTQ+CD 为 8.43/11.63；2 bit MPQ 为 11.63/14.77，LDLQ+CD 为 12.76/15.96。两位配置中 VAMP 硬化本身可能很差，CD 是完整方法的重要部分，不能只报软阶段优势。这里采用 TeX 实际启用的主表，未使用同文件中保留的注释旧表。（§5.2、Solver scalability。）
+Llama-3 8B 主表的 WikiText2/C4 PPL：3 bit MPQ 为 7.81/10.88，GPTQ+CD 为 8.43/11.63；2 bit MPQ 为 11.63/14.77，LDLQ+CD 为 12.76/15.96。两位配置中 VAMP 硬化本身可能很差，CD 是完整方法的重要部分，不能只报软阶段优势。这里采用 TeX 实际启用的主表，未使用同文件中保留的注释旧表。（§6.2、Solver scalability。）
 
 作者在 RTX 5090 测的是求解器时间，排除预处理、导出和评测；没有由此得到推理加速。论文称最终可用 GPTQ 或 QuIP# 对应格式和内核，但本文未沿打包、加载和设备消费全链核查，不能由求解器返回索引推定任意后端兼容。
 
-来源：*MPQ: A Message-Passing View of Post-Training Quantization*，arXiv:2610.32127v1，§2–5、实现与理论附录；`https://arxiv.org/abs/2610.32127v1`。源码 `poseidonchan/MPQ`，commit `f18c817b2e1f03d2068454763a7188dfccd2b6b2`，实际核读范围如上。
+来源：*MPQ: A Message-Passing View of Post-Training Quantization*，arXiv:2610.32127v1，§3–6、实现与理论附录；`https://arxiv.org/abs/2610.32127v1`。源码 `poseidonchan/MPQ`，commit `f18c817b2e1f03d2068454763a7188dfccd2b6b2`，实际核读范围如上。
