@@ -8,14 +8,15 @@ tags:
   - low-rank
 sources:
   - raw/papers/2026-10-20/ttq
-updated: 2026-10-27
+  - raw/repositories/2026-10-27/vllm-0.15.1
+updated: 2026-10-28
 ---
 
 # TTQ：由当前激活在线生成权重量化编码
 
 TTQ 把激活感知权重量化移到测试时：当前调用的激活决定通道缩放，固定超参数避免在线搜索，再对缩放后的权重重新编码。它适应当前输入的统计，不需要另备离线校准样本；代价是每次生成编码都要访问高精度权重或残差，并承担统计、缩放、量化和打包工作。它不是只更新激活量化步长，也不是训练原权重。
 
-依据 arXiv:2603.19296v1 的 Test-Time Quantization、Low-Rank Decomposition，以及附录 Hyperparameter Selection / Runtime Benchmark。没有取得并验证完整可执行在线编码实现，未运行模型、计时或显存实验；论文伪代码与作者报告分别说明。
+依据 arXiv:2603.19296v1 的 Test-Time Quantization、Low-Rank Decomposition，以及附录 Hyperparameter Selection / Runtime Benchmark。本轮续核论文标注的 vLLM 0.15.1，固定 commit `1892993bc18e243e2c05841314c5e9c06a80c70d`；仍未取得作者完整在线实现，未运行模型、计时或显存实验。论文伪代码、已核消费者和作者结果分别说明。
 
 ## 1. 当前输入如何改变权重编码
 
@@ -73,10 +74,13 @@ $O,T$ 都大时可摊薄；decode 的 $T=1$ 不满足这个条件。大 O 表达
 
 附录另报告 NVIDIA 多种 GPU 上的单 token **query 投影**微基准：使用 Marlin、`torch.compile` 与 CUDA graph，声称包括 `find_params`、预缩放和低秩分支，最高约 $4.9\times$ 加速。这个报告不能由前述大 $T$ 渐近式推出，也不是完整 LLM 的端到端加速。
 
-展示的伪代码没有完整展开 Marlin 要求的整数打包重排与接口适配，也未让本轮核实高精度源驻留和所有同步边界。应保留为作者报告，不能升级为已经核验了“从高精度源读取到最终输出”的完整在线路径。判断是否抵消重编码成本，还需该完整路径的同条件计时与峰值显存。
+续核固定 vLLM 后，缺口已能具体定位：逐元素 int32 码还需 first-pack、tile 重排及独立元数据转换；论文实数 offset 不能直接取整成常规 Marlin zero 而保留原网格；GEMM 第二参数是输出缓冲，不保证把预填低秩 $y_0$ 加入结果。静态加载时的 repack 也不能冒充每次调用的在线编码。详见 [在线编码与 Marlin 契约](../implementation/ttq-online-encoding-contract.md)，其中给出同一权重元素的坐标追踪和缓冲寿命。
+
+现有结果继续保留为作者报告，不能升级为已经核验了“从高精度源读取到最终输出”的完整路径。取得源矩阵构造、在线 GPU 打包、原网格适配、低秩相加及 capture/计时代码后，才能进一步闭合；也不能仅据示意代码的缺省部分否定作者未展示的实现。
 
 论文质量评测涵盖 OPT、Qwen3、Gemma3 与 WT2/PTB/C4；其 AWQ 对照使用 $\ell_2$ 统计而非原始实现的 $\ell_1$ 路径，部分结果又包含低秩分支。比较时应同时写明统计、活动秩、分组与位宽，不能把差异全部归因于在线校准时机。
 
 ## 来源身份
 
 - TTQ: Activation-Aware Test-Time Quantization to Accelerate LLM Inference On The Fly，`arXiv:2603.19296v1`，`https://arxiv.org/abs/2603.19296v1`。
+- vllm-project/vllm，`v0.15.1`，commit `1892993bc18e243e2c05841314c5e9c06a80c70d`，`https://github.com/vllm-project/vllm/tree/1892993bc18e243e2c05841314c5e9c06a80c70d`；本轮定向读取其 Marlin 接口、格式、默认生成配置和所选设备路径。

@@ -2,6 +2,15 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-28 · TTQ 在线编码契约与学生追问
+
+- 新增[TTQ 在线编码与 Marlin 契约](implementation/ttq-online-encoding-contract.md)，更新[方法页](methods/ttq.md)。固定论文依赖 vLLM 0.15.1，区分高精度源、逐元素 int32、GPTQ first-pack、Marlin tile 和元数据，给出 K128/O64/G32 同元素位位置及字节例子。
+- 核清三处具体桥接限制：GPU repack 输入已须 packed，不能代替 first-pack；实数 offset 直接取整为整数 zero 会换网格，默认生成配置未启用 float-zero；GEMM 第二参数 c 是输出存储，常规非 atomic 路径不保留任意预填低秩加数。作者私有构建或包装未取得，不据此断言其完整实验实现错误。
+- 三位新学生只听讲提问，不读文件。追问补入源 W/残差 M 的构造差异、分组与坐标/metadata配对、释放/地址复用/缓存旧值的区别，以及完整计时范围。三人最终复述接通主线；另由独立编辑全文阅读两页，补 D/A/B 定义与激活 FP16 检查对象，改后定向复读通过。
+- 定向核 PyTorch 2.9/2.9.1 的 replay、private pool 与缓存分配器契约。CPU 独立坐标算法对全部8192个示例元素与CUDA线程映射一致，offset、字节口径通过；不执行上游代码或GPU。论文168MB/FP16例子的单份字节口径差异保留，不猜测实际源dtype。
+- 保存13文件的固定vLLM局部源码及官方RST原件，源码逐项匹配Git blob/长度与commit tree；原件按raw规则仅本地保存。新增2条研读记录并更新TTQ原论文范围，总数339；同步SELF。公开检索未定位作者完整实现，OpenReview验证页与直接HTML下载403分别记录；源构造、在线pack/offset/低秩相加和完整capture/计时仍缺匹配材料。
+- 4个受影响Wiki文件的1460处本地链接/静态锚点通过，新增入口已按上下文复核；新页元数据、来源、SELF入口与研读计数通过，raw无点击检查通过（386个Markdown，错误/警告为0）。差异空白检查通过；CPU教学核算与独立编辑结论均不代表模型或性能复现。
+
 ## 2026-10-27 · 校准与测试时适配五讲 ingest
 
 - 按 TLQ → Quant Experts → AGQ → TTQ → QuAR 完成五讲与五个新方法页，连接 token 统计、共享/路由补偿、动作预算、在线权重编码和激活再校准；在校准、多模态比较、混合精度三个公共页建立入口与机制关系，未扩展 INDEX。
