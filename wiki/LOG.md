@@ -2,6 +2,13 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-28 · CatchUp 补偿基底与预算对应修复
+
+- 按 review 修复[CatchUp](methods/catchup.md)两处问题：LTC残差相加使用重入时实际缓存向量，参考快照中的p用于anchor相似度；补充层输入先保存、层输出后写回的时序及(3,1.6)/(1,1.6)教学对照，避免把两种状态当作同一向量。
+- 沿公开run_catchup→LLaVA三份YAML→build_router→QVERouter/PDropRouter核预算。N=576时入口64/128/192分别得到80→80→40→20、152→152→76→38、259→259→129→64；论文写恒定K，两者尚未取得逐项匹配依据，结果表保留论文归属，不归给公开配置。数值为配置静态核算，未运行上游程序或模型。
+- 同步两条已有研读记录的范围/限制及SELF画像/下一项，来源仍358条，未改raw。公共VLM入口未包含被修公式或恒定预算断言，保持原有机制对照。
+- 独立编辑全文重读CatchUp及4文件差异，回核p_ref/base、快照先于decoder/scatter、公开配置继承链与论文恒定K归属，复核通过。三档预算取整和区分缓存/快照基底的CPU教学算例通过；3个受影响Wiki文件的1511处本地链接/静态锚点无错误或警告，SELF本地目标与358条记录计数通过，差异空白检查通过。未运行上游程序、模型、机器人或GPU，配置与论文实验的对应仍未验证。
+
 ## 2026-10-28 · 功能尺度与序列预算五讲 ingest
 
 - 新增 [RoleQ](methods/roleq.md)、[TOPS](methods/tops.md)、[CatchUp](methods/catchup.md)、[FastVLA](methods/fastvla.md) 与 [TokenGate](methods/tokengate.md) 五页，连接功能尺度、三值预算、视觉集合选择/重入/跨动作预算和可训练文档剪枝。公共增量整合到[码本预算](theory/codebook-quantization-and-bit-budget.md)与[VLM对象](fundamentals/model/vision-language-model-tokens-and-quantization.md)，未扩展INDEX。

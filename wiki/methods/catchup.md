@@ -15,7 +15,7 @@ updated: 2026-10-28
 
 CatchUp 在一次图文 prefill 的不同深度重新选择视觉 token，使浅层暂时跳过的 token 有机会在深层回来。它保留原始视觉位置及各 token 最近一次更新的隐藏状态，只让本阶段选中的视觉子集穿过下一段 decoder。重新接入者的表示较旧，因此另用持续活跃邻居的状态变化估计一份补偿。
 
-本页依据 arXiv:2610.23324v1 的方法、观测、实验和快照附录，并定向核作者 commit `d07370be5b080bfecb6dcb78c7ec0c48d5956aa6` 的 `router.py`、`patching.py` 中路由、LTC、快照维护与 prefill 重置，以及公开 `run_catchup.sh` → `catchup_env.sh` 配置。未运行 GPU，也未完整验证所有骨干与 cache 分支。
+本页依据 arXiv:2610.23324v1 的方法、观测、实验和快照附录，并定向核作者 commit `d07370be5b080bfecb6dcb78c7ec0c48d5956aa6` 的 `router.py`、`patching.py` 中路由、LTC、快照维护与 prefill 重置，以及公开 `run_catchup.sh` → LLaVA 三份预算配置 → `run_eval.py::build_router` 的预算转换和 `catchup_env.sh`。论文设置与固定代码行为分别说明；未运行 GPU，也未完整验证所有骨干与 cache 分支。
 
 ## 1. 为什么保留未选 token
 
@@ -29,22 +29,26 @@ CatchUp 在一次图文 prefill 的不同深度重新选择视觉 token，使浅
 
 设本轮、上轮活跃集合为 $V_s,V_{s-1}$。重入集合是 $R_s=V_s\setminus V_{s-1}$，fresh anchor 集合是 $F_s=V_s\cap V_{s-1}$。第一轮没有重入者。
 
-对重入 token p，令 $\ell_p$ 为它最后活跃的参考深度，$\bar h^{\ell_p}$ 为该路由点保存的完整状态库快照。先在 fresh anchor 中按
+对重入 token p，令 $h_p^{cached}$ 为它在重入时实际保存的最新缓存向量；$\ell_p$ 是代码记录的最后活跃层索引，用于查找参考快照 $\bar h^{\ell_p}$。缓存向量与快照中的 $\bar h_p^{\ell_p}$ 可能不同，不能互相替代。所核 `semantic_spatial` 分支先用快照中的 p、q 在 fresh anchor 中按
 
 $$a_{pq}=\cos(\bar h_p^{\ell_p},\bar h_q^{\ell_p})-\lambda\|x_p-x_q\|_2$$
 
 选择最多 M 个邻居；x 是归一化的原始 patch 坐标。用 $w_{pq}=\operatorname{softmax}_q(a_{pq}/\tau)$ 加权，再做局部过渡校正（LTC）：
 
 $$\Delta_q=h_q^{current}-\bar h_q^{\ell_p},\qquad
-h_p^{corrected}=\bar h_p^{\ell_p}+\gamma\sum_q w_{pq}\Delta_q.$$
+h_p^{corrected}=h_p^{cached}+\gamma\sum_q w_{pq}\Delta_q.$$
 
-这是把邻居的**变化量**加到 p 自身旧状态，不是把 p 替换成邻居当前状态。例如 p 原来是 (1,0)，邻居平均变化为 (0,2)，γ=0.8，则校正为 (1,1.6)，仍保留 p 原有的第一维。这个数例仅解释公式。
+这是把邻居的**变化量**加到 p 实际保存的旧状态。固定代码以 `p_ref = ref_snapshot[batch_idx, p_idx]` 计算相似度，却以 `base = h_vis_b[p_idx]` 做残差相加。论文 Local Transition Correction 也将补偿加在 p 自身的 stale cached state 上；它的 $h_p[\ell_p]$ 记号不能直接改写为固定代码快照中的 p。
 
 选择发生在 LTC 之前，因此补偿不能挽救本轮没有选回的 token，也不重新计算本轮 top-K。缺少参考快照或没有 fresh anchor 时，所核代码保持旧状态。公开配置 M=8、λ=0.15、γ=0.8、τ=0.07，不添加 query relevance 项，也不启用校正后的范数重缩放。（Method，Local Transition Correction；代码 `_compute_local_transition_correction_for_batch`。）
 
 ## 3. 快照不是完整模型的同深度真值
 
-论文用“最后活跃深度”描述参考点，但所核实现保存的是**该路由时刻的状态库**。其中未活跃的 q 可能仍持有更浅层的表示。anchor 只要求当前和上一轮均活跃，没有额外检查它在 p 的参考时刻是否活跃。因此 $\Delta_q$ 严格表示“从参考快照到当前的实际状态变化”；只有相应轨迹满足条件时，才能进一步解释为连续执行那段层的更新。
+所核 `compact_route` 路径先在 `_apply_readmitted_correction` 内维护快照与最后活跃层记录，再执行该 decoder 层并将输出 scatter 回状态库。因此快照可以保存 p 的层输入，而它实际冻结的缓存向量已经接收该层更新。参考层索引用于定位快照，不保证快照中的 p 就等于最新缓存。
+
+例如 p 在第 6 层输入快照中为 (1,0)，经过第 6 层后缓存变为 (3,0)，第 7 层起冻结。后来重入，若 anchor 的加权位移是 (0,2)、γ=0.8，则补偿结果为 (3,1.6)，不是从旧快照起算的 (1,1.6)。这是解释两个状态用途的教学例子，不是模型运行结果。
+
+快照中的 anchor q 也可能在保存时未活跃，仍持有更浅层的表示。候选只要求当前和上一轮均活跃，没有额外检查它在 p 的参考时刻是否活跃。因此 $\Delta_q$ 严格表示“从参考快照到当前的实际状态变化”；只有相应轨迹满足条件时，才能进一步解释为连续执行那段层的更新。
 
 这一区别限制了 LTC 的精度：参考和当前状态来自实际稀疏执行轨迹，没有隐含运行完整模型。论文另外设置完整 token oracle 做诊断，不能把 oracle 的改善当作 LTC 的部署结果。路由使用旧状态时，与 oracle 的选集重合及重新接入召回都不完美。
 
@@ -60,9 +64,19 @@ live 避免无限保留全部历史，但不是固定窗口或恒定内存保证
 
 ## 5. 报告结果及解释范围
 
-代表配置在 LLaVA-1.5-7B 的 576 个视觉 token 上分别采用 64、128、192 三种独立预算，路由层为 2、7、15、23；这不是沿四个路由点逐步改变预算的轨迹。论文报告 64-token 配置六项评测平均保留基线相对表现 92.17%；这不是准确率 92.17%，也不是每个样本都保留同等质量。
+**论文设置**在 LLaVA-1.5-7B 的 576 个视觉 token 上分别采用 K=64、128、192 三种独立实验配置，并明确每种配置在路由层 2、7、15、23 使用恒定 K。论文报告 K=64 时六项评测平均保留基线相对表现 92.17%；这不是准确率 92.17%，也不是每个样本都保留同等质量。（Experiments，Experimental Settings、General Multimodal Understanding。）
 
-同一 64-token 配置的 LTC 消融如下，均为论文报告，未在本库复现：
+**公开入口的固定配置不同。** `run_catchup.sh --backbone llava15 --budget B` 选择 `llava15/avgB/llava15_qver_avgB.yaml`；`run_eval.py::build_router` 将其中的 `keep_ratios` 传给 QVERouter，而继承的 PDropRouter 按 $K_s=\max(1,\operatorname{int}(N\cdot ratio_s))$ 取数。N=576 时，所核三份配置得到：
+
+| 入口的 `--budget` | `keep_ratios` | 路由层 2→7→15→23 的实际保留数 |
+| --- | --- | --- |
+| 64 | 0.1392 / 0.1392 / 0.0696 / 0.0348 | 80→80→40→20 |
+| 128 | 0.2655 / 0.2655 / 0.1328 / 0.0664 | 152→152→76→38 |
+| 192 | 0.4502 / 0.4502 / 0.2251 / 0.1126 | 259→259→129→64 |
+
+这是对固定 YAML 与正数取整语句的静态核算，不是运行日志。入口标签不能直接当作每层恒定 token 数；目前未取得将这些递减轨迹与论文恒定预算实验逐一匹配的依据，也不将目录名 `avgB` 推断为已验证的平均预算定义。
+
+以下 LTC 消融属于**论文标注的 64-token 配置**，不将其归给上述公开 `--budget 64` 配置，未在本库复现：
 
 | 指标 | 不做 LTC | 加入 LTC |
 | --- | ---: | ---: |
