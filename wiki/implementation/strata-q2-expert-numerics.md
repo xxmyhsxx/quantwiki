@@ -21,6 +21,8 @@ $$g=W_gx,\qquad u=W_ux,\qquad h=\operatorname{SiLU}(g)\odot u,\qquad p=W_dh.$$
 
 $W_g,W_u$ 的形状为 $F\times D$，$W_d$ 为 $D\times F$。$p$ 是该专家尚未乘路由权重的输出；MoE 随后计算多个专家的加权和并加入 shared 分支。本文沿这条关系解释格式、运算与省略贡献三种影响。框架如何选择 CPU/GPU、传激活和保存状态，见 [Qwen 专家内存与执行](strata-qwen-expert-memory-and-execution.md)。
 
+0.2.7.1 新增 ARM 平台，但本页数值参考仍固定在 0.2.4 的 x86 AVX2/CUDA 分支，未据此验证 ARM 或 Metal。canonical Q2_0 pack 与 native GGUF 类型的支持差别见 [统一内存与路由取舍](strata-unified-memory-and-routing.md)。
+
 ## 1. 固定一个有布局依据的专家
 
 来源为 Strata `v0.2.4`、commit `96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59`。仓库的 `tests/data/native_experts/q2_0.txt` 保存 Qwen3.8-Flash-Next Q2_0 文件的布局：第 0 层 gate/up 与 down 均为类型 `42`，即本分支的 Q2_0；取 expert 0，$D=2560,F=640$。**布局样例不是完整权重。** 本地没有该 GGUF 的实际块载荷或它量化前的浮点权重，后文数值练习使用人工构造的合法块，不能当成此模型的输出或量化质量测量。

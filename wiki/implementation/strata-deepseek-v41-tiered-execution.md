@@ -17,6 +17,8 @@ Strata 用独立的 `strata-dsv41` 引擎执行 DeepSeek V4.1-Flash。它让常�
 
 本页固定 Strata `v0.2.4` 对应 commit `96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59`，沿官方 IST-DAS GGUF 配方讲解准备文件、启动、Prefill、Decode 和 DSpark 候选验证。这里只核对所列源码，没有下载模型或运行设备。仓库的外层组件及 Qwen 分支见 [Strata 整体执行](strata-inference-execution.md)；不能将两条引擎路径的状态和缓存政策互相套用。
 
+0.2.7.1 的 [统一内存与路由取舍](strata-unified-memory-and-routing.md)补充 Mac Metal 的 CPU/GPU 汇合、驻留预算、同步和能力限制，以及五专家模式与 prompt 后 store 策略。以下 0.2.4 的平台、图片和近似默认是历史条件；新版相关变化以续页为准。
+
 ## 1. 先选模型文件，再准备引擎能够理解的地址表
 
 选择 DeepSeek 模型后，外层启动程序仍负责下载与配置，但可执行文件换成 `strata-dsv41`。`strata_control/dsv41_engine.py:install` 从 feed 的 `dsv41` 项选择独立包，安装到 `engine-dsv41/`；`setup.py:install_dsv41` 生成指向该引擎和 pack 的配置。CMake 的 `STRATA_BUILD_DSV41` 单独控制此目标，编译源为 `src/dsv41/`，主要 GPU kernel 使用 `strata::dsv41k` 命名空间。（`CMakeLists.txt:797–835`。）

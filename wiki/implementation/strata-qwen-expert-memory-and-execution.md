@@ -19,6 +19,8 @@ Strata 的 Qwen 主线让 GPU 保存每个 token 都要用的主干权重、请�
 
 框架入口见 [Strata 推理执行](strata-inference-execution.md)。MoE 的路由与加权基础见 [MoE 与路由](../fundamentals/model/mixture-of-experts-and-routing.md)。这里沿模型文件、专家副本、层内计算和请求状态说明实际衔接。
 
+0.2.7.1 的 [统一内存与路由取舍](strata-unified-memory-and-routing.md)补充 Spark 的文件映射/GPU cache、ARM 回退、小显存驻留偏置路由与多卡长 Prefill 入口。以下流程保留 0.2.4 依据，不能把新版改变专家选集的默认归为单纯权重搬运。
+
 ## 1. 模型在磁盘、RAM 和 VRAM 中分别保存什么
 
 磁盘上的 GGUF 是模型来源，运行时不会因为某个专家进入 VRAM 就删除对应文件。Strata 准备出的包还保存加载所需的索引和部分权重。对当前 native 包，`tools/iq_pack.py` 保留量化张量原有的 GGUF blocks，生成 `index.txt`、`dense.bin` 和 `native_experts.txt`；`experts.bin` 可以省略，专家的 gate、up、down 三份切片直接从 GGUF 定位。`--compat-bf16` 对部分小投影的转换另有舍入，不能把整个打包过程都叫作无损转换。（`tools/iq_pack.py:1–38`。）

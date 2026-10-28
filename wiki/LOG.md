@@ -2,6 +2,15 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-29 · Strata 0.2.7.1 讲解式 ingest
+
+- 新增 [统一内存与路由取舍](implementation/strata-unified-memory-and-routing.md)，固定源码 `v0.2.7.1` / `46c152a1310f77cd2f0ce2c7cd213962df14fe83`；Release 仍挂 `v0.2.7` 的追加说明单独记获取快照。历史四页保留 0.2.4 依据并接到新页，部署入口、READING 与 SELF 同步更新，新增一条研读记录，总数 367。
+- 沿 Spark 文件映射与 GPU cache、ARM CPU 回退、SM121 默认和 IQ 融合/草稿参数，以及 Mac DeepSeek Metal 构建、CPU/GPU 汇合、缓冲顺序和内存预算讲解。驻留偏置路由、五专家归一化、prompt 后 store 与多卡 layer-major 入口分别说明，不把改变计算的选择归为无损搬运。
+- 保留关键差异：Spark 指南的一份副本简述不等于所核 CUDA cache 零拷贝；Mac integrated 的两个接口不能互代；DSpark 强开仍可能缺 dispatch，桌面入口指南与发布页的实测范围不同；Engram 多线程差异原因未明。作者性能与质量报告和静态代码结论分开，未安装、编译、下载模型或运行设备。
+- 一位无上下文 student 只读正文与指定前置页，能复述完整主线；按四项反馈补清融合范围、草稿权重/隐藏分支、系统缓存 floor/匿名内存扣减，以及加载预填与 prompt 收尾预填，定向复读无剩余核心断点。主代理定向回查相应源码，未用试读代替事实核验。
+- 验证：7 个受影响知识/研读页的 1227 处链接与静态锚点无错误或警告，新增 LOG 段与 SELF 目标另核；新页元数据、来源身份、文件名唯一性、公式定界符和本轮差异空白通过。LOG 全页另有两处既存指向 `.agents` 的越界链接，未改动其他任务记录；全 raw 检查读取旧记录时持续等待，已停止，改用现有检查函数限定本次条目及 raw 根记录，3 份记录、434 份封存 Markdown 无错误或警告。上述检查不代表全库审查、客户端跳转或设备实验。
+
+
 ## 2026-10-29 · TensorFold 与 vLLM 对照讲解 ingest
 
 - 将追问写入 [TensorFold 执行](implementation/tensorfold-inference-execution.md) §11，并从 [vLLM 主线](implementation/vllm-inference-execution.md) 建立入口。对照真实请求行/候选行、完整轮次产出、分页共享/快照恢复/局部重放、单路 GPU driver/异步调度与图执行，避免把共同能力归为某一框架独有。

@@ -19,6 +19,8 @@ MoE 让每个 token 在每个 MoE 层只使用部分专家，但保存模型仍�
 
 本页依据 `v0.2.4` 对应 commit `96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59`，串接已核的启动、文本服务及两条原生推理主线；没有运行模型或验证性能。这个快照的根 README 和部分组件仍写着 `0.2.3` 或独立 engine 版本，不能据此把整个源码树改称另一个版本。Qwen 与 DeepSeek 的执行细节分别由[Qwen 专家内存与执行](strata-qwen-expert-memory-and-execution.md)、[DeepSeek V4.1 分层执行](strata-deepseek-v41-tiered-execution.md)承接。
 
+当前版本的增量另见 [0.2.7.1：统一内存与路由取舍](strata-unified-memory-and-routing.md)：Spark ARM/CUDA、Mac DeepSeek Metal、小显存路由和两阶段缓存策略已有定向核读。以下 0.2.4 的桌面、图片与平台限制仍按历史版本阅读，不代表 0.2.7.1 的支持范围。
+
 ## 1. 先分清准备模型、管理进程和执行请求
 
 最小的在线推理链是：客户端发送聊天请求，Python 服务把请求变成 token IDs，常驻原生进程执行模型，再把生成的 token IDs 交回服务，服务还原文字并按 API 协议输出。桌面应用提供另一种入口；模型已经准备好时，外部客户端可以直接使用 Python 服务。
