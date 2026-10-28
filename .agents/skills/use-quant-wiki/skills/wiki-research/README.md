@@ -22,7 +22,7 @@ Wiki 固定为 `/Users/xiao/Documents/Projects/quantwiki`；涉及实现或实�
 
 先明确问题与判断标准，再用 Wiki 确定已有依据和缺口，据此查证、推导或实验。结果可能改变原假设，也可能表明材料仍不足；此时说明剩余未知，不强行形成结论。
 
-查询交给包内 wiki-query，算子开发交给 wiki-kernel-writing。研究负责确定要验证什么，并在算子迭代前准备知识；循环中不追加外部 Wiki 查询。
+查询交给包内 wiki-query，算子开发交给 wiki-kernel-writing。研究负责确定要验证什么，并在算子迭代前准备知识；循环中不追加外部 Wiki 查询，用户指定专家时按入口暂停咨询。
 
 ## 6. 输出设计
 
