@@ -8,14 +8,15 @@ tags:
   - granularity
 sources:
   - raw/papers/2026-10-20/prismquant
-updated: 2026-10-26
+  - raw/repositories/2026-10-20/prismquant
+updated: 2026-10-28
 ---
 
 # PrismQuant：让主激活方向对齐分组量化器的常数子空间
 
 PrismQuant 用校准统计构造正交变换，让激活的主要能量进入“每个量化组内都相同”的方向。非对称分组量化本来就为每组保存一个浮点 offset，这个参数可以承载共同水平；整数码只需分辨组内变化。因此，大幅值未必需要粗网格，关键是它是否扩大组内范围。
 
-方法先估计未中心化二阶矩的主特征方向，再用紧凑 Householder 变换和块 Hadamard 对齐这些方向，最后折叠可离线吸收的变换，并量化权重、激活和 KV。解析最优只针对能量对齐目标，不是实际量化误差、PPL 或运行时间的最优。本文依据 arXiv:2609.32429v2 的方法、算法、几何证明和代表评测；作者源码虽已归档，本页未核读其内部或运行。
+方法先估计未中心化二阶矩的主特征方向，再用紧凑 Householder 变换和块 Hadamard 对齐这些方向，最后折叠可离线吸收的变换，并量化权重、激活和 KV。解析最优只针对能量对齐目标，不是实际量化误差、PPL 或运行时间的最优。本文依据 arXiv:2609.32429v2 的方法、算法、几何证明和代表评测；固定作者源码的 dense 主链另见[结构化旋转执行](../implementation/prismquant-structured-rotation-execution.md)，本项目未运行模型或 GPU。
 
 ## 1. 仿射分组量化怎样承载共同水平
 
@@ -109,6 +110,8 @@ $G$ 为满秩正交矩阵；秩至多 $k$ 的是修正 $I-G$。总开销为每 t
 
 down 输入还可折叠符号与排列：设 $T=D\Pi$，gate 分支仅改为 $\Pi A_{\rm gate}$，up 分支改为 $D\Pi A_{\rm up}$，直接得到 $h_T=Th$；SiLU 不与任意符号翻转交换，所以符号只放 up 分支。在线执行 $H_g(TGT^\top)h_T$。这一步与把整个正交变换强行穿过非线性不同。
 
+固定源码的公开加载器保持浮点权重/cache，按 hook 顺序先 R4 再激活 QDQ；融合 R4 两核则另行输出 packed INT4 与 FP16 元数据，不由加载器自动启用。源码精确 fitter 显式构造 FP64 二阶矩，不能当作论文宽层随机子空间校准的同一入口。因子/符号配对、两核坐标和参考/融合量化边界见[实现页](../implementation/prismquant-structured-rotation-execution.md)。（`model.py`、`runtime.py`、`calibration.py`、`fused.py`。）
+
 ## 6. 分组、对齐秩与物理预算
 
 每个激活组使用 4-bit 码、FP16 scale 和 FP16 offset，忽略对齐时平均成本为 $4+32/g$ bit/value。$g=128$ 时为 4.25 bit；减半组长会增加尺度分辨率，也把组常数方向数 $d/g$ 加倍，但元数据更多。增加 $k$ 不改变码与组元数据，却增加旋转因子和在线工作。（§3.5。）
@@ -134,3 +137,4 @@ down 输入还可折叠符号与排列：设 $T=D\Pi$，gate 分支仅改为 $\P
 ## 来源身份
 
 - *PrismQuant: Optimal Null-Space Rotations for Grouped Quantizers*，arXiv:2609.32429v2，`https://arxiv.org/abs/2609.32429v2`。
+- `ForeverBlue816/PrismQuant`，commit `2590eae091dd94de6dd4684d4d5d5d26def22fdd`，`https://github.com/ForeverBlue816/PrismQuant/tree/2590eae091dd94de6dd4684d4d5d5d26def22fdd`。

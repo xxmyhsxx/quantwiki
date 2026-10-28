@@ -2,6 +2,15 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-28 · 结构化旋转、动态补偿与缓存五讲 ingest
+
+- 按 PrismQuant 实现 → [DecDEC](methods/decdec.md) → [DropKV](methods/dropkv.md) → [AKV](implementation/akv-cache-operation-history.md) → [uGDS](implementation/ugds-gpu-direct-storage.md) 完成五讲，新增五个知识页；[PrismQuant执行](implementation/prismquant-structured-rotation-execution.md)接通反射/排列/符号、离线折叠、在线WY与打包。更新方法页和KV/服务内存两个公共入口，未扩展INDEX。
+- 三位无材料上下文的学生全程只依据讲解直接提问，不读条目、论文、源码或Wiki。追问补入主方向到组常数、门控行/列坐标、FP16元数据误差、原子输出/event、保留预算与缓存增长、repos前后计算史、staging范围和异步失败后的消费控制；三人均确认各自断点接通，反馈不代替事实核验。
+- 固定源码定向核读发现并保留四类差异：PrismQuant参考QDQ与融合内核的中点/极小scale保护不同；DropKV论文max-pooling与作者/kvpress的avg-pooling不同，默认prefill压缩不等于decode固定预算；AKV论文接口示意与固定SDK顶层schema不同；uGDS公开buffer注销无token参数，所核token匹配在RDMA MR记录中。分别写清实际阅读范围，不将它们直接升级为作者质量结果错误。
+- CPU独立教学核算通过正交与折叠坐标、20组删除扰动恒等式、集合抵消、FP16尺度/offset示例、RoPE转位、INT4物理字节和NVMe块计数。独立编辑全文读完五页，未发现必须修订的表达或解释断点；未以算术检查或编辑反馈声称模型/设备复现。
+- 新增4篇论文和6份固定仓库版本的范围记录，研读记录总数349；同步SELF并撤下已解决的PrismQuant“未核内部”及静态下一项。后续优先匹配DropKV实验pooling配置及uGDS完整LMCache适配/计量。TTQ、DRQ/PACE、TGQ等既有缺口保留；raw原件未改，未运行上游安装、训练、模型或GPU。
+- 10个受影响Wiki文件的1554处本地链接/静态锚点通过，错误/警告为0；独立编辑另按上下文复核三个公共入口及目标承接。新页元数据、来源目录、唯一文件名与349条研读记录计数通过；差异空白检查通过。检查不涵盖客户端跳转、模型结果或未读设备分支。
+
 ## 2026-10-28 · TTQ 在线编码契约与学生追问
 
 - 新增[TTQ 在线编码与 Marlin 契约](implementation/ttq-online-encoding-contract.md)，更新[方法页](methods/ttq.md)。固定论文依赖 vLLM 0.15.1，区分高精度源、逐元素 int32、GPTQ first-pack、Marlin tile 和元数据，给出 K128/O64/G32 同元素位位置及字节例子。

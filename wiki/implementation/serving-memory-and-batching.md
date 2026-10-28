@@ -15,7 +15,9 @@ sources:
   - raw/papers/2026-09-23/disaggregated-quantization
   - raw/papers/2026-09-21/saw-int4
   - raw/papers/2026-09-21/pagedattention
-updated: 2026-10-23
+  - raw/papers/2026-10-27/akv
+  - raw/papers/2026-10-27/ugds
+updated: 2026-10-28
 ---
 
 # 推理服务的内存管理与批处理
@@ -163,6 +165,10 @@ PP 气泡有三类来源：相邻 prefill 的长度不同、prefill 与 decode �
 
 与同权重模型的缓存重算还存在语义区别：已经缓存的assistant状态由decode权重产生，若把相同token历史重跑prefill，会换成另一套权重生成的状态。形状兼容不足以证明数值/任务等价，原论文尚未验证多轮cache策略。不能直接继承分页系统的重算假设。（DQ §2.5、§5；其训练、原型实现与计时限制见方法页。）
 
+当请求可以直接 drop/reposition 缓存时，[AKV](akv-cache-operation-history.md)说明为什么 token 前缀不足以判定状态等价：操作发生的边界会改变后续 KV，物理回收还须等待其他请求与恢复不再引用。其 segment-batch 恢复保留各段原始可见历史，不能用最终短文本的普通 prefill 替代。
+
+缓存下沉 SSD 后，还要把“状态可复用”接到“数据可消费”。[uGDS](ugds-gpu-direct-storage.md)将 NVMe 载荷直接传入 GPU，LMCache 案例仍要 scatter 到 paged KV；入队、硬件完成、状态成功和缓冲可覆盖分别判断。减少缓存字节不能单独推定 TTFT，取回、布局转换与计算的关键路径仍要计时。
+
 ## 7. 证据与口径
 
 论文的端到端结果：在相同延迟水平下，vLLM 相对 FasterTransformer 与 Orca 提升吞吐 **2–4×**（摘要与结论口径）；在 ShareGPT 合成负载上可支撑的请求速率相对 Orca（Oracle，假设已知输出长度）为 1.7–2.7×、相对 Orca（Max，按最大长度预留）为 2.7–8×、相对 FasterTransformer 最高 22×；OPT-13B 同时处理的请求数比 Orca(Oracle) 多 2.2×、比 Orca(Max) 多 4.3×；聊天场景相对三个 Orca 基线约 2× 请求速率。
@@ -186,3 +192,5 @@ SGLang v2、DistServe与Sarathi-Serve v3的选定论文范围已接续；匹配�
 | QServe: W4A8KV4 Quantization and System Co-design for Efficient LLM Serving（`https://arxiv.org/abs/2405.04532v3`） | `arXiv:2405.04532v3` | 分页量化元数据布局 |
 | SAW-INT4: System-Aware 4-Bit KV-Cache Quantization for Real-World LLM Serving（`https://arxiv.org/abs/2604.19157v1`） | `arXiv:2604.19157v1` | — |
 | Disaggregated Quantization（`https://arxiv.org/abs/2609.26333v1`） | `arXiv:2609.26333v1` | §2.5与§5，阶段权重驻留与多轮cache边界 |
+| Cache Engineering for Agents（`https://arxiv.org/abs/2610.28577v1`） | `arXiv:2610.28577v1` | 操作历史、可见状态与分段恢复 |
+| uGDS（`https://arxiv.org/abs/2610.30868v2`） | `arXiv:2610.30868v2` | 分层 KV 取回、完成与 staging/scatter 边界 |

@@ -26,7 +26,9 @@ sources:
   - raw/articles/2026-09-21/flashinfer-kv-cache-layout
   - raw/articles/2026-09-21/flashinfer-nvfp4-kv-cache
   - raw/papers/2026-10-26/pace
-updated: 2026-10-26
+  - raw/papers/2026-10-20/dropkv
+  - raw/papers/2026-10-27/akv
+updated: 2026-10-28
 ---
 
 # KV cache 量化的对象与粒度
@@ -245,6 +247,10 @@ VidKV算法1的prefill返回原始K/V，压缩状态用于后续decode；decode�
 
 这也解释了为什么离线 fake quant 的质量不能直接证明实际缓存的质量。需要同时对齐量化公式、保护区域、触发时刻、mask 与位置，再对齐读取实现；具体步骤见 [从模拟到真实执行的对齐](../implementation/quantization-error-diagnosis.md#7.%20%E4%BD%8E%E6%AF%94%E7%89%B9%20KV%20%E4%BB%8E%E6%A8%A1%E6%8B%9F%E5%88%B0%E7%9C%9F%E5%AE%9E%E6%89%A7%E8%A1%8C%E7%9A%84%E5%AF%B9%E9%BD%90)。
 
+与量化并列的另一条容量轴是删除整个条目。[DropKV](../methods/dropkv.md) 从单 token 删除后的输出扰动评分；它的固定默认实现是 prefill 后压缩、decode 继续追加，保留比例不是全生命周期不变的物理预算。论文 max-pooling 与固定代码 average-pooling 的差异也须保留，不能只按评分公式认定执行完全一致。
+
+删除还改变后续状态的生成历史：[AKV](../implementation/akv-cache-operation-history.md) 区分逻辑文本、active KV、位置编码和物理驻留。保留的 KV 可能已经在被删除内容的上下文中算出，重新定位 K 也不等于对缩短文本重新 prefill；复用或量化组合时必须保留这项状态身份，不能仅核 token 数量与字节格式。（两篇固定论文与对应实现范围见目标页。）
+
 ## 来源身份
 
 | 来源 | 版本或快照 | 说明 |
@@ -273,3 +279,6 @@ VidKV算法1的prefill返回原始K/V，压缩状态用于后续decode；decode�
 - FlashInfer 0.6.14三份官方文档，`snapshot-2026-07-02`；append调用前页表状态、KV轴序及NVFP4产物接口，具体身份与阅读范围见实现页。
 
 补充来源身份：PACE: Periodic and Channel-Aligned Encoding of Four-Bit Recurrent States，arXiv:2610.29545v1，`https://arxiv.org/abs/2610.29545v1`。
+
+- DropKV，arXiv:2610.22130v1，`https://arxiv.org/abs/2610.22130v1`。
+- Cache Engineering for Agents，arXiv:2610.28577v1，`https://arxiv.org/abs/2610.28577v1`。
