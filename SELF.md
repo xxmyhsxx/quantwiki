@@ -66,7 +66,7 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 | GPU 算子与低精度执行 | [CUDA 接入](wiki/implementation/cuda-operator-build-and-integration.md)、[Triton 语义](wiki/fundamentals/operators/triton-language-and-compilation.md)、[反量化内核](wiki/implementation/weight-only-dequant-kernels.md)与[块缩放执行](wiki/implementation/block-scaled-matmul-execution.md)形成基础阅读链；[2:4与继续降位](wiki/research/structured-sparsity-versus-quantization.md)补索引/尺度预算、强制轴、精度下限和质量恢复取舍 | 格式、组长、设备及分支条件留在实现页；backward 与新架构专属优化尚未系统覆盖 |
 | 质量、可靠性与性能 | [模型质量](wiki/implementation/model-quality-evaluation.md)、[服务指标](wiki/implementation/serving-performance-evaluation.md)与诊断已有解释，区分分布、生成行为、计时与资源口径 | 一致性、任务后果与运行成本分别判断；未形成统一实测基准或全部方法排名 |
 
-新增 [TensorFold 执行](wiki/implementation/tensorfold-inference-execution.md)，已沿 Nemotron-H Metal 路径连接多行验证、affine 4-bit 矩阵核、MTP 真隐藏条件续接、Mamba lag/replay 与单路 GPU 循环。能够解释各机制省去的成本及配合条件；尚未测量真实收益或证明全部形状的数值一致，CUDA、其他模型及完整策略组合未全核。
+新增 [TensorFold 执行](wiki/implementation/tensorfold-inference-execution.md)，已沿 Nemotron-H Metal 路径连接多行验证、affine 4-bit 矩阵核、MTP 真隐藏条件续接、Mamba lag/replay 与单路 GPU 循环。续补与 vLLM 的真实/候选行成本、分页共享/快照恢复，以及单路 GPU driver/通用异步调度对照，核 MRv1 设备进度和延后 CPU 校正。能够解释各机制省去的成本及配合条件；尚未测量真实收益或证明全部形状的数值一致，CUDA、其他模型及完整策略组合未全核。
 
 2026-10-15 的定向复核发现：部分页面已经积累较多实现细节，但对象的整体作用、组件分工和跨主题联系仍不够集中。已补 MLC-LLM 部署主线、nano-vllm 状态职责和模型结构对照，并调整写作与审查要求；这轮覆盖不代表全库页面均已按新要求复核。上述画像只保留当前能力与主要边界，逐项实现条件和历史进展由正文、READING 与 LOG 承接。
 
@@ -107,6 +107,6 @@ GSQ固定代码的Q/K内部优化、参考输入及与外层训练的衔接已�
 
 4. **把 Strata 数值参考接到匹配的设备证据。** Q2_0 已沿布局样例、AVX2/CUDA 源码和构造块串接到汇合，格式、激活网格、路径舍入与尾部跳过已分开。下一项优先在应用或实验工程取得匹配权重和编译产物，比较相同输入的激活码/尺度、gate/up、SwiGLU、down 与汇合阶段值，确认设备指数近似、乘加收缩及路径差异。继续读静态代码不能代替这项验证；其他格式与后端按具体理解缺口展开。
 
-5. **对齐 TensorFold 策略与成本边界。** 后续若继续这一主题，先固定一条实际调度配置，对齐草稿深度、复制候选选择和每轮 kernel 计时范围，解释有效 token 的收益如何抵消草稿、拒绝行和重放成本；再由有匹配设备的应用任务测各项贡献。三位零基础学生只听讲提问，已补输入/输出位置、量化组内和、真隐藏向量与快照边界；理解反馈不代替设备证据。
+5. **对齐 TensorFold 的实际策略与计时范围。** 已用与 vLLM 的固定路径对照，补清真实请求行/候选行、有效产出、状态维护及异步计数修正的成本关系。下一项是固定一条 TensorFold 调度配置，把深度/复制候选选择接到每轮计时范围，并核双方是否支持可比的模型、量化和 MTP 组合；取得匹配设备后再测贡献与并发曲线。三位原学生继续只听讲提问，已补权重块复用、局部重放与 GPU 动态参数，学生反馈不代替数值或性能证据。
 
 主线覆盖、缺口或优先方向发生实质变化时，更新本页；资料状态见[研读目录](wiki/READING.md)，实际变动见[维护记录](wiki/LOG.md)。

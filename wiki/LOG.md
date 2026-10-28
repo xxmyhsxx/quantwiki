@@ -2,6 +2,13 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-29 · TensorFold 与 vLLM 对照讲解 ingest
+
+- 将追问写入 [TensorFold 执行](implementation/tensorfold-inference-execution.md) §11，并从 [vLLM 主线](implementation/vllm-inference-execution.md) 建立入口。对照真实请求行/候选行、完整轮次产出、分页共享/快照恢复/局部重放、单路 GPU driver/异步调度与图执行，避免把共同能力归为某一框架独有。
+- 复用 TensorFold `a881b6fe` 与 vLLM `568afb3a` 的既有 raw；定向续核 vLLM 动态草稿与复现文档、EngineCore/AsyncScheduler、MRv1 设备进度/位置修正及延后 CPU 校正、Scheduler 拒绝计数和 Mamba metadata。正文只使用固定版本依据，不以可变 latest 文档替代；两条已有研读范围更新，总数仍 366。
+- 原三位学生只听讲提问；追问补入每行保留的计算/共用权重、递归状态标量例、重放范围、已提交命令读取设备动态参数，以及 GPU 已能局部修正后仍由谁决定批成员/工作量。学生不读正文或源码，不作为独立内容审核。更新 SELF 的覆盖与下一项，真实速度、同一 Nemotron 配置的 vLLM 完整设备链和复杂异步组合仍未验证。
+- CPU 教学算术通过两组并发吞吐/每请求速率、44 组接受计数修正、递归状态和块前缀/lookahead 例；3 个受影响 Wiki 页的 1179 处本地链接/静态锚点无错误或警告，SELF/新增 LOG 目标、来源目录、366 条研读计数与差异空白检查通过。主代理复读新增解释及调用定位，三位学生答疑后无剩余核心问题；没有编译或运行上游程序、模型和设备 benchmark。
+
 ## 2026-10-29 · TensorFold 讲解式 ingest
 
 - 复用 raw 中 TensorFold 固定 commit `a881b6fe41c345e585733078f822062809e10b90`，新增 [TensorFold 执行](implementation/tensorfold-inference-execution.md)，由请求入口接通 Nemotron-H Metal 的多行验证、affine 4-bit 矩阵核、MTP、Mamba lag/replay、前缀快照与单路 GPU 循环；[部署入口](implementation/quantized-llm-deployment-backends.md)新增对应支持边界。

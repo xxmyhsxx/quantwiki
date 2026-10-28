@@ -9,6 +9,7 @@ tags:
   - metal
 sources:
   - raw/repositories/2026-10-29/tensorfold
+  - raw/repositories/2026-09-21/vllm
 updated: 2026-10-29
 ---
 
@@ -17,6 +18,8 @@ updated: 2026-10-29
 TensorFold 是大模型推理引擎：读取模型参数，把请求变成 token，调用设备算子，并管理生成过程中的状态。固定 README 的原生服务面向 Apple Silicon/Metal 和 NVIDIA/CUDA，服务过程无需 Python 或 MLX 安装；“MLX 量化格式”与“调用 MLX 执行”是两回事。模型、格式和设备仍须匹配具体后端。
 
 它可能加速的关键，是让一次昂贵的主模型执行产生更多有效 token，同时降低权重读取、状态保存和 CPU/GPU 往返的成本。本页沿 **Nemotron-H 的 Metal 路径**解释这些机制：MTP 提议、主模型多行验证、4 位矩阵乘法、Mamba 延迟提交和局部重放，以及单路 GPU 主导循环。共享调度与单路专用循环分别说明，不能把其中一条的条件套到另一条。
+
+与 vLLM 的比较见 §11：两个框架都具备合批、推测和量化能力，重点对照输入行的来源、有效产出、状态管理和跨轮执行。该节使用另一个固定版本 `vLLM 568afb3a`，不把本页的模型专用路径推广到 TensorFold 全部后端。
 
 依据 commit `a881b6fe41c345e585733078f822062809e10b90`，下文 Zig 源码路径相对于 `zig/src/`，`kernels/` 路径相对于 `zig/`。这是静态研读与明确标注的教学推导；未编译、运行模型或测量设备性能，也未覆盖全部模型、CUDA、跨机、视觉、语音与 Living Weights 分支。
 
@@ -69,6 +72,8 @@ $$[P,A,B,C].$$
 ### 2.2 为什么没有把完整主模型再串行跑四次
 
 对线性层，串行生成四步需要四次读取/调用；给定四行候选后，可以计算 $Y=XW^T$，其中 $X$ 有四行，共用同一份 $W$。在小 batch decode 的权重带宽或启动开销占主导时，四行验证的时间可以小于四个独立单行轮次之和。代价是猜错后的行也已计算，还要付草稿与状态维护成本。
+
+共用权重不等于只算一份点积：每行仍有自己的输入、乘加、非线性和模型状态；因果 Attention 与 Mamba 的依赖也仍在。多行核可减少从慢层存储重复读取同一权重块的流量，以及分开的调用/等待。具体能复用多少由 tile、缓存和设备决定；四行仍可能被补到 16 行计算块，不能把它理解为严格只读一次权重或精确四倍加速。
 
 从权重搬运看，若某层每次从慢层存储读取 $B_W$ 字节，普通单行每个输出约分摊 $B_W$；多行核若能让同一权重块服务整个窗口，而本轮产出 $k$ 个有效 token，权重侧便约分摊 $B_W/k$。这是忽略缓存命中、额外读取与草稿权重的教学近似。算术量并未同时除以 $k$：各候选行仍各有点积，拒绝行也已付费。因此，当瓶颈从权重带宽转到算力、长上下文 Attention 或专家工作时，增加候选行的收益会缩小。
 
@@ -144,6 +149,8 @@ $r_t$ 来自输入投影；$x_t,B_t,C_t$ 来自短卷积及激活；$S$ 是 FP32
 Attention 可以把候选 KV 写在旧历史后面，确认后只保留有效长度；树的接受路径若不连续，就把路径行压紧。未接受字节即使留在内存中，也不能进入后续读取范围。
 
 Mamba 的 $S_t$ 是前序状态不断更新的结果。若把 `[P,A,B,C]` 算到最后后只改一个长度，状态仍包含 B/C 的影响。最直接的办法是保存每个候选之后的完整 $S$，再选接受末尾的快照；但状态有 `heads×head_dim×state_dim` 个 FP32 数，且每个 Mamba 层都有一份。候选越多，逐行复制状态越贵。
+
+一个构造的标量递推可以说明区别：$S_t=2S_{t-1}+x_t$、$S_0=0$，输入 P/A/B/C 的数值为 1/2/9/8，则中间状态依次为 1/4/17/42。只接受 P/A 需要状态 4，将长度改为 2 不会把 42 变回 4。这不是实际 Mamba 参数，只是说明“汇总状态”和“逐位置保存的 KV”不同：因果 Attention 中前两行的 KV 不依赖后两行，可以保留前两行、屏蔽后两行；递归计算的末状态则已经混入后缀。
 
 ### 5.2 固定实现保存的是“基态＋可重放输入”
 
@@ -257,6 +264,82 @@ $$E_d=1+\sum_{j=1}^{d}\prod_{i=1}^{j}p_i.$$
 
 本轮核对源码、P/A/X 状态算例、分组代数与深度成本算例；未运行 Zig、Metal/CUDA、模型、作者测试或 benchmark。尚未验证设备上的数值一致性和真实成本；未覆盖所有 Attention/专家内核、CUDA 和全部策略组合。下一项有价值的静态补读是 **固定一条实际调度配置，把 draft 深度/复制选择与每轮 kernel 计时边界对齐**；取得匹配设备后，才可用同输入的分项测量回答各机制实际贡献多少。
 
+## 11. 与 vLLM 比较：输入行、状态和执行循环
+
+### 11.1 真实请求行与候选行
+
+本节将 TensorFold `a881b6fe` 的所选路径与 vLLM `568afb3a13806beb53bb2e6bd518269357b237c0` 的 V1 实现对照。vLLM 固定 README 与 `docs/features/speculative_decoding/` 已包含 MTP、其他提议器和动态深度；`docs/design/cuda_graphs.md` 说明图执行，量化内核另见 [AWQ 实现](awq-implementation.md)。因此不能把 §2–9 的优化统称为 TensorFold 独有，也不能从所选单路路径推出它只支持单请求。
+
+两个框架的线性层最终都面对 $Y=XW^T$。数学上 $X$ 的行数 $M$ 可以来自不同工作：
+
+| 本轮组成 | 输入行来自哪里 | 有效推进量 |
+| --- | --- | --- |
+| 四个请求各普通 decode 一步 | 四个已确定、尚未完成前向的 token | 无停止截断时，各请求产生一个新 token |
+| 一个请求验证 P/A/B/C | 一个已确定输入 P，加三个候选输入 A/B/C | 只接受 A 时输出 A/X，拒绝后缀的计算已付费 |
+| 四个请求各验证四行 | 各请求独立的已确定输入与候选 | 各自沿自己的接受路径推进，不能混合历史 |
+
+跨请求真实行与请求内候选行都能增加权重复用，但后者有草稿与拒绝成本。Attention 还必须按请求和祖先关系隔离历史；输入行数相同不保证 Attention 成本、专家成员数或时间相同。vLLM 普通路径如何生成 `query_start_loc`、`positions`、`seq_lens` 和块表，见 [vLLM 推理执行](vllm-inference-execution.md) §2–5；本页 §2 解释候选输入与新输出的错位。
+
+### 11.2 低并发为什么可能受益，高并发为什么要重新算账
+
+以下是纯 decode、每请求相同草稿深度、没有 EOS/输出预算截断的教学模型。设 $N$ 为本轮安排的请求数，$d$ 为每请求候选数，$A_i\in[0,d]$ 为请求 $i$ 接受的候选数：
+
+$$M=N(d+1),\qquad K_{\rm out}=\sum_{i=1}^{N}(A_i+1).$$
+
+$M$ 是本轮目标验证的逻辑输入行数，$K_{\rm out}$ 是新输出数；两者不能互换。实际调度还可混入 prefill，GPU 还可 padding。普通生成的总速率约为 $N/T_0(N)$；推测生成应使用 $K_{\rm out}/T_1(N,d)$。只有在成本不重叠的简化模型中，才能把 $T_1$ 写成草稿、验证、状态与控制时间之和；异步实现应测整轮或长区间的实际墙钟时间，不能重复相加重叠事件。
+
+低并发时，读权重和提交工作可能主导耗时，新增几行尚未用满设备算力；高并发时，真实请求已提供许多行，继续加候选可能把瓶颈推到计算、长历史 Attention 或 MoE。这个推理沿用 [roofline 的计算/带宽关系](../fundamentals/hardware/arithmetic-intensity-and-roofline.md)，不是某个并发数的通用阈值。
+
+下面完全是构造时间，假设 $d=3$，每请求平均接受两个候选，即每轮平均输出三个 token：
+
+| 本轮请求 N | 普通轮次 T₀ | 推测完整轮次 T₁ | 普通总速率 | 推测总速率 |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 5 ms | 7 ms | 200 token/s | 约 429 token/s |
+| 16 | 8 ms | 30 ms | 2000 token/s | 1600 token/s |
+
+这里接受情况没有变，速度排序却改变了，因为验证成本随工作量变化。这只展示可能性；若接受数或轮次时间不同，高并发下推测也可能获益。对每个请求而言，普通/推测分别平均推进 $1/(T_0/1000)$ 与 $3/(T_1/1000)$ token/s；N=16 的两项分别为 125 与 100。总吞吐不能当作单个用户的速度；排队和流式输出节奏又会改变用户实际感到的延迟。
+
+TensorFold 所读 `depth.zig` 与 `round_depth.zig` 用接受/成本选深度并允许轮内提前停止，见 §7–8。vLLM 固定文档 `dynamic_speculative_decoding.md` 另提供 `num_speculative_tokens_per_batch_size`，可按并发区间配置不同候选数，包括零；文档仅列 EAGLE、EAGLE-3 和 DFlash 的已测范围，并保留 runner/图与 DP 组合限制。配置表不是运行时已经求得最优深度，也不证明全部 MTP/并行组合可用。
+
+### 11.3 物理 KV 共享、快照恢复与递归重放解决不同问题
+
+vLLM 所读普通全 Attention 路径以完整块缓存前缀，块表间接寻址，`BlockPool.touch/free_blocks/get_new_blocks` 管理引用、空闲与覆盖身份。若每块四个 token，甲乙前八个 token 完全相同，且其他缓存身份条件相同，可以共享两个只读前缀块；第九个 token 分歧时，各自为后续位置分配空间。这个例子把分歧放在块边界，未讨论共享尾部半块的写入。
+
+共享前缀减少重复 prefill、KV 写入与物理副本。后续甲乙各自的新 query 仍须读取自己的允许历史，不能从“只存一份 KV”推出“后续 Attention 只计算一次”。页面命中还受父哈希、LoRA/多模态/cache salt 等身份与末 token 重算条件约束，详见 [vLLM 的前缀生命周期](vllm-inference-execution.md#4.%20%E5%89%8D%E7%BC%80%E5%A4%8D%E7%94%A8%E7%9A%84%E8%BA%AB%E4%BB%BD%E4%B8%8E%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F)。
+
+TensorFold 本页 `snapshot.restore` 则给 fresh cache 取得新状态槽，并复制卷积、SSM、主 KV 和 MTP KV。它省掉被恢复前缀的计算，同时仍有复制与状态内存成本。这是所选后端的实际恢复路径，不能据此断言其他模型或后端都没有物理共享。§6 的 `lookahead=1` 还要求多匹配一个 token：上述前八个相同、第九个分歧的例子，不能直接推成两者都能恢复 `at=8` 的 MTP 快照。
+
+§5 的 lag/replay 又在处理活跃请求的递归状态。已经验证过的接受行仍要局部重算，是因为其完整末状态没有逐行保存：保留了旧基态与投影输入，下一次用卷积/SSM 重建正确边界，旧行的大投影、Attention/MoE 和输出投影不重算。Attention 的已接受 KV 则已经逐位置保存，可以截断或压紧后继续读。这个取舍不要求先覆盖旧基态，也没有对错误后缀做逆运算。
+
+vLLM 固定 `mamba_attn.py` 也区分状态块、推测预留与 cache mode，不能把普通 Attention 分页当作其所有状态算法。本轮没有核同一 Nemotron-H、量化和 MTP 组合的完整 vLLM 设备路径，因此不比较两边递归状态维护的真实字节数和时间，也不宣称 vLLM 必须为每个候选复制完整状态。
+
+### 11.4 已提交命令怎样使用尚未产生的结果
+
+TensorFold 的 CPU 提前编码的是命令、缓冲地址和容量等约束，实际数值可以等命令在 GPU 上执行时再读。`gpu_round.zig:Round.round` 先运行 `tf_round_args`；设备核从 `state` 读取已接受后的长度、待重放数和当前有效候选行，写入 `args`。后面的 Mamba、KV/Attention 与目标选择使用这些设备参数；`tf_round_accept` 再写接受路径、下一窗口和新状态，预测头据此续接。
+
+因而“下一轮命令已提交”不表示 CPU 预先知道下一轮 token。它知道读取哪块缓冲；前序命令先写，后序命令依队列/fence 依赖再读。部分 grid 按上限编码、设备用有效行限制，预测头也可用 indirect dispatch 把不再需要的后续层置零；不是每个工作组数量都由接受长度精确收缩。已编码的控制、padding 和在途轮次仍有成本。（`kernels/metal/nemotron_round.metal:tf_round_args/tf_round_accept`；§7。）
+
+vLLM 的异步路径也会让 CPU 在不知道全部结果时准备后续工作。`AsyncScheduler._update_after_schedule` 用输出占位和草稿占位保留进度；`EngineCore.step_with_batch_queue` 非阻塞提交，worker 补入真实 token。占位是资源/进度表示，不能作为词表 ID 直接送入模型。
+
+所核 MRv1 `GPUModelRunner` 还明确处理“先按全部接受估计，实际只接受一部分”：`_update_states` 保存上轮乐观草稿数；`_prepare_inputs` 调用 `vllm/v1/spec_decode/utils.py:update_num_computed_tokens_for_batch_change`，从 GPU 的有效输出计数得到正确进度，再据此生成 `positions`、`seq_lens` 和 `slot_mapping`。设备已按正确位置准备新计算，CPU 账本校正可以延后到本批已提交后；`Scheduler.update_from_output` 也扣除拒绝数并修正占位。某些混合模型 cache mode 还需要同步 CPU 接受计数，不能把这条局部修正概括成所有后端都无等待。
+
+用标量说明计数：上轮按 d=3 候选全接受估计，实际 A=1，需扣掉 d−A=2 个无效候选位置；不是把错误位置当真执行完，再要求整批撤销。在所核正常异步路径，拒绝可以由设备进度/输入修正承接，不必仅因拒绝就把整批退回 CPU 重排。预留的容量和已计算拒绝行仍可能浪费；抢占、停止、结构化输出和其他 runner 组合另有条件，本节没有穷尽。上述机制也说明两边都在移出 host 同步，不能将 vLLM 概括成“每轮必须等 CPU 读回才能继续”。
+
+区别应再落到“谁决定本轮服务哪些请求、每请求安排多少工作”。TensorFold 的共享 `lanes.Engine.roundStreams/conclude` 在 host 上组织请求并运行 `acceptPath`；进入专用 lone driver 后，固定服务一个请求，不必每轮经过这套通用接受/窗口组织，设备状态便可串接多个轮次，直到停止或交回 host。深度上限等配置仍由 host 决定。vLLM 所读 `Scheduler.schedule` 则在 CPU 上按 running/waiting、token 预算、KV 容量等选择批成员和行数，再将部分真实输入及进度更新留给 worker/GPU。因此此处对照的是单请求专用循环与多请求通用调度的组织方式；vLLM 的接受判断也有设备实现，不能说 TensorFold 才把“是否接受候选”放上 GPU。TensorFold 一旦回到共享 host 路径，同样重新面对请求与资源选择。
+
+CUDA Graph 关注另一层开销：捕获并重放设备操作以减少逐算子提交，仍须提供正确的缓冲内容、元数据与执行依赖。vLLM 用 `CudagraphDispatcher` 匹配图规格，必要时 padding 或选择分段/非图路径；详见 [Attention 与图执行](vllm-attention-operator-design.md#7.%20%E5%8A%A8%E6%80%81%E6%89%B9%E6%AC%A1%E6%80%8E%E6%A0%B7%E4%BD%BF%E7%94%A8%20CUDA%20Graph)。图重放、CPU 异步准备和 GPU 跨轮状态计算分别减少不同开销，可以组合，也受具体后端约束。
+
+### 11.5 格式、实现契约与性能口径要一并固定
+
+TensorFold 的 Zig 服务直接组织所选设备调用；vLLM 的 Python 模型/调度也会进入编译代码、CUDA/Triton 与库内核，并非逐元素用 Python 做矩阵乘。源码语言不能替代调用、同步和设备时间分析。量化侧也一样：vLLM 的 AWQ/Marlin 路径已有打包权重与专用 GEMM，不能用“TensorFold 直接消费 INT4”单独证明相对优势。
+
+比较两个 INT4 配置时，仍需核 group、scale/零点、布局、激活/KV 精度、量化层范围与命中内核；§3 的局部存储比没有框架对照含义。两边是否真正支持同一 checkpoint、MTP 和所需采样/约束组合，应先确认；跨硬件测到的时间还混入硬件差异。
+
+输出契约也不能混用。TensorFold 固定 README 明确要求草稿开关、恢复/重算、并发/单独输出一致；本页未证明其所有设备配置均满足。vLLM 固定 `docs/usage/reproducibility.md` 说明默认不保证复现，可用确定性调度或 batch invariance 满足相应条件；固定 `batch_invariance.md` 将后者标为 beta，并写明 NVIDIA compute capability≥8.0 等限制。比较时区分采样分布保持、同 seed 序列一致和不受 batch 组成影响，不把默认差异写成谁的回答质量更好。
+
+判断具体哪边更快，需要在双方可运行的可比配置上，分别测冷/热 prefill、单路逐 token 延迟、并发总吞吐及延迟目标内的完成量。先看真实请求行与候选行怎样分配，再看状态与控制成本，比罗列功能名更能解释结果。静态对照支持上述机制区别，不提供框架速度排名；本节的构造数字也不作作者 benchmark。
+
 ## 来源身份
 
 - ashhart/TensorFold，commit `a881b6fe41c345e585733078f822062809e10b90`，`https://github.com/ashhart/TensorFold/tree/a881b6fe41c345e585733078f822062809e10b90`；固定 README、原生服务/LaneHost、接受与采样、prompt cache，以及本页定位的 Nemotron Metal 前向、权重、MTP、快照、lag/replay、GPU round 和所选设备核。raw 已保存同版原件，本文仅声明上述研读范围。
+- vllm-project/vllm，commit `568afb3a13806beb53bb2e6bd518269357b237c0`，`https://github.com/vllm-project/vllm/tree/568afb3a13806beb53bb2e6bd518269357b237c0`；§11 定向核 README、MTP/动态草稿/图执行/复现与 batch invariance 文档，以及 V1 EngineCore batch queue、AsyncScheduler、Scheduler 拒绝计数、MRv1 GPUModelRunner 的进度修正与所选 Mamba metadata；普通分页与 AWQ/Marlin 复用所链接页面的固定实现范围。未全核同一 Nemotron 配置或其他 runner 的全部分支，未运行设备程序。本节不用可变 latest 文档替代固定版本依据。

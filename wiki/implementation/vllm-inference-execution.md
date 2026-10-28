@@ -10,7 +10,7 @@ sources:
   - raw/articles/2026-09-24/vllm-v1-architecture
   - raw/articles/2026-09-24/vllm-v1-zhihu-source-reading
   - raw/repositories/2026-09-21/vllm
-updated: 2026-10-23
+updated: 2026-10-29
 ---
 
 # vLLM 推理执行：从 token 调度到变长批次
@@ -22,6 +22,8 @@ vLLM 把持续到达、长度不同的请求组织成一轮轮 GPU 工作。核�
 紧凑离线实例见[nano-vllm 的 token/KV 与模型执行](nano-vllm-inference-execution.md)：可先沿其状态、块池和runner建立接口认识，再对照本页的现代V1组织；两份固定实现的调度与batch条件各由对应正文说明。
 
 [推测解码的候选、验证与每轮成本](../fundamentals/model/speculative-decoding-proposals-verification-and-cost.md)另解释提议、目标评分、连续前缀提交与lookahead KV，并保留旧讲义的执行范围。它用于理解推测流程与下面普通decode主线的区别。
+
+[TensorFold 与 vLLM 的执行对照](tensorfold-inference-execution.md#11.%20%E4%B8%8E%20vLLM%20%E6%AF%94%E8%BE%83%EF%BC%9A%E8%BE%93%E5%85%A5%E8%A1%8C%E3%80%81%E7%8A%B6%E6%80%81%E5%92%8C%E6%89%A7%E8%A1%8C%E5%BE%AA%E7%8E%AF)补充真实请求行与候选行的成本关系，并定向核同一 vLLM 固定版本的异步占位、设备进度修正和图执行区别；该补读不把本页普通全 Attention 主线扩成完整推测或 Mamba 实现说明。
 
 请求背后的模型计算、下一 token 与 KV 的关系见 [Transformer 与自回归推理](../fundamentals/model/transformer-autoregressive-inference.md)。多卡线性层的切片、归约与量化元数据见 [张量并行](tensor-parallel-quantization.md)，调度效果如何测量见 [服务性能评测](serving-performance-evaluation.md)。
 
