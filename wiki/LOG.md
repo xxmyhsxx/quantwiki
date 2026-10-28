@@ -2,6 +2,14 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-28 · 视觉粗细表示与回归压缩五讲 ingest
+
+- 新增 [Bifocal](methods/bifocal.md)、[Varest](methods/varest.md)、[SheafPrune](methods/sheafprune.md)、[FoveaTree](methods/foveatree.md) 与 [TTR-Compressor](methods/ttr-compressor.md)，在 [VLM 对象](fundamentals/model/vision-language-model-tokens-and-quantization.md) §7.4 连接子集、区域汇总与回归表示，区分层平均、候选、时间单元输出上限和局部倍率，未扩展 INDEX。
+- 三位新学生只听逐讲解释并直接提问，不读论文、源码、Wiki或网页。追问补入粗seed特征/池化顺序、文字quota/REL寄存状态、图支持/候选和STE/sheaf对应、森林cap/存活计数/部分展开，以及TTR卷积次序和按KV组共享选块；各讲答复已写入正文，三人均反馈核心理解已接通。
+- 定向核两份固定源码：Bifocal先在ViT空间池化再投影，正常路径粗位置禁选保障非空；TTR正则有0.01下限、key经过输入精度往返，并沿语言摘要/局部GQA路由与视觉merger核接口。Varest训练保留register/推理删除、SheafPrune包络/跨骨干接口、FoveaTree缺源码/无显式时间树分别保留；未运行上游程序、模型、训练或GPU。
+- 独立编辑逐页复核五页与公共新增节，修Varest算子转义、补FoveaTree存活计数/不可拆回和TTR梯度的无卷积条件，定向复读通过。新增5篇论文、2个固定仓库版本的研读记录，总数365；更新SELF画像与下一项，raw原件未改。
+- CPU教学核算通过12组对角正则主/对偶与正规方程、重复证据/图度数例、两阶段预算、20组树分裂收益和余量切割计数；未导入上游程序。8个受影响Wiki文件的1581处本地链接/静态锚点无错误或警告；新页元数据、来源目录、唯一文件名、公式定界符、365条研读计数和SELF目标通过，差异空白检查通过。这些检查不涵盖客户端跳转、模型质量或设备性能。
+
 ## 2026-10-28 · CatchUp 补偿基底与预算对应修复
 
 - 按 review 修复[CatchUp](methods/catchup.md)两处问题：LTC残差相加使用重入时实际缓存向量，参考快照中的p用于anchor相似度；补充层输入先保存、层输出后写回的时序及(3,1.6)/(1,1.6)教学对照，避免把两种状态当作同一向量。

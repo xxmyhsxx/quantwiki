@@ -7,6 +7,11 @@ tags:
   - weight-quantization
   - activation-quantization
 sources:
+  - raw/papers/2026-10-21/bifocal
+  - raw/papers/2026-10-26/varest
+  - raw/papers/2026-10-26/sheafprune
+  - raw/papers/2026-10-26/foveatree
+  - raw/papers/2026-10-26/ttr-compressor
   - raw/papers/2026-10-20/tops
   - raw/papers/2026-10-20/catchup
   - raw/papers/2026-10-20/fastvla
@@ -236,6 +241,22 @@ FastVLA 的 U 只度量固定 top 子集内部的均匀度，不保留该子集�
 
 文本长文档的 [TokenGate](../../methods/tokengate.md) 则学习可删文档的 top-K，并用上层 attention bias 训练评分器及 LoRA。它在门所在层 attention 后、MLP 前缩短序列，默认下层 KV 仍完整，上层才缺少被删 token；另行裁剪下层 KV 的可选优化不混入主实验。它不是视觉专用分数，也不允许将一套固定 token 数直接视为各层同样的预算。四者的评分、状态和成本边界不同，性能比较应沿实际执行路径计量。
 
+### 7.4 删成员、汇总内容与构造新表示
+
+缩短视觉序列还要说明一个输出 token 代表什么。保留原成员、平均剩余区域与学习新的压缩表示，会改变后续语言层实际收到的证据；相同长度并不意味着相同信息或成本。
+
+| 方法 | 输出怎样保留内容 | 预算与执行条件 |
+| --- | --- | --- |
+| [Bifocal](../../methods/bifocal.md) | 查询/覆盖细点加固定粗块剩余内容摘要，再于中层选子集 | 所核 LLaVA 的层平均 128 对应前半 224、后半 32；粗 token 也计预算，免训练 |
+| [Varest](../../methods/varest.md) | 先全格分区合并、附中心/面积标签，再由 `[REL]` 选择晚层区域 | 标准层平均 128 对应 205/51；定位器训练后冻结，选择器与 VLM 适配需训练 |
+| [SheafPrune](../../methods/sheafprune.md) | 在两张关系图上形成排名，仅保留原候选子集 | 首层前一次选择；必留结构在候选预算外，冻结 VLM 训练选择器 |
+| [FoveaTree](../../methods/foveatree.md) | 浅层空间树指导删/合/留，中层树切割继续汇总存活单位 | 每原生时间单元的最终输出上限，不足不补；免训练，但第一阶段删除不可恢复 |
+| [TTR-Compressor](../../methods/ttr-compressor.md) | 每个空间组拟合一个回归系数向量，再经 MLP 送语言模型 | 固定局部合并倍率；外层任务训练、内层每输入求解，推理参数固定 |
+
+“覆盖所有原格”只说明每格曾贡献某个前期摘要，不说明可逆重建，也不保证晚层继续保留这些摘要。相反，top-k 选成员不直接把被删向量的内容转移给保留者；若早期文本状态已吸收视觉证据，那是另一个有条件的传播过程。训练时乘门保留行、推理时物理删除也需要分别说明，不能直接推定两条路径数值等价。
+
+位置接口同样依输出语义变化：原成员可沿用自身 position ID；区域摘要可取质心、最高 attention 成员作锚，或增加中心/面积标签。锚定一个位置不等于编码了整个区域形状。比较成本时须同时记录实际逐层长度、结构 token、区域构造/选择/求解开销和 KV 生命周期；这些方法也都不因减少位置数就自动获得低比特数值表示。
+
 ## 8. 难量化、不可删除与值得保护不能互相替代
 
 [QAPruner](../../methods/qapruner.md) 把模拟 INT4 重构误差及通道范围与语义分数融合，用来选择保留视觉 token。这个代理直接测数值可量化性，不直接测删除该 token 后的任务损失；若 scale 在每 token 内独立计算，删掉别的 token 也不会在特征固定时改变它的 scale。它为量化与剪枝的联合选择提供实证，不能把难量化自动当成不可删除的定理。
@@ -254,6 +275,12 @@ FastVLA 的 U 只度量固定 top 子集内部的均匀度，不保留该子集�
 CoVisco的短abstract接口经过训练，所选输入patch仍参与视觉encoder；RDTok则保留全部位置，即使零码率重建为均值也不等于删行。减少payload不能直接换算为LLM attention/KV收益，减少送入LLM的视觉长度也不能直接按比例削减先前视觉计算。
 
 ## 来源身份
+
+- Bifocal，arXiv:2610.18399v2，`https://arxiv.org/abs/2610.18399v2`；粗细表示与两阶段预算。
+- Varest / Just Respect the Semantics，arXiv:2610.18690v2，`https://arxiv.org/abs/2610.18690v2`；语义分区、区域标签与中层选择。
+- SheafPrune，arXiv:2610.13263v1，`https://arxiv.org/abs/2610.13263v1`；传播排名、候选与结构预算。
+- FoveaTree，arXiv:2610.16744v1，`https://arxiv.org/abs/2610.16744v1`；存活空间树与时间单元输出上限。
+- Rethinking Sequence Compression with Test-time Regression，arXiv:2610.31574v1，`https://arxiv.org/abs/2610.31574v1`；局部回归压缩与外层任务训练。
 
 - Qwen3-VL Technical Report（`https://arxiv.org/abs/2511.21631v2`），`arXiv:2511.21631v2`；架构/DeepStack/位置/时间、必要训练与数据、视频及表11–12/图1/3条件，42页PDF关键原件回查。结构式为整理者示意；未核全部任务表、匹配processor/model、mask/频段/patch与运行。
 
