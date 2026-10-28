@@ -7,6 +7,10 @@ tags:
   - weight-quantization
   - activation-quantization
 sources:
+  - raw/papers/2026-10-20/tops
+  - raw/papers/2026-10-20/catchup
+  - raw/papers/2026-10-20/fastvla
+  - raw/papers/2026-10-27/tokengate
   - raw/papers/2026-09-21/qwen3-vl
   - raw/papers/2026-09-21/qwen2-5-vl
   - raw/papers/2026-10-07/saprune
@@ -21,7 +25,7 @@ sources:
   - raw/papers/2026-09-21/mbq
   - raw/papers/2026-09-21/vlmq
   - raw/repositories/2026-09-21/mbq
-updated: 2026-10-24
+updated: 2026-10-28
 ---
 
 # 视觉语言模型中的 token 与量化对象
@@ -217,6 +221,20 @@ $$
 用32层、剪枝点 $[2,16,26]$ 与视觉长度 $256\to128\to64\to32$ 作教学计算：各段层数是3/14/10/5，单看视觉位置的一次项，累计为 $3\times256+14\times128+10\times64+5\times32=3360$，相对 $32\times256=8192$ 为41.0%。这既不是最终12.5%的保留率，也不是完整模型 FLOPs 或实测时延。跨方法即使最后同为32 token，也须核对何层开始缩短、保留哪些非视觉位置及 routing 成本，才能解释实际速度差异。
 
 整层删除则直接缩短语言骨干深度。[医学LLaVA案例](../../methods/medical-llava-prune-sft-quantize.md)按删层前后答案的句向量相似性选择层，再恢复微调与AWQ；这个输出代理与上面的token attention分数、相邻隐藏层变化有不同对象。
+
+### 7.3 成员选择、重新接入与跨动作预算
+
+剪枝还需说明选择作用于哪个集合、哪个时间范围，以及跳过者是否保留状态：
+
+| 方法 | 选择发生在哪里 | 未选 token 及预算的含义 |
+| --- | --- | --- |
+| [TOPS](../../methods/tops.md) | LLM 前及指定语言层输出后，结合任务相关性、覆盖与多样性 | 后层只能继续缩小存活子集；表头名义 T 不是最终各层长度 |
+| [CatchUp](../../methods/catchup.md) | 一次 prefill 的多个路由深度，从原始视觉集合重选 | 未选者冻结，之后可重新接入；以邻居状态变化近似补偿，不回填完整跳层计算；另付状态库/快照内存 |
+| [FastVLA](../../methods/fastvla.md) | 每次机器人动作预测的 LLM 入口 | 本次删除不可恢复，下次用新视觉输入重选；历史集中度决定带宽内预算，不保证长期平均等于中心 ρ |
+
+FastVLA 的 U 只度量固定 top 子集内部的均匀度，不保留该子集占全部分数的总质量，也不证明某个被删位置与任务无关。它跨预测保留统计队列，不跨步复用视觉 hidden；动作 chunk 内每个动作不等于一次新预算选择。位置策略也须按具体 adapter 核对，不能由核心模块的 gather 规则推定全部入口。
+
+文本长文档的 [TokenGate](../../methods/tokengate.md) 则学习可删文档的 top-K，并用上层 attention bias 训练评分器及 LoRA。它在门所在层 attention 后、MLP 前缩短序列，默认下层 KV 仍完整，上层才缺少被删 token；另行裁剪下层 KV 的可选优化不混入主实验。它不是视觉专用分数，也不允许将一套固定 token 数直接视为各层同样的预算。四者的评分、状态和成本边界不同，性能比较应沿实际执行路径计量。
 
 ## 8. 难量化、不可删除与值得保护不能互相替代
 

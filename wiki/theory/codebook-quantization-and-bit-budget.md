@@ -7,6 +7,7 @@ tags:
   - data-format
   - memory
 sources:
+  - raw/papers/2026-10-20/roleq
   - raw/papers/2026-10-20/apexquant
   - raw/papers/2026-09-22/lq-nets
   - raw/papers/2026-09-21/lc-qat
@@ -26,7 +27,7 @@ sources:
   - raw/repositories/2026-09-21/quip-sharp
   - raw/repositories/2026-09-21/spqr
   - raw/papers/2026-10-26/lowbit-ngram
-updated: 2026-10-27
+updated: 2026-10-28
 ---
 
 # 码本量化：标量、向量、加性表示与位宽预算
@@ -159,6 +160,8 @@ $$
 ### 5.3 固定码率、熵与率失真下界
 
 M 个可能索引的固定长度至少是 $\lceil\log_2 M\rceil$ bit。若索引分布不均匀，离散熵 $H(I)=-\sum_i p_i\log_2p_i$ 可以更低；无损熵编码利用这种不均匀性减少平均长度，但要另计码流边界、随机访问、并行解码与元数据。没有实际编码时，低熵不等于已经省下缓存字节。
+
+[RoleQ](../methods/roleq.md) 的三值 resident bpw 提供了另一个口径例子：论文按每 trit 的 $\log_2 3\approx1.585$ 加解码元数据计信息率，并明确不计 packing。若五个 trit 打一个字节，码本身为 1.6 bit/value；直接用两位容器则为 2，之后仍须加尺度等开销。论文约 1.590 的单平面信息 bpw 不能直接当作实际设备载荷。第二平面只给选中 reader 行或 writer 列，但其成员标记、第二尺度与实际存储布局也须计入；功能预算与物理字节是两层判断。（RoleQ v1，Bit Accounting。）
 
 率失真函数把问题进一步放宽：
 

@@ -2,6 +2,14 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-28 · 功能尺度与序列预算五讲 ingest
+
+- 新增 [RoleQ](methods/roleq.md)、[TOPS](methods/tops.md)、[CatchUp](methods/catchup.md)、[FastVLA](methods/fastvla.md) 与 [TokenGate](methods/tokengate.md) 五页，连接功能尺度、三值预算、视觉集合选择/重入/跨动作预算和可训练文档剪枝。公共增量整合到[码本预算](theory/codebook-quantization-and-bit-budget.md)与[VLM对象](fundamentals/model/vision-language-model-tokens-and-quantization.md)，未扩展INDEX。
+- 复用三位学生，均只依据逐讲解释提问，全程不读条目、论文、源码或网络。追问补入RoleQ尺度/refit对象、TOPS剪枝时点及公开SCOPE入口、CatchUp prefill生命周期/混合深度快照、FastVLA输入语义代理/位置接口、TokenGate完整偏置式与双预算梯度；三人最终确认五讲无剩余理解障碍。学生反馈不代替来源核验。
+- 四份固定代码定向核读保留差异：TOPS类内MEAN不等于公开入口SCOPE；CatchUp live快照与FIFO缺省分开，anchor参考可含冻结状态；FastVLA core保留原位置而OpenVLA adapter重建连续位置；TokenGate所核函数Q按query倍率、bias按key倍率跨头均值，与论文整个logit按query倍率不同。没有据静态差异断言作者结果错误，完整执行/质量影响仍未测。
+- 独立编辑全文阅读五页，修FastVLA指代与K_min、CatchUp三种独立预算及末尾来源身份；定向复读改动和两处公共入口上下文通过。新增5篇论文与4个固定仓库版本记录，总数358；更新SELF画像与下一项，raw原件未改，未运行上游安装、训练、模型、机器人或GPU。
+- 独立CPU教学核算通过24组精确三值拟合/固定码refit、物理码率、TOPS边际覆盖、LTC位移、FastVLA集中度/带宽/预算及TokenGate偏置等价/局部导数/RMS间接梯度/倍率差异；未导入上游程序。9个受影响Wiki文件的1583处本地链接与静态锚点通过，错误/警告为0；五页元数据、来源目录、唯一文件名及358条研读计数通过，SELF新增入口存在。差异空白检查通过；这些检查不代表模型或设备复现。
+
 ## 2026-10-28 · 结构化旋转、动态补偿与缓存五讲 ingest
 
 - 按 PrismQuant 实现 → [DecDEC](methods/decdec.md) → [DropKV](methods/dropkv.md) → [AKV](implementation/akv-cache-operation-history.md) → [uGDS](implementation/ugds-gpu-direct-storage.md) 完成五讲，新增五个知识页；[PrismQuant执行](implementation/prismquant-structured-rotation-execution.md)接通反射/排列/符号、离线折叠、在线WY与打包。更新方法页和KV/服务内存两个公共入口，未扩展INDEX。
