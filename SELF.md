@@ -49,7 +49,7 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 
 ## 5. 当前知识画像
 
-**更新日期：2026-10-28。** 当前知识已连接量化方法、误差分析、模型结构与部分固定实现，覆盖程度见下表。每份来源的版本、实际研读范围和未核分支见[研读目录](wiki/READING.md)，逐批变动见[维护记录](wiki/LOG.md)。
+**更新日期：2026-10-29。** 当前知识已连接量化方法、误差分析、模型结构与部分固定实现，覆盖程度见下表。每份来源的版本、实际研读范围和未核分支见[研读目录](wiki/READING.md)，逐批变动见[维护记录](wiki/LOG.md)。
 
 | 主线 | 已有知识与入口 | 主要不足或范围 |
 | --- | --- | --- |
@@ -65,6 +65,8 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 | PC 上的 MoE 权重分层 | [Strata 整体执行](wiki/implementation/strata-inference-execution.md)连接启动、聊天服务与两条原生引擎；[Qwen](wiki/implementation/strata-qwen-expert-memory-and-execution.md)和[DeepSeek V4.1](wiki/implementation/strata-deepseek-v41-tiered-execution.md)解释专家副本、CPU/GPU 汇合、两阶段调度与状态；[Q2_0 数值链](wiki/implementation/strata-q2-expert-numerics.md)接通 GGUF 块、两次激活量化、整数部分和及 FP32 汇合 | 所选 Q2 AVX2/CUDA 源码与构造算术参考已核；未取得实际 GGUF/量化前权重、编译产物或设备阶段值。专家跳过、路径数值与格式差异分别说明；其余格式/后端、多卡/并发/故障组合和真实质量、速度、容量未全核或实测 |
 | GPU 算子与低精度执行 | [CUDA 接入](wiki/implementation/cuda-operator-build-and-integration.md)、[Triton 语义](wiki/fundamentals/operators/triton-language-and-compilation.md)、[反量化内核](wiki/implementation/weight-only-dequant-kernels.md)与[块缩放执行](wiki/implementation/block-scaled-matmul-execution.md)形成基础阅读链；[2:4与继续降位](wiki/research/structured-sparsity-versus-quantization.md)补索引/尺度预算、强制轴、精度下限和质量恢复取舍 | 格式、组长、设备及分支条件留在实现页；backward 与新架构专属优化尚未系统覆盖 |
 | 质量、可靠性与性能 | [模型质量](wiki/implementation/model-quality-evaluation.md)、[服务指标](wiki/implementation/serving-performance-evaluation.md)与诊断已有解释，区分分布、生成行为、计时与资源口径 | 一致性、任务后果与运行成本分别判断；未形成统一实测基准或全部方法排名 |
+
+新增 [TensorFold 执行](wiki/implementation/tensorfold-inference-execution.md)，已沿 Nemotron-H Metal 路径连接多行验证、affine 4-bit 矩阵核、MTP 真隐藏条件续接、Mamba lag/replay 与单路 GPU 循环。能够解释各机制省去的成本及配合条件；尚未测量真实收益或证明全部形状的数值一致，CUDA、其他模型及完整策略组合未全核。
 
 2026-10-15 的定向复核发现：部分页面已经积累较多实现细节，但对象的整体作用、组件分工和跨主题联系仍不够集中。已补 MLC-LLM 部署主线、nano-vllm 状态职责和模型结构对照，并调整写作与审查要求；这轮覆盖不代表全库页面均已按新要求复核。上述画像只保留当前能力与主要边界，逐项实现条件和历史进展由正文、READING 与 LOG 承接。
 
@@ -104,5 +106,7 @@ GSQ固定代码的Q/K内部优化、参考输入及与外层训练的衔接已�
 3. **按使用需要加深执行路径。** 优先补表中尚未沿完整链核读的通信、缓存、格式与后端分支。DeepInfer 已串接所选 token 的 mHC/Attention/MoE、最终输出、普通采样和下一轮输入，head系数已补SM100 prenorm的TF32/FP32类型与split归约、独立sigmoid+epsilon、按路序FP32混合及BF16写回；所选完整词表 DSpark 的 proposal、概率接受/修正与 KV 有效范围已有算例；动态预算已补 confidence 估计、CPU 选总额与 ZOS 最新分配、耗时更新及缩短验证后的续接；所选 force-topk/SO/EOS 已补词表对齐、语法预演与 q=2/q=4 的采样/停止/cache/payload 算例；EPLB 已补稳定 Decode 的计数/策略/两条迁移和映射切换算例；主模型/DFlash CUDA Graph 已补两类捕获边界、固定地址/输出视图、变长 q/ZOS 与 DFlash 接受起点和 EPLB 映射续接；YoCo 已补共享特征、私有SWA与主/index/top-k映射、Prefill临时复用/compact完整KV、拒绝回退/EOS归还及NORMAL重算抢占守卫；fork/COW已补稳定来源的CPU账本/前缀pin、两类尾块接入/对齐、完整state与字节复制、来源引用转移/event后unpin及在途/版本边界；CP已补mirror/zigzag与rank拼接坐标、完整KV聚合/本地存储、compact/mHC重分布及Decode广播衔接，并补keep>=窗口+回退约束；BucketBuffer已补原生all-gather三拓扑、NVLink CE与信号、单次wait当前流/跨节点epilogue、输入引用及session消费者到覆盖依赖，附CPU存储/依赖图和跨流反例；CP/DP/EP已补连续CP/列DP/连续EP映射、跨engine专家服务和源三元组回源、NORMAL投票/placeholder及Decode完整行副本，附四rank A/B算例与E8副本分流；Mega已补所选SM100 BF16 warp流水、L1/L2 ring代际/局部SMEM与TMEM、scheduler warmup及host容量、full-pool身份、grid-ready/cleanup/PDL与共享backing的正常跨launch边界，FP8已续核shared/routed发布与shared完整计数依赖、packed UE8M0的primary/shared/ring坐标与重算、权重PyTorch预转换、TMA/UTCCP/MMA的SF消费和host固定/每stage预算，附一波阈值、地址探针与非对称store的5/6级算术；FP4已续核真实HF直接复制、int8打包/同行scale、逻辑K与压缩字节stride、ALIGN16B的16值载荷+padding、E2M1和交换后的operand/SF、K32选择及SMEM/expect_tx分账，官方CUDA13.0.2归档和概念CPU例核存储契约；已补FP32累加器到BF16 gate/up、clamp后扩宽、exp/rcp模板分支与DeepJIT全局fast-math区别、FP32逐次乘法和amax/SF/E4M3、BF16 slot/归约边界；A5给定累加器参考及附近舍入/中点/scale切换/额外BF16反例已核，人工ULP不冒充GPU误差；已续核GEMM2的输入/权重误差分解、完整K累加到专家BF16 slot与固定shared/routed顺序的FP32归约，A5无新增slot/求和误差但独立探针可触发，已续核DeepEP分段owner/域部分和及最高top-k lane去重、最终bias优先与多次归约选项，保留out_acc的初始化可达性、SM100自定义BF16乘积/TMA加法和BF16可选cuBLASLt参数；A5固定贡献三路一致，独立探针可因部分和先舍入而不同，也可因抵消重排改善。BF16 shared后端已补分派与SM预留、C/D/alpha-beta/列主序和cuBLASLt heuristic/workspace，发现pin的BF16+FAST_TF32请求未列于CUDA13.0.2支持表且失败不回退；后续先在目标安装版本分别确认descriptor/查询返回码、候选state、matmul返回与stream完成，再在匹配SM100条件下对齐GEMM1累加器、非线性、q/SF、GEMM2 FP32、BF16 slot和combine的设备基线与编译产物，区分上游量化、累加、近似和再量化；静态继续阅读不能替代该验证；完整量化来源、其他FP4指令族、locality/work-stealing及全部形状/异常/真实并发仍未全核；NCCL/驱动内部、注册拓扑/销毁和错误恢复、任意跨流复用仍未全核；Engram已补BF16查表/主干接入、ZOS历史、正常同流跨fetch/串行Graph依赖及FP8表scale从HF加载、打包/分发到对齐取回与SM100投影消费的全链，区分普通scale表示转换、未知checkpoint量化生产与GEMM/BF16舍入，并核d%256约束及新数据/旧scale错配；任意跨流/销毁/恢复仍待核；head已补固定参数的同token BF16参考与系数/部分和/次序反例，后续静态优先核CP>1时Engram查询/返回行与mirror/zigzag、YoCo compact边界的衔接，避免从CP=1和单独CP页推定组合已覆盖；head具体编译指令、TF32/近似函数及设备误差仍不由教学算术推定。EPLB 强制 Prefill/跨阶段、golden override、SO trigger/bound、CP>1 与抢占时序按使用需要补，不从所选路径推定全部组合已覆盖。编译、模型质量和设备性能由具体应用任务验证，结果与静态分析分别记录。
 
 4. **把 Strata 数值参考接到匹配的设备证据。** Q2_0 已沿布局样例、AVX2/CUDA 源码和构造块串接到汇合，格式、激活网格、路径舍入与尾部跳过已分开。下一项优先在应用或实验工程取得匹配权重和编译产物，比较相同输入的激活码/尺度、gate/up、SwiGLU、down 与汇合阶段值，确认设备指数近似、乘加收缩及路径差异。继续读静态代码不能代替这项验证；其他格式与后端按具体理解缺口展开。
+
+5. **对齐 TensorFold 策略与成本边界。** 后续若继续这一主题，先固定一条实际调度配置，对齐草稿深度、复制候选选择和每轮 kernel 计时范围，解释有效 token 的收益如何抵消草稿、拒绝行和重放成本；再由有匹配设备的应用任务测各项贡献。三位零基础学生只听讲提问，已补输入/输出位置、量化组内和、真隐藏向量与快照边界；理解反馈不代替设备证据。
 
 主线覆盖、缺口或优先方向发生实质变化时，更新本页；资料状态见[研读目录](wiki/READING.md)，实际变动见[维护记录](wiki/LOG.md)。

@@ -18,7 +18,8 @@ sources:
   - raw/repositories/2026-09-21/sglang
   - raw/repositories/2026-10-20/deepinfer
   - raw/repositories/2026-10-25/strata
-updated: 2026-10-25
+  - raw/repositories/2026-10-29/tensorfold
+updated: 2026-10-29
 ---
 
 # 量化模型的部署框架与后端支持
@@ -57,6 +58,8 @@ ModelOpt的recipe、校准尺度、搜索恢复状态与导出checkpoint各有�
 DeepInfer `8b161497` 提供另一条面向 DeepSeek-V4.1-Flash 的执行链：[模型实现](deepseek-v41-model-implementation.md)先解释 PyTorch 参数/模块怎样接到专用算子，[推理执行](deepinfer-inference-execution.md)再解释请求调度、设备缓存、异步 Decode 与 MoE 调用。该版本声明支持 NVIDIA SM100 与 Ascend 950，开源入口为离线推理；设备缓存和阶段接口不等于完整服务级 KV 系统或已提供分离部署。其 FP8/FP4 专家与缓存格式由具体模型配置决定，本页不将其列为任意 W4 模型的通用加载后端。（固定根 README；`models/__init__.py`；`engine/llm_engine.py`。）
 
 Strata `96ca4383` 面向 PC 的有限显存，沿 GGUF、模型专用 pack、Python 聊天服务与常驻原生进程执行量化 MoE。[整体执行](strata-inference-execution.md)区分启动管理、服务和模型计算；[Qwen](strata-qwen-expert-memory-and-execution.md)与[DeepSeek V4.1](strata-deepseek-v41-tiered-execution.md)再分别解释 GPU 专家、CPU 分担、RAM/文件来源及两阶段前向。两条引擎共享外层进程协议，不共享全部模型状态与缓存策略；具体量化块仍须匹配各引擎内核。Qwen 部分默认配置还会跳过低排名且未缓存的专家贡献，不能把其全部加速归为保持计算不变的权重分层。（固定根 README、`serve/server.py:StrataEngine` 与两条原生执行页所列源码。）
+
+TensorFold `a881b6fe` 的原生服务面向 Metal/CUDA，具体模型、权重格式和设备内核须匹配。[TensorFold 执行](tensorfold-inference-execution.md)沿 Nemotron-H Metal 路径解释多行验证怎样摊薄权重读取、affine 4-bit 如何直接参与矩阵乘法，以及 MTP、Mamba 延迟提交/局部重放和单路 GPU 循环怎样续接状态。MLX 量化格式不意味着调用 MLX 执行；局部压缩比、每轮接受数和端到端速度分别判断。所读单路 GPU 循环限于满足准入条件的贪心请求，不能推广到全部服务请求；本轮未测性能。（固定 README、`native/metal.zig` 与该执行页所列源码。）
 
 ## 3. vLLM：方法名清单
 
@@ -217,3 +220,4 @@ v0.26.0发布说明列出 `speculative_config` 独立的 `kv_cache_dtype`，以�
 | sgl-project/sglang（`https://github.com/sgl-project/sglang/tree/2f730e299f3b574e3bee2c6ef9669fa2a5b26dbc`） | `2f730e299f3b574e3bee2c6ef9669fa2a5b26dbc` | 注册项与所选算法/格式路径 |
 | deepseek-ai/DeepInfer（`https://github.com/deepseek-ai/DeepInfer/tree/8b16149741a4935e1dec8cea27853f273b374c5b`） | `8b16149741a4935e1dec8cea27853f273b374c5b` | 发布范围、模型注册、离线执行与服务扩展边界；模型和执行主线由对应页面承接，未运行。 |
 | Niko1221/Strata（`https://github.com/Niko1221/Strata/tree/96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59`） | `v0.2.4`，commit `96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59` | GGUF/pack 到外层服务与 Qwen、DeepSeek 两条原生执行；专家分层、阶段差异和近似边界，未运行。 |
+| ashhart/TensorFold（`https://github.com/ashhart/TensorFold/tree/a881b6fe41c345e585733078f822062809e10b90`） | `a881b6fe41c345e585733078f822062809e10b90` | 原生请求/调度入口与 Nemotron-H Metal 所选量化、MTP、状态及 GPU round 路径；未运行，未全核 CUDA 或其他模型。 |

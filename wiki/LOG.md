@@ -2,6 +2,13 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-29 · TensorFold 讲解式 ingest
+
+- 复用 raw 中 TensorFold 固定 commit `a881b6fe41c345e585733078f822062809e10b90`，新增 [TensorFold 执行](implementation/tensorfold-inference-execution.md)，由请求入口接通 Nemotron-H Metal 的多行验证、affine 4-bit 矩阵核、MTP、Mamba lag/replay、前缀快照与单路 GPU 循环；[部署入口](implementation/quantized-llm-deployment-backends.md)新增对应支持边界。
+- 按用户“讲得太浅、为什么快”的反馈，把解释落到每个有效 token 的成本、组内和复用、拒绝后的递归状态、真隐藏条件续接及 host 往返。三位零基础学生仅听讲提问，不读论文、源码、Wiki 或网页；答复补入输入/输出位置、量化数值一致条件、停止/快照边界和 absorb 不完整预测的区别。学生问答不冒充独立正文审读或来源核验。
+- 区分共享 lane 与单路 GPU 的深度规则、贪心准入与并发交回；保留契约与已验证结果、实数代数与设备舍入、局部压缩比与速度倍率的区别。新增一条固定来源研读记录，总数 366；更新 SELF 的覆盖与下一项：先对齐一条配置的策略和计时范围，再由匹配设备实验衡量实际贡献。
+- CPU 教学核算通过 20 组精确分组仿射恒等式、q4 存储/打包、深度成本、接受/pending 及 lag/replay 位置例；3 个 Wiki 页的 1192 处本地链接/静态锚点通过，新增 LOG 链接、来源目录、366 条研读计数及差异空白检查通过。主代理复读解释与来源定位；未编译或运行上游模型、测试、GPU 与 benchmark，不以教学算术或链接检查代替数值/性能验证。
+
 ## 2026-10-29 · 增加用户指定的 Wiki 专家
 
 - 新增 [Wiki 专家角色](../.agents/skills/use-quant-wiki/agents/wiki-expert.md)，依托 Wiki 与任务证据判断关键问题、解释现象并给出优先建议。由用户指定使用：任务内无上下文委派 sub-agent，独立聊天直接承担同一角色，不增加第四项 Skill 或自动触发机制。

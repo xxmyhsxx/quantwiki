@@ -2,7 +2,7 @@
 title: 资料研读目录
 type: index
 sources: []
-updated: 2026-10-28
+updated: 2026-10-29
 ---
 
 # 资料研读目录
@@ -11,7 +11,7 @@ updated: 2026-10-28
 
 本次于 2026-10-05 依据当前正文与历史 LOG 建立索引，不表示在这一天重新研读所有来源。初始范围是当前知识页登记使用的外部资料：127 份本地资料（74 篇论文、16 份文章/文档、37 个代码仓库版本）及 3 个仅以固定 commit 外链登记的仓库版本。后续实际研读可以补入尚未写入 Wiki 的资料；原始资料的文件核验与模型运行另按任务记录说明。
 
-当前有明确范围依据的研读记录 **365 条**；原58条历史范围记录已全部处理，当前此类待核记录为 **0条**。这些数量表示记录状态，不是全文阅读率或科学正确率。
+当前有明确范围依据的研读记录 **366 条**；原58条历史范围记录已全部处理，当前此类待核记录为 **0条**。这些数量表示记录状态，不是全文阅读率或科学正确率。
 
 2026-10-13 全库内容审查已完成，见[分批记录](LOG.md#2026-10-13%20%C2%B7%20%E5%85%A8%E5%BA%93%E5%88%86%E6%89%B9%E5%AE%A1%E6%9F%A5%EF%BC%9A%E7%AC%AC%2030%20%E6%89%B9)；该轮内容审查定向回查核心主张，保留各来源原有研读范围与日期。
 
@@ -315,6 +315,7 @@ updated: 2026-10-28
 
 | 来源与固定版本 | 可确认的研读范围 | Wiki 成果：主承接页 | 尚未核查或验证 | 有依据的日期 |
 | --- | --- | --- | --- | --- |
+| ashhart/TensorFold（`https://github.com/ashhart/TensorFold/tree/a881b6fe41c345e585733078f822062809e10b90`）<br>a881b6fe41c345e585733078f822062809e10b90 | 原生服务/LaneHost、接受与 keyed sampler、prompt cache；Nemotron-H Metal 的前向、affine 4-bit 所选矩阵核、MTP、snapshot、lag/replay、GPU round 及两类深度规则 | [TensorFold 执行](implementation/tensorfold-inference-execution.md) | 静态研读与教学推导；未编译或运行模型/benchmark，未验证设备数值与性能；CUDA、其他模型和全部策略组合未全核 | [2026-10-29](LOG.md#2026-10-29%20%C2%B7%20TensorFold%20%E8%AE%B2%E8%A7%A3%E5%BC%8F%20ingest) |
 | EIT-NLP/Bifocal（`https://github.com/EIT-NLP/Bifocal/tree/e50d76571ac933e641d8259f0f5e6c80953d9d85`）<br>e50d76571ac933e641d8259f0f5e6c80953d9d85 | selection/query/config、LLaVA视觉提取/投影、LLaMA密度/位置/中点剪枝局部；归档读取配置 | [bifocal](methods/bifocal.md) | 仅单图LLaVA所选主链，未全核多batch/外部骨干/cache分支，未运行 | [2026-10-28](LOG.md#2026-10-28%20%C2%B7%20%E8%A7%86%E8%A7%89%E7%B2%97%E7%BB%86%E8%A1%A8%E7%A4%BA%E4%B8%8E%E5%9B%9E%E5%BD%92%E5%8E%8B%E7%BC%A9%E4%BA%94%E8%AE%B2%20ingest) |
 | Sphere-AI-Lab/ttr-compressor（`https://github.com/Sphere-AI-Lab/ttr-compressor/tree/29f643f1348a4b3893f4740433b1fc8b8c39b2e7`）<br>29f643f1348a4b3893f4740433b1fc8b8c39b2e7 | FlashHyDen compressor/配置、raw-x摘要缓存与Wk接入；GQA topk归一/局部窗口边界局部；Qwen3VLVisionPatchMerger与ridge默认 | [ttr-compressor](methods/ttr-compressor.md) | 未全核稀疏attention kernel/全部backbone/训练脚本或设备；保留ridge floor与BF16往返，未运行 | [2026-10-28](LOG.md#2026-10-28%20%C2%B7%20%E8%A7%86%E8%A7%89%E7%B2%97%E7%BB%86%E8%A1%A8%E7%A4%BA%E4%B8%8E%E5%9B%9E%E5%BD%92%E5%8E%8B%E7%BC%A9%E4%BA%94%E8%AE%B2%20ingest) |
 | MAX-7237/TOPS（`https://github.com/MAX-7237/TOPS/tree/af3cde6726c0d5a223641b00f175b5e6c445f4c7`）<br>af3cde6726c0d5a223641b00f175b5e6c445f4c7 | LLaVA image launcher→profile/模型分派→加法RDC；text-rater、SCOPE/MEAN与归一化 | [tops](methods/tops.md) | 公开入口SCOPE与类内MEAN缺省分开；其他骨干/cache/位置分支未全核，未运行 | [2026-10-28](LOG.md#2026-10-28%20%C2%B7%20%E5%8A%9F%E8%83%BD%E5%B0%BA%E5%BA%A6%E4%B8%8E%E5%BA%8F%E5%88%97%E9%A2%84%E7%AE%97%E4%BA%94%E8%AE%B2%20ingest) |
