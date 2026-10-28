@@ -21,25 +21,26 @@
       "purpose": "在应用环境实现或优化算子，完成编译、正确性与性能验证。"
     }
   ],
-  "content_sha256": "8891a2214a5d118a255f385212f7c92fa89257e0e23da34af7f54c560d9836ff",
+  "content_sha256": "5cf139f87270937b19fb95122aab9785e35fd56f5b435b672e58a46a115406f0",
   "files": {
-    "README.md": "f32ca1110e93c63b96ec0df30f683625a6df185071914e6d2690e8f4894a36d8",
-    "SKILL.md": "417a0bfda268f247fdda8aa13d3551d35d573ed4ac6414979e8647c624eb69e7",
-    "scripts/package.py": "c46acc33b09cd654ef946d1caebafb44121cd87da61275705a8dc7b120c4ca8b",
-    "scripts/test_package.py": "99b3fef44b17ad09e9ca53a9e9918ca373c1aac8704c52d734b12055162dee61",
-    "skills/wiki-kernel-writing/README.md": "dc94e518354208f20c376d321acb6d664e63585220d21fa2b2657053dd5f142f",
-    "skills/wiki-kernel-writing/SKILL.md": "b1505c7761e6ce5d2774288fdd2669e03d72e26854e5ffbd841f5a3e53dfa898",
-    "skills/wiki-query/README.md": "cc9333127cca1a0a183b15fb604083a82f8e3ef35332f5e7bde7ae60fbcc7df5",
-    "skills/wiki-query/SKILL.md": "0329f73cf458235a84b5319cb226020ae5e57d65af14e7e695fe7c10f1596405",
+    "README.md": "7644a8f1a7c0e62ec6b18137a117803c5cee0738bbe750ec9958c79441879838",
+    "SKILL.md": "d98fed78035061e4171cc4c42e9547b1bb81721f22f14fdc6371b7f617467efa",
+    "references/feedback-template.md": "c565c8da0f409d9d05293ad5ff5c4e24a5c094bcf74f80b2bbd7645c100a6f74",
+    "scripts/package.py": "eec53ed63dd274e372269edfd70b881f9da26e61a2adcfd70c7d96c4faa1c9bb",
+    "scripts/test_package.py": "cd0dabbd5952a289d98dbd484824688ba748ca5e274fe2a63ecd04d15fbe8096",
+    "skills/wiki-kernel-writing/README.md": "cb657ad76402d3b71ab31c5011f4f3639829f397eb04b7b872cffd42bc5588e9",
+    "skills/wiki-kernel-writing/SKILL.md": "187c8ba356f3b56215526431943a71b59dfe62cacd612ba7ad59575cef0fcea6",
+    "skills/wiki-query/README.md": "68e3e9e7d125263aeb7792b9809026bc6e8616a46b0f51a240cd509d20fb146f",
+    "skills/wiki-query/SKILL.md": "cbdddad9e8a0c5a064ee55074e527a8cb51837062e45a150b0f3689012ad866a",
     "skills/wiki-query/references/deployment.md": "83912fddefef325c3052631ac3bfadce6896f6ec63e829752dd86f50ff635ca8",
     "skills/wiki-query/references/evaluation.md": "02926f904145530fa81f4a89eb925779de6e489db7e8af43fbf7cedf6da0aaac",
     "skills/wiki-query/references/kernels.md": "c3de17a329e950e35a6d4d60949bee239355a28bc2728aec5e5a53f2c69e2d2e",
     "skills/wiki-query/references/models-and-cache.md": "7715ce655628503abe26c493190a594d97082db28474d73b24ea2694f52e4fe2",
     "skills/wiki-query/references/quantization.md": "59947210df5fdf076d4385e0a17f9bb1bd140ed1ea228159bb524fdfb035cd33",
-    "skills/wiki-research/README.md": "a038eb2c10a67a7c44aaf96c7e163735e7c087c2329f97eb8a69a06ce993cb34",
-    "skills/wiki-research/SKILL.md": "ff2a0f33814d3b946dd452922812b7a939993962302f434d9bffa5d102e9ee2e"
+    "skills/wiki-research/README.md": "8e48fb6adbbfce1b2e5134a6587fbc3551274dc625d83b47b0d7916c4eed88a9",
+    "skills/wiki-research/SKILL.md": "e9f56ca7909ccf052f6bbd6cd4633e71d6a236df5b9a0968b0610703ab31d054"
   },
   "name": "use-quant-wiki",
   "schema_version": 1,
-  "version": 9
+  "version": 10
 }

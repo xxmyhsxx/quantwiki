@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Package lifecycle regressions; all fixtures stay in private temporary directories."""
 import importlib.util
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import shutil
@@ -33,8 +34,10 @@ class PackageLifecycleTests(unittest.TestCase):
     def make_source(self, name):
         source = self.base / name / self.package_name
         (source / "scripts").mkdir(parents=True)
+        (source / "references").mkdir()
         (source / "skills" / "wiki-query").mkdir(parents=True)
         shutil.copy2(TOOL, source / "scripts" / "package.py")
+        shutil.copy2(TOOL.parent.parent / "references/feedback-template.md", source / "references/feedback-template.md")
         for path, content in {"README.md": "Package design\n", "SKILL.md": "Entry version one\n",
                               "skills/wiki-query/README.md": "Query design\n",
                               "skills/wiki-query/SKILL.md": "Query execution\n"}.items():
@@ -66,13 +69,41 @@ class PackageLifecycleTests(unittest.TestCase):
     def install(self, **kwargs):
         return self.call("install", "--project", str(self.project), **kwargs)
 
-    def feedback_input(self, **changes):
-        value = {"task_id": "task-1", "task_summary": "Explain a deployment choice",
-                 "capabilities_used": ["wiki-query"], "knowledge_locations": [],
-                 "result_summary": "A bounded answer", "limitations": [], "suggestions": []}
-        value.update(changes)
-        path = self.base / "feedback-input.json"
-        path.write_text(json.dumps(value), encoding="utf-8")
+    def feedback_input(self, text=None):
+        value = """# 双卡部署选择
+
+使用能力：wiki-query
+
+## 1. 用户需求与关键讨论
+
+- 用户明确表达：想知道双卡是否适合当前负载。
+- 关键讨论：尚未确认用户更关心吞吐还是单请求延迟。
+- 本次据以工作的需求：先解释两种部署方式，暂不推荐具体配置。
+
+## 2. 实际查询与结果
+
+### 两种双卡方式
+
+- 查询问题：张量并行与双副本有什么区别？
+- 查询范围：已读部署页的张量并行与副本章节。
+- 得到的知识或方法：张量并行切分单实例，副本分别接收请求。
+- 未解决部分：当前负载和目标仍不明确。
+
+## 3. 对用户的帮助
+
+- 实际贡献：给出了可用于讨论负载目标的两种选择及区别。
+- 剩余需要：还不能确定采用哪种方式。
+- 用户明确反馈：记录中没有可供引用的明确评价。
+- 帮助指数：2
+- 评分者：Agent 评估
+- 评分理由：知识支持了选择比较，但仍缺少明确的负载目标。
+
+## 4. 后续深化建议
+
+本次未发现需要深化的内容。
+"""
+        path = self.base / "feedback-input.md"
+        path.write_text(value if text is None else text, encoding="utf-8")
         return path
 
     def test_actual_install_creates_project_and_idempotent_reuse(self):
@@ -80,6 +111,7 @@ class PackageLifecycleTests(unittest.TestCase):
         result = self.install()
         self.assertEqual(result["state"], "installed")
         self.assertTrue((self.installation / "skills/wiki-query/README.md").is_file())
+        self.assertTrue((self.installation / "references/feedback-template.md").is_file())
         self.assertEqual(self.call("verify", package=self.installation, default_tool=True)["state"], "valid")
         tracked = {path.relative_to(self.installation): (path.read_bytes(), path.stat().st_mtime_ns)
                    for path in self.installation.rglob("*") if path.is_file()}
@@ -237,22 +269,98 @@ class PackageLifecycleTests(unittest.TestCase):
         first_path = Path(first["feedback"])
         before = first_path.read_bytes()
         second = self.call("feedback", "--input", str(data))
-        self.assertNotEqual(first["query_id"], second["query_id"])
+        self.assertNotEqual(first["feedback"], second["feedback"])
         self.assertEqual(first_path.read_bytes(), before)
         self.assertEqual(len(list(feedback_root.iterdir())), 2)
-        self.assertEqual(json.loads(before)["package_version"], 1)
+        self.assertRegex(first_path.name, r"^\d{4}-\d{2}-\d{2}-双卡部署选择\.md$")
+        self.assertEqual(Path(second["feedback"]).stem, first_path.stem + "-2")
+        self.assertIn("能力包版本：v1\n", before.decode())
+        self.assertIn("帮助指数：2", before.decode())
+        self.assertNotIn("content_sha256", before.decode())
+        self.assertNotIn("query_id", first)
+        self.assertNotIn("content_sha256", first)
         self.assertEqual(self.call("verify")["state"], "valid")
 
     def test_invalid_feedback_or_missing_wiki_does_not_create_logs(self):
         folder = self.base / "source-wiki/query-feedback"
-        for changes in ({"knowledge_locations": ["wiki/INDEX.md"]}, {"capabilities_used": []}, {"task_summary": ""}):
-            data = self.feedback_input(**changes)
-            result = self.call("feedback", "--input", str(data), expected=2)
-            self.assertIn(result["state"], {"invalid_feedback", "invalid_path"})
-            self.assertFalse(folder.exists())
+        original = self.feedback_input().read_text()
+        for old, new in (("使用能力：wiki-query", "使用能力："),
+                         ("使用能力：wiki-query", "使用能力：wiki-query、wiki-query"),
+                         ("使用能力：wiki-query", "使用能力：unknown"),
+                         ("双卡部署选择", "〈具体主题〉"),
+                         ("双卡部署选择", "../../"),
+                         ("## 1. 用户需求与关键讨论", "## 用户需求"),
+                         ("## 2. 实际查询与结果", "## 4. 后续深化建议"),
+                         ("帮助指数：2", "帮助指数：5"),
+                         ("评分者：Agent 评估", "评分者：自动用户评分"),
+                         ("- 评分理由：知识支持了选择比较，但仍缺少明确的负载目标。", "- 评分理由：")):
+            with self.subTest(new=new):
+                data = self.feedback_input(original.replace(old, new))
+                self.assertEqual(self.call("feedback", "--input", str(data), expected=2)["state"], "invalid_feedback")
+                self.assertFalse(folder.exists())
+        legacy = self.base / "legacy.json"
+        legacy.write_text('{"task_summary": "old feedback"}')
+        self.assertEqual(self.call("feedback", "--input", str(legacy), expected=2)["state"], "invalid_feedback")
+        self.assertFalse(folder.exists())
         (self.base / "source-wiki").rmdir()
         self.assertEqual(self.call("feedback", "--input", str(self.feedback_input()), expected=2)["state"], "feedback_unavailable")
         self.assertFalse((self.base / "source-wiki").exists())
+
+    def test_feedback_checks_each_query_and_preserves_honest_unknowns(self):
+        original = self.feedback_input().read_text()
+        second = """### 第二个问题
+
+- 查询问题：是否适合低并发？
+- 查询范围：本次未找到相关说明。
+- 得到的知识或方法：无。
+- 未解决部分：没有匹配的性能依据。
+
+"""
+        value = original.replace("## 3. 对用户的帮助", second + "## 3. 对用户的帮助")
+        for score, rater in (("0", "Agent 评估"), ("1", "Agent 评估"), ("2", "Agent 评估"),
+                             ("3", "用户评分"), ("暂无法判断", "Agent 评估")):
+            with self.subTest(score=score):
+                text = value.replace("帮助指数：2", "帮助指数：" + score).replace("评分者：Agent 评估", "评分者：" + rater)
+                if rater == "用户评分":
+                    text = text.replace("记录中没有可供引用的明确评价。", "用户明确给出 3 分，认为本次概念解释已满足需要。")
+                result = self.call("feedback", "--input", str(self.feedback_input(text)))
+                self.assertIn("帮助指数：" + score, Path(result["feedback"]).read_text())
+        broken = value.replace("- 查询范围：本次未找到相关说明。\n", "")
+        self.assertEqual(self.call("feedback", "--input", str(self.feedback_input(broken)), expected=2)["state"], "invalid_feedback")
+
+    def test_concurrent_feedback_preserves_legacy_and_occupied_names(self):
+        folder = self.base / "source-wiki/query-feedback"
+        folder.mkdir()
+        legacy = folder / "old-feedback.json"
+        legacy.write_text('{"result_summary": "Preserve old data"}')
+        data = self.feedback_input()
+        first = self.module.feedback(self.source, data)
+        outside = self.base / "outside.md"
+        outside.write_text("Preserve this unrelated file")
+        occupied = folder / (Path(first["feedback"]).stem + "-2.md")
+        occupied.symlink_to(outside)
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            results = list(executor.map(lambda _: self.module.feedback(self.source, data), range(4)))
+        self.assertEqual(len({item["feedback"] for item in results}), 4)
+        self.assertTrue(all(Path(item["feedback"]).is_file() for item in results))
+        self.assertEqual(outside.read_text(), "Preserve this unrelated file")
+        self.assertTrue(occupied.is_symlink())
+        self.assertEqual(legacy.read_text(), '{"result_summary": "Preserve old data"}')
+
+    def test_feedback_readback_failure_removes_only_its_new_record(self):
+        folder = self.base / "source-wiki/query-feedback"
+        folder.mkdir()
+        prior = folder / "prior.md"
+        prior.write_text("Keep previous feedback")
+        read_bytes = Path.read_bytes
+        def failed_readback(path):
+            return b"injected mismatch" if path.parent == folder else read_bytes(path)
+        with mock.patch.object(Path, "read_bytes", failed_readback):
+            with self.assertRaises(self.module.PackageError) as caught:
+                self.module.feedback(self.source, self.feedback_input())
+        self.assertEqual(caught.exception.state, "feedback_failed")
+        self.assertEqual(list(folder.iterdir()), [prior])
+        self.assertEqual(prior.read_text(), "Keep previous feedback")
 
     def test_url_symlink_and_path_traversal_are_refused(self):
         self.assertEqual(self.call("install", "--project", "https://example.org/repository", expected=2)["state"], "invalid_path")

@@ -47,19 +47,15 @@ python3 -B "$quantwiki_package/scripts/package.py" prepare --output "$quantwiki_
 
 ### 3. 回传反馈并交付
 
-任务结束时整合内部能力的结果，只提交一份反馈；续接不重复提交，`task_id` 本身不会去重。使用应用已有记录位置保存 JSON，必需字段为：
+任务结束时读取快照内的[反馈模板](references/feedback-template.md)，整合内部能力的材料，在应用已有记录位置保存一份 UTF-8 Markdown。按模板记录用户需求与关键讨论、实际查询与结果、对用户的帮助和后续深化建议；普通查询可简写，不为填满栏目补造需求或建议。
 
-- `task_id`、`task_summary`、`capabilities_used`；
-- `knowledge_locations`：已读知识的绝对路径数组，可空；
-- `result_summary`。
-
-按实际补充限制和建议；实验结论保留代码版本、配置和证据位置，不复制完整业务代码或对话。将 JSON 绝对路径设为 `quantwiki_feedback_input`，执行：
+帮助指数及评价依据按模板填写。实验结论保留相关版本、配置和证据位置，不复制完整业务代码或对话。将 Markdown 绝对路径设为 `quantwiki_feedback_input`，执行：
 
 ```sh
 python3 -B "$quantwiki_snapshot/scripts/package.py" feedback --input "$quantwiki_feedback_input"
 ```
 
-工具新建唯一的反馈记录，不覆盖已有日志。失败时交付反馈文本并说明未回传，不换目录写入。反馈不会自动修改 Wiki 或源 Skill。
+工具检查结构与评分格式，补入日期和包版本，按“日期-主题.md”新增可读记录；同名加数字后缀，不覆盖已有记录。只提交一次，续接复用已回传位置；工具不会按内容去重。失败时交付反馈文本并说明未回传，不换目录写入。反馈不会自动修改 Wiki 或源 Skill。
 
 ### 接入：明确要求时安装
 

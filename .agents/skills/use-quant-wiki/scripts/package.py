@@ -605,27 +605,60 @@ def prepare(root, output, allow_update=False):
     return result
 
 
-def feedback(root, input_path):
-    manifest = valid_for_use(root)
-    value = read_json(input_path, "invalid_feedback")
-    if not isinstance(value, dict):
-        raise PackageError("invalid_feedback", "Feedback must be a JSON object")
-    for field in ("task_id", "task_summary", "result_summary"):
-        if not isinstance(value.get(field), str) or not value[field].strip():
-            raise PackageError("invalid_feedback", f"{field} must be a non-empty string")
-    for field in ("capabilities_used", "knowledge_locations"):
-        if not isinstance(value.get(field), list) or any(not isinstance(item, str) or not item.strip() for item in value[field]):
-            raise PackageError("invalid_feedback", f"{field} must be a string list")
-    used = value["capabilities_used"]
+def feedback_document(input_path, manifest):
+    """Check the fixed Markdown contract; factual quality is reviewed by its author."""
+    if input_path.suffix.lower() != ".md" or input_path.is_symlink():
+        raise PackageError("invalid_feedback", "Use a regular UTF-8 Markdown input following references/feedback-template.md")
+    try:
+        value = input_path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError) as exc:
+        raise PackageError("invalid_feedback", str(exc), path=str(input_path)) from exc
+    if "\x00" in value or re.search(r"〈[^〉\n]*〉", value):
+        raise PackageError("invalid_feedback", "Replace all template placeholders before submitting feedback")
+    parts = re.split(r"(?m)^(## .+)$", value)
+    headings = ["## 1. 用户需求与关键讨论", "## 2. 实际查询与结果",
+                "## 3. 对用户的帮助", "## 4. 后续深化建议"]
+    if parts[1::2] != headings or any(not section.strip() for section in parts[2::2]):
+        raise PackageError("invalid_feedback", "Feedback requires the four non-empty template sections in order")
+    header = [line for line in parts[0].splitlines() if line.strip()]
+    if len(header) != 2 or not header[0].startswith("# ") or not header[0][2:].strip() or not header[1].startswith("使用能力："):
+        raise PackageError("invalid_feedback", "Start with '# <topic>' and '使用能力：<actual capability names>'; date/version are added by the tool")
+    title = header[0][2:].strip()
+    used = [name.strip() for name in re.split(r"[、,，]", header[1].removeprefix("使用能力："))]
     names = {capability["name"] for capability in manifest["capabilities"]}
     if not used or len(used) != len(set(used)) or not set(used) <= names:
-        raise PackageError("invalid_feedback", "capabilities_used must name distinct actual package capabilities")
-    for location in value["knowledge_locations"]:
-        if str(absolute(location, "knowledge_location")) != location:
-            raise PackageError("invalid_feedback", "Knowledge locations must be canonical absolute paths", path=location)
-    for field in ("limitations", "suggestions"):
-        if field in value and (not isinstance(value[field], list) or any(not isinstance(item, str) for item in value[field])):
-            raise PackageError("invalid_feedback", f"{field} must be a string list")
+        raise PackageError("invalid_feedback", "使用能力 must name distinct actual package capabilities")
+
+    def fields(section, labels):
+        found = {}
+        for label in labels:
+            matches = re.findall(rf"(?m)^- {label}：([^\n]*)$", section)
+            if len(matches) != 1 or not matches[0].strip():
+                raise PackageError("invalid_feedback", f"Each template block requires one non-empty '{label}' field")
+            found[label] = matches[0].strip()
+        return found
+
+    fields(parts[2], ("用户明确表达", "关键讨论", "本次据以工作的需求"))
+    queries = [block for block in re.split(r"(?m)^### .+$", parts[4]) if block.strip()]
+    if not queries:
+        raise PackageError("invalid_feedback", "Record at least one actual query or use of a package method")
+    for block in queries:
+        fields(block, ("查询问题", "查询范围", "得到的知识或方法", "未解决部分"))
+    help_fields = fields(parts[6], ("实际贡献", "剩余需要", "用户明确反馈", "帮助指数", "评分者", "评分理由"))
+    if help_fields["帮助指数"] not in {"0", "1", "2", "3", "暂无法判断"} or help_fields["评分者"] not in {"Agent 评估", "用户评分"}:
+        raise PackageError("invalid_feedback", "帮助指数 must be 0–3 or 暂无法判断; 评分者 must be Agent 评估 or 用户评分")
+    date = timestamp()[:10]
+    body = (f"# {title}\n\n日期：{date}\n能力包版本：v{manifest['version']}\n"
+            f"使用能力：{'、'.join(used)}\n\n" + "".join(parts[1:]).strip() + "\n")
+    return title, date, body.encode("utf-8")
+
+
+def feedback(root, input_path):
+    manifest = valid_for_use(root)
+    title, date, body = feedback_document(input_path, manifest)
+    topic = re.sub(r"[^\w\-]+", "-", title, flags=re.UNICODE).strip("-_")[:60].rstrip("-_")
+    if not topic:
+        raise PackageError("invalid_feedback", "Topic must contain readable letters or digits")
     folder = Path(manifest["bindings"]["feedback_root"])
     wiki = Path(manifest["bindings"]["wiki_root"])
     if not wiki.is_dir() or folder.is_symlink() or folder.resolve() != wiki / "query-feedback":
@@ -633,25 +666,27 @@ def feedback(root, input_path):
     if folder.exists() and not folder.is_dir():
         raise PackageError("feedback_unavailable", "Feedback path is not a directory", feedback_root=str(folder))
     folder.mkdir(exist_ok=True)
-    query_id = uuid.uuid4().hex
-    path = folder / f"{dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).strftime('%Y%m%dT%H%M%S')}-{query_id}.json"
-    body = {**value, "query_id": query_id, "created_at": timestamp(), "timezone": "Asia/Taipei",
-            "package": manifest["name"], "package_version": manifest["version"],
-            "content_sha256": manifest["content_sha256"], "wiki_root": str(wiki)}
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    number = 1
+    while True:
+        suffix = "" if number == 1 else f"-{number}"
+        path = folder / f"{date}-{topic}{suffix}.md"
+        try:
+            descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            break
+        except FileExistsError:
+            number += 1
     try:
         with os.fdopen(descriptor, "wb") as handle:
-            handle.write(json_bytes(body))
+            handle.write(body)
             handle.flush()
             os.fsync(handle.fileno())
-        if read_json(path, "feedback_failed") != body:
+        if path.read_bytes() != body:
             raise PackageError("feedback_failed", "Feedback contents could not be verified", feedback=str(path))
     except Exception:
         # Only this command's exclusively-created file may be removed on failure.
         path.unlink(missing_ok=True)
         raise
-    return {"state": "feedback_written", "feedback": str(path), "query_id": query_id,
-            "version": manifest["version"], "content_sha256": manifest["content_sha256"]}
+    return {"state": "feedback_written", "feedback": str(path), "version": manifest["version"]}
 
 
 def main(argv=None):

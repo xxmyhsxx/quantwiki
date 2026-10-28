@@ -2,6 +2,13 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-28 · 统一能力包反馈模板
+
+- 新增[反馈模板](../.agents/skills/use-quant-wiki/references/feedback-template.md)，记录用户需求与关键讨论、实际查询与结果、具体帮助和后续深化建议。用户表达与 Agent 理解分开，保留未澄清和未找到的范围；帮助指数采用 0～3 或“暂无法判断”，注明评分者与依据，不以应用成败代替知识贡献。
+- 同步入口、三项内部能力及设计说明。反馈工具改为接收 UTF-8 Markdown，检查结构、必填项和评分格式，自动补日期与包版本；采用可读主题命名，同名加数字后缀，排他创建保护已有文件。历史 JSON 保留，任务续接不重复提交，旧快照继续使用原有规范。
+- Astra 以无上下文模式审阅设计，再按已确认设计复核实现，未发现阻塞问题。34 项生命周期测试通过，覆盖格式拒绝、多问题、未知评分、同名与并发写入、旧记录及失败清理；临时副本移除排他创建后，防覆盖回归检查按预期失败。26 处包内 Markdown 本地目标检查通过。
+- 本地发布 v10，16 个载荷文件包含新模板；隔离目录实际完成安装、prepare、填写随包模板和 Markdown 回传。构造反馈仅写入临时 Wiki，未写入真实反馈目录，未迁移旧记录或更新外部安装。工具检查不代表反馈内容真实或帮助指数客观有效。
+
 ## 2026-10-28 · 视觉粗细表示与回归压缩五讲 ingest
 
 - 新增 [Bifocal](methods/bifocal.md)、[Varest](methods/varest.md)、[SheafPrune](methods/sheafprune.md)、[FoveaTree](methods/foveatree.md) 与 [TTR-Compressor](methods/ttr-compressor.md)，在 [VLM 对象](fundamentals/model/vision-language-model-tokens-and-quantization.md) §7.4 连接子集、区域汇总与回归表示，区分层平均、候选、时间单元输出上限和局部倍率，未扩展 INDEX。
