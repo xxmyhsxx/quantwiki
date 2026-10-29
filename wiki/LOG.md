@@ -2,6 +2,15 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-30 · 顺序入库第4组：OCR、逐步视觉稀疏与压缩可靠性
+
+- 按本组顺序研读ICML 2026 / PMLR 306正式版[RTPrune](methods/rtprune.md)、[VisionPulse](methods/visionpulse.md)、[剪枝诱发漏洞与SAP](methods/safety-aware-pruning.md)、[CAGE](methods/cage.md)、[CLIP量化可靠性](implementation/vlm-quantization-reliability.md)，新增五个主页面；在[VLM对象第7.8节](fundamentals/model/vision-language-model-tokens-and-quantization.md#7.8%20%E9%80%89%E5%8F%96%E6%97%B6%E7%82%B9%E3%80%81%E8%AF%BB%E5%8F%96%E9%9B%86%E5%90%88%E4%B8%8E%E5%8F%AF%E9%9D%A0%E6%80%A7%E5%88%86%E5%88%AB%E5%88%A4%E6%96%AD)连接一次选择与逐步读取，在[质量评测第7.1节](implementation/model-quality-evaluation.md#7.1%20%E5%87%86%E7%A1%AE%E7%8E%87%E3%80%81%E9%B2%81%E6%A3%92%E6%80%A7%E3%80%81%E6%A0%A1%E5%87%86%E4%B8%8E%E6%8E%A8%E7%90%86%E6%95%88%E7%8E%87%E5%88%86%E5%88%AB%E4%B8%BE%E8%AF%81)区分任务、越狱、扰动、校准、OOD与实际成本，未扩展INDEX。
+- 主代理核读固定论文与必要代码，保留RTPrune矩形OT约束/动态公式/计时范围差异，VisionPulse候选KV和稀疏执行未给，SAP锚及恢复假设/熵不推导安全保证，CAGE脚本第320行SyntaxError与先验/RDA/匹配差异，CLIP占位仓库与缺失CSV/TRT管线。新增五篇及四份代码/说明的记录，共402条；没有把代码存在或作者报告改写为本库运行。
+- 首轮两位无上下文student只读讲解、正文与必要前置，合计覆盖五篇。补清VisionPulse原始预算先计算再clamp到实验区间，并以mass=0.4说明限幅；定向复读后问题已解决。学生未读取论文、raw或作者源码，其反馈不代替事实核验。
+- 第二轮另起两位未参加首轮的student覆盖五篇，补清VisionPulse头最大mass只保护预算信号、不能保证头特有位置入选的三头反例，以及CLIP的加回均值→固定评分器→logits/概率链；两位定向复读均无剩余必要问题。另将RTPrune精确边际下残差范数界、SAP固定Value下输出变化写入正文，保留数值与语义边界。
+- 最后由未参与写作或试读的独立审阅者按wiki-review逐页审核五篇与两处公共解释，主动回查核心公式/算法、代表质量与成本表图、固定源码及必要链接上下文，合并完成表达结构复核；结论为指定范围内无确认错误或关键解释缺口，没有新增整改项。作者实验、全附录/全工作点与所有源码分支未全部重核，也未运行模型或引擎，不把review通过表述为全科学结论验证。
+- 定向检查8个Wiki文件1335处链接/静态锚点通过，无错误或待核；SELF的149处本地目标存在；7知识页元数据及71次来源登记通过，READING共402条。五篇PDF的SHA-256匹配登记，12个所用源码/README匹配固定树Git blob；CPU教学核算覆盖代表比例/时延、熵反例、SAP质量/Value变化、EFD期望归约、头均值选集和ΔRSG恒等式。未运行模型/GPU、未创建对抗样本或验证客户端跳转。全LOG另检出3处HEAD已有的越界Skill链接，本组新增7处链接通过；历史链接不在本组修改范围。
+
 ## 2026-10-30 · 顺序入库第3组：视觉评分、区域预算与输出接口
 
 - 按授权顺序完成[RESTORE](methods/restore-vtr.md)、[UHR-BAT](methods/uhr-bat.md)、[GridS](methods/grid-sampler.md)、[LiteLVLM](methods/litelvlm.md)、[SPLIT-VLM](methods/split-vlm.md)的正式版研读与主页面，并在[VLM对象](fundamentals/model/vision-language-model-tokens-and-quantization.md)补评分对象、空间/特征覆盖、预算和输出接口比较；复用已有raw固定PDF及四份作者源码，未新增原件或扩展INDEX。

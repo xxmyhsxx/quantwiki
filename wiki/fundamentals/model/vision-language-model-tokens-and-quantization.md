@@ -7,6 +7,10 @@ tags:
   - weight-quantization
   - activation-quantization
 sources:
+  - raw/papers/2026-10-29/rtprune
+  - raw/papers/2026-10-29/visionpulse
+  - raw/papers/2026-10-29/pruning-induced-vlm-vulnerabilities
+  - raw/papers/2026-10-29/cage
   - raw/papers/2026-10-21/hierarchical-query-aware
   - raw/papers/2026-10-21/twinprune
   - raw/papers/2026-10-26/lore
@@ -317,7 +321,20 @@ FastVLA 的 U 只度量固定 top 子集内部的均匀度，不保留该子集�
 
 CoVisco的短abstract接口经过训练，所选输入patch仍参与视觉encoder；RDTok则保留全部位置，即使零码率重建为均值也不等于删行。减少payload不能直接换算为LLM attention/KV收益，减少送入LLM的视觉长度也不能直接按比例削减先前视觉计算。
 
+### 7.8 选取时点、读取集合与可靠性分别判断
+
+视觉压缩的“保留”至少要说明何时选择、哪些状态还可读取、指标在测什么。[RTPrune](../../methods/rtprune.md)在视觉投影后为整页OCR一次选高范数主体并合并补充信息，之后decoder读取同一压缩序列；[VisionPulse](../../methods/visionpulse.md)则在每个生成步按当前视觉mass限幅分配预算，再从候选视觉集合重选。后者少读某位置不等于永久释放其KV；要允许后续换回成员，仍需保留或恢复其可读状态。两篇的保留率不能直接比较为相同内存节省或同一质量协议。
+
+被删的背景也可能承担任务之外的作用。[SAP](../../methods/safety-aware-pruning.md)研究背景删除后，语言层attention在恶意前景上的相对集中；[CAGE](../../methods/cage.md)则用视觉编码器的选择代理，使强受扰动特征更容易通过压缩。它们分别测越狱ASR与扰动下问答正确率，不能合成一个“安全分”。前者的熵与后者的CLS attention统计属于不同层、不同归一化域；分布扩散或集中本身都不是通用可靠性保证。
+
+因此在固定输入、位置和预算之外，还要声明攻击知识、扰动/越狱协议、干净能力，以及测量的是本步读取、常驻容量还是完整生成时间。更多位宽、校准与OOD的区别见[质量评测](../../implementation/model-quality-evaluation.md)。
+
 ## 来源身份
+
+- RTPrune，ICML 2026 / PMLR 306，wan26d；`https://proceedings.mlr.press/v306/wan26d.html`。
+- VisionPulse，ICML 2026 / PMLR 306，xu26w；`https://proceedings.mlr.press/v306/xu26w.html`。
+- Understanding and Mitigating Token-Pruning-Induced Vulnerabilities in VLMs，ICML 2026 / PMLR 306，wang26fm；`https://proceedings.mlr.press/v306/wang26fm.html`。
+- On the Adversarial Robustness of Large Vision-Language Models under Visual Token Compression，ICML 2026 / PMLR 306，zhang26dl；`https://proceedings.mlr.press/v306/zhang26dl.html`。
 
 - 本页第7.7节：RESTORE（cho26b）、UHR-BAT（dang26a）、GridS（feng26x）、LiteLVLM（lee26e）、SPLIT-VLM（lee26ap），均为ICML 2026／PMLR 306正式版；`https://proceedings.mlr.press/v306/cho26b.html`、`https://proceedings.mlr.press/v306/dang26a.html`、`https://proceedings.mlr.press/v306/feng26x.html`、`https://proceedings.mlr.press/v306/lee26e.html`、`https://proceedings.mlr.press/v306/lee26ap.html`。具体算法、证据和未核边界见相应方法页。
 

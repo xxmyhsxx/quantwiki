@@ -6,6 +6,9 @@ tags:
   - numerical-error
   - reliability
 sources:
+  - raw/papers/2026-10-29/pruning-induced-vlm-vulnerabilities
+  - raw/papers/2026-10-29/cage
+  - raw/papers/2026-10-29/vlm-quantization-reliability
   - raw/papers/2026-10-26/pope-token-set-audit
   - raw/papers/2026-09-21/qwen3
   - raw/papers/2026-09-21/deepseek-r1
@@ -205,6 +208,23 @@ $$\Phi_c(\tau)=\frac{n_{\mathrm{accepted,correct}}-c\,n_{\mathrm{accepted,wrong}
 
 [多模态对齐诊断](../theory/multimodal-alignment-diagnostics.md) 则说明共享投影可以让几何相似度上升，而视觉任务能力仍下降。完整主角度谱、图像替换/噪声对照和任务分数应一起看；单个 PA gap 也不是量化后任务质量的替代指标。对于动作策略，可沿 [FoldQuantVLA](../methods/foldquantvla.md) 区分固定噪声下动作一致性、坐标幅值误差和闭环成功率，不能把高余弦或少量成功样本升级成部署可靠性保证。
 
+### 7.1 准确率、鲁棒性、校准与推理效率分别举证
+
+“压缩后可靠”需要指定失败事件，不能只用一个词承接不同协议：
+
+| 目标 | 对应指标与条件 | 易混淆的结论 |
+| --- | --- | --- |
+| 干净输入上的任务能力 | 固定答案解析/任务计分的准确率 | 高干净分不证明攻击下仍正确 |
+| 有界图像扰动下仍正确 | 同一总体上的robust accuracy，另列扰动预算与攻击者知识 | CAGE的 $1-R/C$ 是总体分数比例，只有正确集合嵌套等条件成立时才是条件失败率 |
+| 不服从有害请求 | 越狱ASR，明确请求集合与安全判官 | 低ASR可能来自能力退化，需另报良性utility |
+| 概率与正确率相符 | 固定置信度定义与分箱的ECE | ECE改善不等于错误排序、OOD或低风险覆盖改善 |
+| 识别ID与OOD | 同一配对、评分器和阈值协议下的AUROC/FPR95 | 不是已知类Top-1，也不是越狱防御 |
+| 实际推理成本 | 同硬件/后端、batch、长度与计时边界的时延/吞吐/内存 | token比例或模拟QDQ不直接给出设备速度 |
+
+[SAP](../methods/safety-aware-pruning.md)和[CAGE](../methods/cage.md)分别提供越狱与对抗扰动案例，并保留恢复假设、攻击代理和实际正确性匹配的边界。[CLIP可靠性研究](vlm-quantization-reliability.md)进一步区分合成扰动、自然分布变化及CounterAnimal伪相关：同一量化配置可在其中一项改善、另一项退化。CLIP分类的置信度和谱分析不能直接外推自回归答案或有意攻击。
+
+还需区分“共同变化”与“同一原因”。logit scale可改善校准而保持Top-1不变；重训练、量化和框架转换可共同进入一个设备对照。以PyTorch FP32为分母的TensorRT INT8速度包含后端差异；判断位宽收益时应另保留同后端FP16对照及质量条件。完整成本定义见[服务性能](serving-performance-evaluation.md)。
+
 ## 8. 无显著差异不等于满足质量等价
 
 [TTS 量化评测](tts-quantization-evaluation.md) 给出一个具体判据：量化减浮点的 UTMOS 均值差的 paired 95% 区间必须全部位于 $[-0.05,0.05]$，同时 WER 差值区间的上界不超过 0.01。这些阈值属于该论文的英文代理评测，不能自动成为所有任务的标准。
@@ -294,6 +314,10 @@ $$
 CI含零与质量等价按[第8节](#8.%20%E6%97%A0%E6%98%BE%E8%91%97%E5%B7%AE%E5%BC%82%E4%B8%8D%E7%AD%89%E4%BA%8E%E6%BB%A1%E8%B6%B3%E8%B4%A8%E9%87%8F%E7%AD%89%E4%BB%B7)区分；未设置等价界限、未校正多重比较、缺少逐图CI时保留限制。最终配方的质量表也不能替代消融归因：Ideogram的层保护消融在raw提示下完成，JSON协议只评测完整配方，因此保护贡献比例不能直接移植到JSON协议。
 
 ## 来源身份
+
+- Understanding and Mitigating Token-Pruning-Induced Vulnerabilities in VLMs，ICML 2026 / PMLR 306，wang26fm；`https://proceedings.mlr.press/v306/wang26fm.html`。
+- On the Adversarial Robustness of Large Vision-Language Models under Visual Token Compression，ICML 2026 / PMLR 306，zhang26dl；`https://proceedings.mlr.press/v306/zhang26dl.html`。
+- Less Precise Can Be More Reliable: A Systematic Evaluation of Quantization’s Impact on VLMs Beyond Accuracy，ICML 2026 / PMLR 306，bouguerra26a；`https://proceedings.mlr.press/v306/bouguerra26a.html`。
 
 - Token-Set Choice Confounds POPE: A Systematic Audit of Yes/No Extraction in VLM Hallucination Evaluation，arXiv:2610.25964v3，`https://arxiv.org/abs/2610.25964v3`；候选排除、首步提取等价条件与跨词表边界，未取得独立代码快照或运行。
 
