@@ -33,6 +33,11 @@ sources:
   - raw/papers/2026-09-21/mbq
   - raw/papers/2026-09-21/vlmq
   - raw/repositories/2026-09-21/mbq
+  - raw/papers/2026-10-29/protokv
+  - raw/papers/2026-10-29/dscache
+  - raw/papers/2026-10-29/tgv-kv
+  - raw/papers/2026-10-29/eakv
+  - raw/papers/2026-10-29/prim
 updated: 2026-10-30
 ---
 
@@ -268,6 +273,12 @@ FastVLA 的 U 只度量固定 top 子集内部的均匀度，不保留该子集�
 
 [LoRe](../../methods/lore.md)则保留全部视觉位置，由模型生成区域框后，一次性放大对应的 V 缓存。固定当前 Q/K 时，attention 概率不变，被读取内容的向量贡献改变；后续 query 才可能间接变化。它不减少缓存位置，也不恢复视觉编码已丢失的细节。因此“保留什么”“缓存里还有什么”“已有内容怎样参与输出”是不同问题，需要分别验证。
 
+### 7.6 查询依赖与长期状态是另一条边界
+
+视频尚在输入、未来问题未知时，不能用当前问题的attention来决定永久保存什么。[ProtoKV](../../methods/protokv.md)因此维护固定远期统计，查询时生成伪KV；[DSCache](../../methods/dscache.md)则保存近期输入，查询到来时独立重算近期KV。两者的“近期”分别指原KV窗口和语言层输入缓冲，保存对象与重算成本不同。
+
+[TGV-KV](../../methods/tgv-kv.md)用已知文本选择原KV子集，[EAKV](../../methods/eakv.md)按prompt attention熵分容量并合成残集锚点，[PRIM](../../methods/prim.md)用已知指令融合并压缩音视频与语言层token。少量原成员、统计模式、均值锚和频域新网格不能只按输出行数互换；其查询条件、状态生命周期、位置接口与实际成本见[视频压缩比较](../../research/video-compression-query-state-and-cost.md)。上述机制也不等于给所有KV数值降低位宽。
+
 ## 8. 难量化、不可删除与值得保护不能互相替代
 
 [QAPruner](../../methods/qapruner.md) 把模拟 INT4 重构误差及通道范围与语义分数融合，用来选择保留视觉 token。这个代理直接测数值可量化性，不直接测删除该 token 后的任务损失；若 scale 在每 token 内独立计算，删掉别的 token 也不会在特征固定时改变它的 scale。它为量化与剪枝的联合选择提供实证，不能把难量化自动当成不可删除的定理。
@@ -286,6 +297,8 @@ FastVLA 的 U 只度量固定 top 子集内部的均匀度，不保留该子集�
 CoVisco的短abstract接口经过训练，所选输入patch仍参与视觉encoder；RDTok则保留全部位置，即使零码率重建为均值也不等于删行。减少payload不能直接换算为LLM attention/KV收益，减少送入LLM的视觉长度也不能直接按比例削减先前视觉计算。
 
 ## 来源身份
+
+- 本页第7.6节：ProtoKV（`minh26a`）、DSCache（`pang26a`）、TGV-KV（`liu26ar`）、EAKV（`hu26ab`）、PRIM（`li26hv`），均为ICML 2026 / PMLR 306正式版；对应登记为 `https://proceedings.mlr.press/v306/minh26a.html`、`https://proceedings.mlr.press/v306/pang26a.html`、`https://proceedings.mlr.press/v306/liu26ar.html`、`https://proceedings.mlr.press/v306/hu26ab.html`、`https://proceedings.mlr.press/v306/li26hv.html`，具体范围与未核边界见各方法页。
 
 - Hierarchical and Query-Aware Visual Token Pruning for High-Resolution LVLMs，arXiv:2610.24102v1，`https://arxiv.org/abs/2610.24102v1`；三级预算与首层前选择。
 - TwinPrune: Density-Aware Two-Phase Token Pruning for Vision-Language Models，arXiv:2610.17530v2，`https://arxiv.org/abs/2610.17530v2`；阶段分工与首步评分条件，缺失附录另列于方法页。

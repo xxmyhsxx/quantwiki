@@ -70,6 +70,10 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 
 第1组二轮追问补清采样独立性、平滑D-PACE梯度与局部接受的到达概率，避免把结构接口、代理训练与主表排名直接等同；补全局attention相对起伏对排序的影响、平均保留率的二次成本和错误提取器的相对增益偏移。LoRe参考框是否同时替换坐标文本/已生成状态仍缺操作说明，因此只作整体诊断，不据此估计纯区域选集效应。
 
+第2组以ICML 2026 / PMLR 306正式版补[视频压缩的查询、状态与成本](wiki/research/video-compression-query-state-and-cost.md)：[ProtoKV](wiki/methods/protokv.md)把远期实例改成固定统计与伪KV，[DSCache](wiki/methods/dscache.md)隔离近期构造与累积历史，[TGV-KV](wiki/methods/tgv-kv.md)在已知问题后分层保留原KV；[EAKV](wiki/methods/eakv.md)补熵预算/平滑/锚点，[PRIM](wiki/methods/prim.md)补离线音视频融合、频域压缩和语言层选择。已连接信息保留方式、查询时序、位置契约与实际成本，未将逻辑容量直接写成设备加速。
+
+本组仍有影响复建的材料边界：ProtoKV仅占位源码，KV上游构造、K/PQ旋转坐标、残差重定心与时钟未闭合；DSCache外部依赖及全部分支未核；TGV-KV补核所需transformers 4.57.3辅助函数，闭合默认生成位置的逻辑续接，但其保护/预算/异常继续不等于论文硬规则，库内mask手工修改及其他适配器仍未核。EAKV跨块索引、总预算和评分候选域缺实现，附录不证明正文softmax分配全局最优；PRIM融合权重/时间轴、若干选择/预算及位置接口未报告，DCT逆变换尺度按原式与标准小尺寸iDCT分别说明。它们不妨碍理解设计意图和作者所报条件，但限制可执行复建和一般保证；本项目未运行模型或GPU。
+
 新增 [TensorFold 执行](wiki/implementation/tensorfold-inference-execution.md)，已沿 Nemotron-H Metal 路径连接多行验证、affine 4-bit 矩阵核、MTP 真隐藏条件续接、Mamba lag/replay 与单路 GPU 循环。续补与 vLLM 的真实/候选行成本、分页共享/快照恢复，以及单路 GPU driver/通用异步调度对照，核 MRv1 设备进度和延后 CPU 校正。能够解释各机制省去的成本及配合条件；尚未测量真实收益或证明全部形状的数值一致，CUDA、其他模型及完整策略组合未全核。
 
 2026-10-15 的定向复核发现：部分页面已经积累较多实现细节，但对象的整体作用、组件分工和跨主题联系仍不够集中。已补 MLC-LLM 部署主线、nano-vllm 状态职责和模型结构对照，并调整写作与审查要求；这轮覆盖不代表全库页面均已按新要求复核。上述画像只保留当前能力与主要边界，逐项实现条件和历史进展由正文、READING 与 LOG 承接。
@@ -82,7 +86,7 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 
 后续按实际知识缺口推进：
 
-50篇顺序计划的第1组五篇已完成本轮研读与知识整合，后续按已确认计划进入第2组的ICML 2026/PMLR 306正式版，本组结束后停止。若后续回补本组，优先取得TwinPrune省略的算法附录及匹配实现，因为source到destination的合并规则和合并后score/KV对应直接影响方法复建；没有材料时保留缺口，不从示意图补猜。
+50篇顺序计划的前两组已完成研读、两轮学生试读和最终独立复核，知识范围见上方画像与研读目录；本会话在第2组停止，第3组由原会话另行安排。若回补本组，优先取得EAKV与论文实验匹配的实现及配置，因为全局预算与伪码逐块追加、跨块显著性对应，以及2048帧的基线时延/OOM口径直接影响方法复建和成本判断。ProtoKV的旋转/残差更新与PRIM融合/TAA接口也需作者材料，不从概念图补猜；第1组TwinPrune省略附录及匹配实现的原缺口继续保留。
 
 2026-10-28 完成 [Bifocal](wiki/methods/bifocal.md) → [Varest](wiki/methods/varest.md) → [SheafPrune](wiki/methods/sheafprune.md) → [FoveaTree](wiki/methods/foveatree.md) → [TTR-Compressor](wiki/methods/ttr-compressor.md) 五讲。三位新学生只听讲直接提问，全程不读条目；补清粗位置/细选择/剩余池化顺序、文字配额与register生命周期、图支持/候选及分数校正、森林叶cap/不可拆回与输出上限，以及回归主/对偶形式、target卷积和GQA共享选块。五页与公共入口经独立编辑逐页复核，教学算术不作为模型实测。下一项建议沿现有 Varest 公开实现核区域构造→REL训练门控/推理删除→逐层KV与位置接入，理由是论文已明确两条执行路径的register差异，现有源码可继续检验方法到接口的对应；无需先扩展新论文或启动GPU实验。SheafPrune补充实现尚缺、跨骨干接口细节未齐，以及FoveaTree实现未取得的边界保留，不从论文或局部代码推定质量/设备收益。原有量化实现缺口继续保留。
 
