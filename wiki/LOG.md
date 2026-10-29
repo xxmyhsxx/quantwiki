@@ -2,6 +2,15 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-30 · 第1组二轮追问与最终复核
+
+- 新增两位无上下文student，均只读本组五篇正文与必要前置，分别从机制推导和证据可辨识性提出3项、4项深层追问，合计覆盖五篇；不接触论文、raw、作者源码或此前问答。主代理回查对应固定材料，将答复写入正文，两人定向复读后无剩余解释断点。
+- [三级剪枝](methods/hierarchical-query-aware.md)补平均预算的二次成本和全局L2均值/起伏的排序分解；[TwinPrune](methods/twinprune.md)与[POPE审计](implementation/pope-token-set-audit.md)区分读出忠实性、相对增益偏移和后置驱逐覆盖。数学反例保留教学归属，不写成作者观察到的方法排名翻转。
+- [DCore](research/dcore-acceptance-and-execution-cost.md)补真实条件提议/按行独立采样、平滑权重与精确代理梯度的差异、到达概率与条件拒绝下界，区分能力限制、分层诊断和完整配方结果。[LoRe](methods/lore.md)回查后仍未取得oracle替换坐标文本/已生成状态的说明，明确该缺口限制纯区域效应归因，不影响Value代数或独立调制开关对照。
+- 更新7条已有研读范围与SELF，来源记录仍375条；未扩展来源、启动下一组、模型训练或设备实验。
+- 未参与写作的独立审阅者通读五篇和三个公共新增节，核固定来源身份，回查各篇核心公式/主要数字/归因及DCore必要训练、服务代码，并独立检查新增推导和表达；最终review通过，未发现需修复的确认错误或阻塞性解释断点。TwinPrune缺失算法、LoRe参考框操作契约和独立实现、POPE逐题记录及完整设备执行仍按正文保留，不因review通过视为已取得或运行验证。
+- 本轮检查：9个Wiki文件的1269处链接/静态锚点无错误或警告，新增LOG段与SELF的140处目标通过；5个修订知识页元数据/来源目录、375条记录与READING索引内容对应通过。CPU教学核算通过27组梯度有限差分、3组全局/局部排序分解、预算二次矩与条件提议/相对增益/到达率反例，未调用上游程序。差异空白通过，保留此前READING排版与查询反馈；原件未改，沿用上批固定版本校验。
+
 ## 2026-10-30 · 顺序入库第1组：视觉证据、评测与推测成本
 
 - 按用户确认顺序完成[高分辨率三级剪枝](methods/hierarchical-query-aware.md)、[TwinPrune](methods/twinprune.md)、[LoRe](methods/lore.md)、[POPE提取审计](implementation/pope-token-set-audit.md)和[DCore受控比较](research/dcore-acceptance-and-execution-cost.md)五篇，复用raw固定PDF/TeX，新增五个主页面，在VLM对象、质量评测与推测解码三个入口补共同机制，未扩展INDEX。

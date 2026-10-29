@@ -68,6 +68,8 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 
 2026-10-30 新增[高分辨率三级选择](wiki/methods/hierarchical-query-aware.md)、[TwinPrune](wiki/methods/twinprune.md)与[LoRe](wiki/methods/lore.md)，区分集合级预算、prefill压缩、后置KV驱逐和value-only聚焦；[POPE提取审计](wiki/implementation/pope-token-set-audit.md)补候选集合/答案位置与首步评分边界；[DCore受控比较](wiki/research/dcore-acceptance-and-execution-cost.md)连接共享数据、采样前缀与完整成本，定向核训练权重/上下文及以请求时延为分母的token速率实现。TwinPrune缺附录和可执行算法，LoRe/POPE未取得独立固定实现；DCore静态范围不覆盖全部设备核，论文15/24与README18/24分别保留，均未运行模型。
 
+第1组二轮追问补清采样独立性、平滑D-PACE梯度与局部接受的到达概率，避免把结构接口、代理训练与主表排名直接等同；补全局attention相对起伏对排序的影响、平均保留率的二次成本和错误提取器的相对增益偏移。LoRe参考框是否同时替换坐标文本/已生成状态仍缺操作说明，因此只作整体诊断，不据此估计纯区域选集效应。
+
 新增 [TensorFold 执行](wiki/implementation/tensorfold-inference-execution.md)，已沿 Nemotron-H Metal 路径连接多行验证、affine 4-bit 矩阵核、MTP 真隐藏条件续接、Mamba lag/replay 与单路 GPU 循环。续补与 vLLM 的真实/候选行成本、分页共享/快照恢复，以及单路 GPU driver/通用异步调度对照，核 MRv1 设备进度和延后 CPU 校正。能够解释各机制省去的成本及配合条件；尚未测量真实收益或证明全部形状的数值一致，CUDA、其他模型及完整策略组合未全核。
 
 2026-10-15 的定向复核发现：部分页面已经积累较多实现细节，但对象的整体作用、组件分工和跨主题联系仍不够集中。已补 MLC-LLM 部署主线、nano-vllm 状态职责和模型结构对照，并调整写作与审查要求；这轮覆盖不代表全库页面均已按新要求复核。上述画像只保留当前能力与主要边界，逐项实现条件和历史进展由正文、READING 与 LOG 承接。

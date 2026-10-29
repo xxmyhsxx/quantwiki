@@ -9,6 +9,7 @@ tags:
 sources:
   - raw/papers/2026-10-21/twinprune
   - raw/repositories/2026-10-21/twinprune
+  - raw/papers/2026-10-26/pope-token-set-audit
 updated: 2026-10-30
 ---
 
@@ -31,6 +32,8 @@ $$y_1=\arg\max_v[W_oh_T]_v.$$
 作者把所用的首步评分称为 prefill probe，把 TextVQA 全答案 exact match、DocVQA 的 ANLS 编辑距离和 MM-Vet 的完整回答评判称为 full-pipeline probe。后者能观察两阶段共同影响，若要归因还须分别控制 prefill 与 decode 的改动。
 
 在 InternVL-3.5-8B 的表 1，decode 删掉全部视觉 KV 后，TextVQA 预测字符串相对完整模型的变化率约为 45.5%，MMBench/POPE/SQA 对应为 0.54%/0.38%/0.20%。这支持所测协议的阶段差异；后三个非零数未由主文解释，不能改写成实测严格零变化。变化率也不是准确率下降幅度。
+
+还要把“首步读出是否忠实”与“首步是否覆盖干预”分开。Prefill 改动可能只改变非胜出候选的 logits，错误的候选集合便能在实际首 token 不变时制造分数变化；但如果仅在首步 logits 固定之后删 KV，即使提取器有错，它读取的同一份首步 logits 也不会因此改变。修复提取器解决前一问题，完整生成评分才能进一步观察后置驱逐；两个条件不能互相替代。（按 §3.1 的时序和 POPE 审计机制所作的整理者解释。）
 
 ## 2. 所谓密度实际测量邻域差异
 
@@ -99,3 +102,4 @@ Density 在该压缩点领先表中对照，但三个任务都低于完整缓存
 
 - TwinPrune: Density-Aware Two-Phase Token Pruning for Vision-Language Models，arXiv:2610.17530v2，`https://arxiv.org/abs/2610.17530v2`。
 - Kai-Liu001/TwinPrune，commit `3d6e26c885fe2af1b0fce36a231e54cd13444e5b`，`https://github.com/Kai-Liu001/TwinPrune/tree/3d6e26c885fe2af1b0fce36a231e54cd13444e5b`；仅说明、图片与网页。
+- Token-Set Choice Confounds POPE: A Systematic Audit of Yes/No Extraction in VLM Hallucination Evaluation，arXiv:2610.25964v3，`https://arxiv.org/abs/2610.25964v3`；用于区分首步读出失真与后置干预不可见，未核该论文对TwinPrune实际提取器的适用性。
