@@ -7,6 +7,11 @@ tags:
   - weight-quantization
   - activation-quantization
 sources:
+  - raw/papers/2026-10-29/impquant
+  - raw/papers/2026-10-29/grace-vlm
+  - raw/papers/2026-10-29/zooming-without-zooming
+  - raw/papers/2026-10-29/decomposed-opd-vlm
+  - raw/papers/2026-10-29/token-interaction-distillation
   - raw/papers/2026-10-29/rtprune
   - raw/papers/2026-10-29/visionpulse
   - raw/papers/2026-10-29/pruning-induced-vlm-vulnerabilities
@@ -329,7 +334,29 @@ CoVisco的短abstract接口经过训练，所选输入patch仍参与视觉encode
 
 因此在固定输入、位置和预算之外，还要声明攻击知识、扰动/越狱协议、干净能力，以及测量的是本步读取、常驻容量还是完整生成时间。更多位宽、校准与OOD的区别见[质量评测](../../implementation/model-quality-evaluation.md)。
 
+## 10. 保护重要信息，还要说明监督对象与成本发生在哪个阶段
+
+“重要性”既可决定量化误差代价，也可决定蒸馏loss权重、训练数据或梯度方向；它们不共享一个可直接互换的分数。下面五项均依据ICML 2026 / PMLR 306正式版，各方法页保留实际代码版本与未闭合的实现条件。
+
+| 方法 | 保护或迁移什么 | 训练/校准多做什么 | 推理收益应从哪里举证 |
+| --- | --- | --- | --- |
+| [ImpQuant](../../methods/impquant.md) | 关键token的线性输出重构；离群与普通激活的分辨率 | 文字attention、视觉重复/置零探针、加权Gram与权重量化 | 低比特权重/激活与匹配后端；未减少位置数 |
+| [GRACE](../../methods/grace-vlm.md) | 可信度加权的词表目标与视觉位置关系 | 冻结大教师前向、小学生权重/尺度QAT、逐图Gram和loss控制 | 较小学生与实际打包低比特权重；fake quant checkpoint不足以证明速度 |
+| [ZwZ](../../methods/zooming-without-zooming.md) | crop里可辨细节到整图自主检索的迁移 | crop教师问答/共识、带框整图与学生RL | 少掉工具调用和重复视觉编码；回答仍自回归生成 |
+| [VGS](../../methods/decomposed-opd-vlm.md) | 教师看到图后的分布变化，同时保护语言匹配 | 学生rollout上有图/无图四分布与额外loss | 只部署较小学生；该目标本身未给同学生内核加速 |
+| [Align-TI](../../methods/token-interaction-distillation.md) | 指令加权视觉对齐与一步学生偏离后的转移 | attention权重、候选词、分支mask和扩展前向 | 普通小学生的规模；训练分支不带到推理 |
+
+ImpQuant把因子乘在误差前，平方目标系数为p²；GRACE的熵门控与Align-TI的attention则直接乘loss。前者的重构Gram、后两者的输出/视觉对齐、VGS的分布比值不是相同“敏感性”。高attention、高置信、低冗余及高视觉依赖分别是不同代理，都可能受错误模型或校准分布影响，不能直接互作正确性证明。（ImpQuant §3.3；GRACE §3.2–3.5；Align-TI §3.1–3.2；VGS §3–4。）
+
+同样，“蒸馏后更快”要区分学生变小、数值位宽下降，以及推理流程减少工具循环。训练需要教师或更多候选不表示推理也执行这些分支；推理不再调用教师也不表示离线成本为零。比较须分别记录数据制作/校准、学生训练与部署的实际模型、长度、硬件和后端；三项时延不能合成一个没有口径的加速倍数。不同监督与前缀的关系见[后训练与蒸馏](reasoning-post-training-and-distillation.md#4.2%20%E5%A4%9A%E6%A8%A1%E6%80%81%E8%92%B8%E9%A6%8F%E8%A6%81%E5%8C%BA%E5%88%86%E8%A7%82%E5%AF%9F%E3%80%81%E7%9B%AE%E6%A0%87%E5%92%8C%E5%89%8D%E7%BC%80)。
+
 ## 来源身份
+
+- ImpQuant，ICML 2026 / PMLR 306，zhou26c；`https://proceedings.mlr.press/v306/zhou26c.html`。
+- GRACE，ICML 2026 / PMLR 306，chen26am；`https://proceedings.mlr.press/v306/chen26am.html`。
+- Zooming without Zooming，ICML 2026 / PMLR 306，wei26j；`https://proceedings.mlr.press/v306/wei26j.html`。
+- Decomposed On-Policy Distillation for Vision-Language Reasoning，ICML 2026 / PMLR 306，yoon26f；`https://proceedings.mlr.press/v306/yoon26f.html`。
+- Beyond Next-Token Alignment，ICML 2026 / PMLR 306，chen26gr；`https://proceedings.mlr.press/v306/chen26gr.html`。
 
 - RTPrune，ICML 2026 / PMLR 306，wan26d；`https://proceedings.mlr.press/v306/wan26d.html`。
 - VisionPulse，ICML 2026 / PMLR 306，xu26w；`https://proceedings.mlr.press/v306/xu26w.html`。

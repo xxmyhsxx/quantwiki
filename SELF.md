@@ -78,6 +78,10 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 
 本组新增缺口是匹配实现与评测契约：RTPrune平方余弦/保留率与论文动态公式不同，OT原矩形约束及计时同步范围需区分；VisionPulse完整候选KV、稀疏执行与取整未给；SAP安全向量池化、锚更新/状态接回和自适应攻击未闭合，熵分析不提供一般KL/安全保证；CAGE脚本有SyntaxError，损失标准化/幅值、先验端点和答案子串匹配也与论文不同；CLIP仓库只有占位说明，没有全量结果或TRT转换管线。未运行本组模型，作者实验不等于本库复现。
 
+第5组以ICML 2026 / PMLR 306正式版补[ImpQuant](wiki/methods/impquant.md)的token因子/全局RMS、加权Gram与离群通道尺度，以及[GRACE](wiki/methods/grace-vlm.md)的门控DKD、视觉关系CKA和权重/尺度QAT；[ZwZ](wiki/methods/zooming-without-zooming.md)连接crop制标、整图RL与无框测试，[VGS](wiki/methods/decomposed-opd-vlm.md)连接学生轨迹上的四分布与视觉目标，[Align-TI](wiki/methods/token-interaction-distillation.md)区分数据前缀上的一步候选与整条学生rollout。[VLM对象](wiki/fundamentals/model/vision-language-model-tokens-and-quantization.md)和[后训练与蒸馏](wiki/fundamentals/model/reasoning-post-training-and-distillation.md)已连接监督对象、访问前缀、离线成本与推理收益，未把蒸馏、量化和工具循环节省混作同一机制。
+
+本组新增边界是理论条件与匹配实现：ImpQuant残差方差不直接约束token单独扰动，公开模态归一化/默认与浮点QDQ不等于论文原生部署；GRACE的IB解释不等于普通KL或信息容量保证，论文LLaVA/Qwen2与公开Qwen3分开；ZwZ共识/难度门槛、epochs与相对attention入口有差异，筛难不保证各学生有有效奖励组；VGS只有占位仓库，q*梯度、分位数和位置契约尚缺，原表均值/提升列有差异；Align-TI有模型/评测骨架但缺IVA/TPA训练链，概率空间、mask/position与encoder身份仍需匹配材料。五篇作者训练/设备结果均未由本库复现。
+
 新增 [TensorFold 执行](wiki/implementation/tensorfold-inference-execution.md)，已沿 Nemotron-H Metal 路径连接多行验证、affine 4-bit 矩阵核、MTP 真隐藏条件续接、Mamba lag/replay 与单路 GPU 循环。续补与 vLLM 的真实/候选行成本、分页共享/快照恢复，以及单路 GPU driver/通用异步调度对照，核 MRv1 设备进度和延后 CPU 校正。能够解释各机制省去的成本及配合条件；尚未测量真实收益或证明全部形状的数值一致，CUDA、其他模型及完整策略组合未全核。
 
 2026-10-15 的定向复核发现：部分页面已经积累较多实现细节，但对象的整体作用、组件分工和跨主题联系仍不够集中。已补 MLC-LLM 部署主线、nano-vllm 状态职责和模型结构对照，并调整写作与审查要求；这轮覆盖不代表全库页面均已按新要求复核。上述画像只保留当前能力与主要边界，逐项实现条件和历史进展由正文、READING 与 LOG 承接。
@@ -90,7 +94,9 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 
 后续按实际知识缺口推进：
 
-顺序计划前四组已完成研读、两轮学生试读和最终独立复核；第4组补OCR、逐步视觉稀疏及压缩可靠性五篇，知识范围与材料边界见上方画像及研读目录。本组完成后停止，第5组作为本轮最后一组由原会话安排。若回补第4组，优先取得可解析且与论文目标/匹配协议一致的CAGE实现，以及VisionPulse完整候选KV的执行契约；前者直接阻塞复建，后者决定读取稀疏与实际容量/设备成本的对应。若回补第3组，优先取得SPLIT的预算守恒/取整与位置实现，以及RESTORE、LiteLVLM与正式论文匹配的版本或配置，理由是这些差异影响精确复建和方法归属；目前不以教学修正式代替作者算法。若回补第2组，优先取得EAKV与论文实验匹配的实现及配置，因为全局预算与伪码逐块追加、跨块显著性对应，以及2048帧的基线时延/OOM口径直接影响方法复建和成本判断。ProtoKV的旋转/残差更新与PRIM融合/TAA接口也需作者材料，不从概念图补猜；第1组TwinPrune省略附录及匹配实现的原缺口继续保留。
+本轮前五组25篇已完成研读、两轮学生试读与最终独立复核，本轮在第5组停止；第6至10组留待用户另行安排。后续若回补本组，优先取得VGS可执行trainer与Align-TI的IVA/TPA训练实现：前者决定四分布的梯度与状态衔接，后者决定视觉KL概率空间、采样和ribbon位置契约，均不能从占位或评测骨架补猜；ImpQuant原生W4A8后端、GRACE论文匹配配置和ZwZ协议差异继续按方法页保留。
+
+若回补第4组，优先取得可解析且与论文目标/匹配协议一致的CAGE实现，以及VisionPulse完整候选KV的执行契约；前者直接阻塞复建，后者决定读取稀疏与实际容量/设备成本的对应。若回补第3组，优先取得SPLIT的预算守恒/取整与位置实现，以及RESTORE、LiteLVLM与正式论文匹配的版本或配置，理由是这些差异影响精确复建和方法归属；目前不以教学修正式代替作者算法。若回补第2组，优先取得EAKV与论文实验匹配的实现及配置，因为全局预算与伪码逐块追加、跨块显著性对应，以及2048帧的基线时延/OOM口径直接影响方法复建和成本判断。ProtoKV的旋转/残差更新与PRIM融合/TAA接口也需作者材料，不从概念图补猜；第1组TwinPrune省略附录及匹配实现的原缺口继续保留。
 
 2026-10-28 完成 [Bifocal](wiki/methods/bifocal.md) → [Varest](wiki/methods/varest.md) → [SheafPrune](wiki/methods/sheafprune.md) → [FoveaTree](wiki/methods/foveatree.md) → [TTR-Compressor](wiki/methods/ttr-compressor.md) 五讲。三位新学生只听讲直接提问，全程不读条目；补清粗位置/细选择/剩余池化顺序、文字配额与register生命周期、图支持/候选及分数校正、森林叶cap/不可拆回与输出上限，以及回归主/对偶形式、target卷积和GQA共享选块。五页与公共入口经独立编辑逐页复核，教学算术不作为模型实测。下一项建议沿现有 Varest 公开实现核区域构造→REL训练门控/推理删除→逐层KV与位置接入，理由是论文已明确两条执行路径的register差异，现有源码可继续检验方法到接口的对应；无需先扩展新论文或启动GPU实验。SheafPrune补充实现尚缺、跨骨干接口细节未齐，以及FoveaTree实现未取得的边界保留，不从论文或局部代码推定质量/设备收益。原有量化实现缺口继续保留。
 

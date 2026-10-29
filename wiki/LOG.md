@@ -2,6 +2,17 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-30 · 顺序入库第5组：重要性量化与多模态蒸馏
+
+- 按计划顺序研读ICML 2026 / PMLR 306正式版[ImpQuant](methods/impquant.md)、[GRACE](methods/grace-vlm.md)、[ZwZ](methods/zooming-without-zooming.md)、[VGS](methods/decomposed-opd-vlm.md)、[Align-TI](methods/token-interaction-distillation.md)，新增五个方法主页面；在[VLM对象第10节](fundamentals/model/vision-language-model-tokens-and-quantization.md#10.%20%E4%BF%9D%E6%8A%A4%E9%87%8D%E8%A6%81%E4%BF%A1%E6%81%AF%EF%BC%8C%E8%BF%98%E8%A6%81%E8%AF%B4%E6%98%8E%E7%9B%91%E7%9D%A3%E5%AF%B9%E8%B1%A1%E4%B8%8E%E6%88%90%E6%9C%AC%E5%8F%91%E7%94%9F%E5%9C%A8%E5%93%AA%E4%B8%AA%E9%98%B6%E6%AE%B5)与[后训练第4.2节](fundamentals/model/reasoning-post-training-and-distillation.md#4.2%20%E5%A4%9A%E6%A8%A1%E6%80%81%E8%92%B8%E9%A6%8F%E8%A6%81%E5%8C%BA%E5%88%86%E8%A7%82%E5%AF%9F%E3%80%81%E7%9B%AE%E6%A0%87%E5%92%8C%E5%89%8D%E7%BC%80)连接量化对象、师生观察、目标/前缀、离线成本与推理收益，未扩展INDEX。
+- 主代理研读固定论文与必要代码，保留ImpQuant全局RMS/默认参数和浮点QDQ的边界，GRACE理论条件、硬件/模型版本及打包/执行路径，ZwZ阈值/epochs/attention协议差异，VGS占位仓库/梯度契约与原表不一致，以及Align-TI的IVA概率空间/TPA训练链缺失和encoder身份差异。新增五篇论文与五份代码/说明记录，READING共412条；没有把作者报告或静态代码改写成本库运行。
+- 首轮两名无上下文student合计覆盖五篇，只读讲解、Wiki正文和必要前置。按反馈补清ImpQuant同维度掩码/子向量回填，以及ZwZ从组内0/1奖励经优势、学生log概率和clip到更新的连接；原提问者定向复读后确认断点闭合，另一学生未发现必要问题。
+- 第二轮另起两名未参加首轮的student覆盖五篇，追问促成ImpQuant整校准集RMS与相对权重的解释、VGS跨模型目标的设计身份；另补GRACE非目标尾部的ε教学例及ZwZ筛难/全同分组的边界。必要答复先写正文，两位定向复读均确认无剩余必补理解问题。TPA候选宽度与偏离深度作为研究延伸保留，未展开额外实验；学生均未读论文、raw或作者源码，其反馈不代替事实审核。
+- 最后由未参与写作或试读的独立审阅者按wiki-review读五篇与两处公共解释，定向回查核心公式/推导、代表质量与成本表图、来源版本及必要固定代码，合并完成表达结构复核；18处新增知识链接已逐条读源语境与目标。未发现阻断交付的确认错误、证据不足或主流程断点；按终审建议精确化GRACE的CUDA条件、1024行分派和回退，改后独立定向复核通过。审阅未覆盖全部附录工作点、数据样本、外部依赖或完整部署链，不代表全部科学结论已验证。
+- 定向检查8个Wiki文件1339处链接/静态锚点通过，无错误或待核；本条LOG的7处新增链接、SELF的158处目标通过。7个知识页的元数据/61次本地来源登记、表格与差异检查通过，READING计数412与实际记录相符。五篇PDF的SHA-256匹配登记，24个所用源码/说明文件匹配固定树Git blob；CPU教学核算覆盖加权Gram、DKD分组/尾部、门控协方差、局部q*与非可加KL、RMS和代表比值。未运行模型/GPU、调用制标API、合成数据或验证客户端跳转。LOG存量的3处越界Skill链接不在本组修改范围，与HEAD相比没有新增。
+
+本组为本轮前五组25篇的最后一组，本轮在此停止；第6至10组留待用户以后安排。SELF已按本组实质增量与材料缺口更新，后续优先建议取得VGS trainer和Align-TI训练实现，理由是它们直接决定梯度与视觉/候选对齐能否精确复建。
+
 ## 2026-10-30 · 顺序入库第4组：OCR、逐步视觉稀疏与压缩可靠性
 
 - 按本组顺序研读ICML 2026 / PMLR 306正式版[RTPrune](methods/rtprune.md)、[VisionPulse](methods/visionpulse.md)、[剪枝诱发漏洞与SAP](methods/safety-aware-pruning.md)、[CAGE](methods/cage.md)、[CLIP量化可靠性](implementation/vlm-quantization-reliability.md)，新增五个主页面；在[VLM对象第7.8节](fundamentals/model/vision-language-model-tokens-and-quantization.md#7.8%20%E9%80%89%E5%8F%96%E6%97%B6%E7%82%B9%E3%80%81%E8%AF%BB%E5%8F%96%E9%9B%86%E5%90%88%E4%B8%8E%E5%8F%AF%E9%9D%A0%E6%80%A7%E5%88%86%E5%88%AB%E5%88%A4%E6%96%AD)连接一次选择与逐步读取，在[质量评测第7.1节](implementation/model-quality-evaluation.md#7.1%20%E5%87%86%E7%A1%AE%E7%8E%87%E3%80%81%E9%B2%81%E6%A3%92%E6%80%A7%E3%80%81%E6%A0%A1%E5%87%86%E4%B8%8E%E6%8E%A8%E7%90%86%E6%95%88%E7%8E%87%E5%88%86%E5%88%AB%E4%B8%BE%E8%AF%81)区分任务、越狱、扰动、校准、OOD与实际成本，未扩展INDEX。

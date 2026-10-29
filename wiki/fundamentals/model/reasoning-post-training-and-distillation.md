@@ -7,9 +7,13 @@ tags:
   - distillation
   - reinforcement-learning
 sources:
+  - raw/papers/2026-10-29/grace-vlm
+  - raw/papers/2026-10-29/zooming-without-zooming
+  - raw/papers/2026-10-29/decomposed-opd-vlm
+  - raw/papers/2026-10-29/token-interaction-distillation
   - raw/papers/2026-09-21/qwen3
   - raw/papers/2026-09-21/deepseek-r1
-updated: 2026-10-24
+updated: 2026-10-30
 ---
 
 # 推理模型后训练：GRPO、模式控制与蒸馏
@@ -113,6 +117,14 @@ General RL覆盖20多任务，使用规则、带reference答案的Qwen2.5-72B-In
 
 表21仅比较**同一off-policy 8B checkpoint的接续训练**，queries限math/code：on-policy蒸馏用1800 GPUh、直接RL用17920 GPUh，AIME'24 pass@1为74.4/67.6，括号pass@64为93.3/90.0。约1/10对应这个接续阶段，不是全系列总训练或部署成本；初始off-policy、完整teacher成本和硬件效率未拆齐。方法增量与实际数值位宽仍分别验证。（§4.7、表21。）
 
+### 4.2 多模态蒸馏要区分观察、目标和前缀
+
+教师看什么、学生匹配什么、在哪里匹配，是三项独立选择。[ZwZ](../../methods/zooming-without-zooming.md)的教师看crop制作问答标签，学生在带框整图上用奖励训练，测试改为无框整图；教师与学生观察不同，不在线匹配整份logits。[GRACE](../../methods/grace-vlm.md)则让师生看相同输入和监督前缀，以门控DKD匹配输出并用CKA匹配同图视觉关系，同时训练学生的量化权重和尺度。前者的额外成本集中在数据制作与RL，后者每步还需冻结教师前向；蒸馏名称不能抹去这项差别。（ZwZ §3.1、附录B/C；GRACE §3–4。）
+
+[VGS](../../methods/decomposed-opd-vlm.md)与[Align-TI的TPA](../../methods/token-interaction-distillation.md)都使用学生预测，但访问的前缀不同。VGS先采整条多模态学生回复，再在这些前缀上求有图/无图分布，以reverse KL增强教师视觉增益的匹配。TPA保留数据前缀，只抽一个学生候选词插在后面，然后以forward KL匹配下一词分布；并行候选互相隔离，不继续组合成完整学生rollout。是否on-policy、KL方向、偏离深度分别决定训练行为，不能把两项结论归为“学生生成一定比数据前缀好”。（VGS §2–4；Align-TI §3.2、附录B.6。）
+
+这些方法训练后都可以只部署学生，但只有GRACE额外规定主语言权重的低比特表示；ZwZ节省的是工具循环，VGS/Align-TI的学生规模与普通解码成本还需单独测量。教师可靠性、分布支持、词表/视觉位置对应，以及由训练条件向测试条件迁移的证据，均应跟随相应目标保留。完整对象和成本对照见[VLM监督与成本](vision-language-model-tokens-and-quantization.md#10.%20%E4%BF%9D%E6%8A%A4%E9%87%8D%E8%A6%81%E4%BF%A1%E6%81%AF%EF%BC%8C%E8%BF%98%E8%A6%81%E8%AF%B4%E6%98%8E%E7%9B%91%E7%9D%A3%E5%AF%B9%E8%B1%A1%E4%B8%8E%E6%88%90%E6%9C%AC%E5%8F%91%E7%94%9F%E5%9C%A8%E5%93%AA%E4%B8%AA%E9%98%B6%E6%AE%B5)。
+
 ## 5. 输出预算与抽样协议限定质量结论
 
 Zero在8.2K步把训练每响应上限32,768提升到65,536，正文明确将成绩与长度跳升联系该改变。另段将长度增长概括为“solely intrinsic adaptation”不能排除这项外部干预；平均长度图来自训练集，不是测试平均成本。公开输出中的反思词频和风格是行为观测，不能单独证明内部认知机制或突然涌现。（Zero配置、训练两图、Self-evolution段。）
@@ -126,6 +138,11 @@ Qwen3的thinking budget限制**思考段输出tokens**：到阈值后停止该�
 图2只测235B-A22B在AIME'24/25、LCB与GPQA四任务的1/2/4/8/16/32K思考预算，展示所测pass@1收益，不证明每题、每任务或无限加长都单调提升。超过32K继续改善是future-work预期；本文AIME另有38,912的**总输出**上限，两种预算不能混用。RULER中更多思考的退化与具体解码条件见[Qwen3质量协议](../../implementation/model-quality-evaluation.md#3.6%20Qwen3%E7%9A%84%E6%A8%A1%E5%BC%8F%E3%80%81%E6%80%BB%E8%BE%93%E5%87%BA%E4%B8%8E%E4%BB%BB%E5%8A%A1%E9%A2%84%E7%AE%97)。（§4.6–4.7、图2、附录A.1.1。）
 
 ## 来源身份与未核范围
+
+- GRACE，ICML 2026 / PMLR 306，chen26am；`https://proceedings.mlr.press/v306/chen26am.html`；本页仅使用监督对象、量化范围与训练成本关系，详细证据在方法页。
+- Zooming without Zooming，ICML 2026 / PMLR 306，wei26j；`https://proceedings.mlr.press/v306/wei26j.html`；使用crop制标、整图RL与测试观察关系。
+- Decomposed On-Policy Distillation for Vision-Language Reasoning，ICML 2026 / PMLR 306，yoon26f；`https://proceedings.mlr.press/v306/yoon26f.html`；使用学生轨迹、四分布及KL方向，缺失trainer边界不变。
+- Beyond Next-Token Alignment，ICML 2026 / PMLR 306，chen26gr；`https://proceedings.mlr.press/v306/chen26gr.html`；使用TPA局部候选、前缀和并行关系，未据此认定训练实现已取得。
 
 - Qwen3 Technical Report（`https://arxiv.org/abs/2505.09388v1`），`arXiv:2505.09388v1`；§3–4的必要训练/模式/蒸馏与评测、图1–2/表9/21–23，35页PDF关键原件回查；未逐表审全部模型/语言结果、匹配trainer/KL与发布模板或运行，未编入experiments残稿排除。
 
