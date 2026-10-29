@@ -26,7 +26,7 @@
       "purpose": "在应用环境实现或优化算子，完成编译、正确性与性能验证。"
     }
   ],
-  "content_sha256": "804399f7f95ece760744c8cddfc93ecbcc3c5f661aaf10fa39ef2807591ada92",
+  "content_sha256": "6e74fdba6b0d32a5f52cc82b613c00a852651f7a4034836384bc31d3dc0e2705",
   "files": {
     "README.md": "c82cc8afa4a66273e1696a18538f02742f9a84b303642a708a622741dd5e41db",
     "SKILL.md": "b634ba7e2be1e8f23f8ff7b9705fea24177fb86524bb627cf03075b4ff1d0e19",
@@ -36,8 +36,10 @@
     "scripts/test_package.py": "cd0dabbd5952a289d98dbd484824688ba748ca5e274fe2a63ecd04d15fbe8096",
     "skills/wiki-kernel-writing/README.md": "c04328b899fb81764e1f372e0c4853f50a73223f97116f0b18e5247d729dd649",
     "skills/wiki-kernel-writing/SKILL.md": "631f3d1fc362d689d2f13509ad23425267aec3d68f62682a2073f9a97e5f4a01",
-    "skills/wiki-performance-analysis/README.md": "9583dff74a6bb3a519c54fcdcc8b884e588f3b40b834c16919749de556981974",
-    "skills/wiki-performance-analysis/SKILL.md": "c8da95a58590fab63cc0357f3e532b024397c720f8fe31e8e94a767a4b029f17",
+    "skills/wiki-performance-analysis/README.md": "7206b4e9cf006bd1843c7db92e54d4afe426cde6ef47719012b8ff18284ac200",
+    "skills/wiki-performance-analysis/SKILL.md": "11926328841c88be01aaa0a324a52d48081e0531f75ef2d800742534045868f0",
+    "skills/wiki-performance-analysis/references/kernel-report.md": "0e6490eed7e45298cf02c2bdd63c5d21449551db561f5acc297148bf843e3288",
+    "skills/wiki-performance-analysis/references/system-timeline.md": "ea9d9ec3a4f7a914335b2e2c2dfbb5e0bab7fb9bd4066eac74a8a1e1db3babfe",
     "skills/wiki-query/README.md": "68e3e9e7d125263aeb7792b9809026bc6e8616a46b0f51a240cd509d20fb146f",
     "skills/wiki-query/SKILL.md": "cbdddad9e8a0c5a064ee55074e527a8cb51837062e45a150b0f3689012ad866a",
     "skills/wiki-query/references/deployment.md": "83912fddefef325c3052631ac3bfadce6896f6ec63e829752dd86f50ff635ca8",
@@ -50,5 +52,5 @@
   },
   "name": "use-quant-wiki",
   "schema_version": 1,
-  "version": 13
+  "version": 14
 }

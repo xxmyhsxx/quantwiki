@@ -33,17 +33,21 @@ description: "分析 LLM 推理为什么慢，制定性能测试，检查已有�
 
 核对版本、配置、输入、正确性、计时起止和实际输出量。冷启动与预热后的运行分开，失败请求也要记录。结果不可比时说明原因；已有测量有效就继续使用。
 
+已有 profiler 报告时，先确认它包含目标进程、设备、推理阶段和实际调用。报告只有初始化、采错 kernel 或缺少必要事件时，说明缺口，只补所需数据；不因报告格式不熟悉就重新采集。profiler 下的整段运行时间不能代替正常运行的基线。
+
 需要补测时，优先复用项目的测试入口，先在不开 profiler 的情况下测一个代表负载。为了区分输入与输出长度的影响，再补相应测试。为了找服务容量，逐档增加到达率或并发，观察吞吐、尾延迟和排队，同时检查压测客户端是否跟得上。
 
 预热、同步、缓存和重复测量按[测量协议](/Users/xiao/Documents/Projects/quantwiki/wiki/implementation/kernel-correctness-and-benchmarking.md)处理。记录配置、命令和原始样本。使用 Wiki 的示例脚本前，确认依赖和已验证范围；示例存在不代表它已在当前环境跑通。
 
 ### 3. 沿执行过程找出哪里在等
 
-选一段能说明问题的时间线，把请求排队、调度、CPU 提交、GPU 计算、数据搬运、通信和输出连起来看；同时记录实际 batch、token 数和上下文长度。
+整体慢在哪里还不清楚时，选一组能说明问题的推理轮次，把请求排队、调度、CPU 提交、GPU 计算、数据搬运、通信和输出连起来看。按实际工作区分 prefill、decode 和混合轮次，记录 batch、token 数和上下文长度。比较同类轮次，保留慢轮次与常见轮次的差别。
 
-NVIDIA 环境可先用 Nsight Systems；需要找到框架算子和调用代码时结合 PyTorch Profiler。其他环境使用相应工具。具体读法见 [GPU 性能分析](/Users/xiao/Documents/Projects/quantwiki/wiki/implementation/gpu-kernel-performance-analysis.md)。
+NVIDIA 环境可先用 Nsight Systems；需要找到框架算子和调用代码时结合 PyTorch Profiler。拿到报告后按[系统时间线分析](references/system-timeline.md)选择片段、计算重叠并追踪依赖。其他环境使用相应工具；工具采集和指标解释见 [GPU 性能分析](/Users/xiao/Documents/Projects/quantwiki/wiki/implementation/gpu-kernel-performance-analysis.md)。
 
-重点找出哪个操作挡住了后续工作。GPU 空闲时先看是否有任务；通信耗时长时，比较各 rank 到达同步点的时刻。不要把重叠 kernel、父子事件或不同测试的中位数直接相加。
+发现没有 kernel 执行的空档，先查是否有待执行任务，再查 CPU 提交、搬运、stream 依赖和其他 rank。CPU 准备与空档同时发生，还不能证明空档由它造成。通信耗时长时，比较各 rank 到达同步点的时刻。不要把重叠 kernel、父子事件或不同测试的中位数直接相加。
+
+已有证据把问题缩小到某个 kernel 时，直接进入下一步，不重复采集整条时间线。
 
 ### 4. 做一个能区分原因的对照
 
@@ -58,7 +62,7 @@ NVIDIA 环境可先用 Nsight Systems；需要找到框架算子和调用代码�
 
 每次优先改一个因素。必须一起改时，说明结果还不能区分哪些原因。阶段干扰和 KV 抢占查[调度](/Users/xiao/Documents/Projects/quantwiki/wiki/implementation/serving-memory-and-batching.md)，多卡问题查[张量并行](/Users/xiao/Documents/Projects/quantwiki/wiki/implementation/tensor-parallel-quantization.md)或[专家并行](/Users/xiao/Documents/Projects/quantwiki/wiki/implementation/moe-expert-parallel-execution.md)。需要核对原始资料时使用 [wiki-research](../wiki-research/SKILL.md)。
 
-问题指向 kernel 内部时，再用 Nsight Compute 或相应工具查看与假设有关的流量、指令、并行度和等待。低带宽利用率不能直接说明算力受限，occupancy 也不是执行效率。量化算子要计入编码、解包、转换和归约，加载阶段的工作另计。
+问题指向 kernel 内部时，按 [NCU 报告分析](references/kernel-report.md)核对实际输入、执行分支和 launch，再读取与假设有关的指标。报告中没有所需指标时才补采集；需要源码定位时才补行号信息。低带宽利用率不能直接说明算力受限，occupancy 也不是执行效率。量化算子要计入编码、解包、转换和归约，加载阶段的工作另计。
 
 对照结果与预期一致时，说明它支持了哪部分解释；不一致时先检查测量、输入和实际执行路径，再修改判断。下一项测试应能排除原因或帮助选择方案，否则停止继续采集。预算用完或环境受阻时，保留已有结果并说明还不能确定什么。
 
@@ -72,7 +76,9 @@ NVIDIA 环境可先用 Nsight Systems；需要找到框架算子和调用代码�
 
 ## 输出
 
-先说明目前找到什么、依据是什么、下一步建议做什么。需要复现时，附配置、原始样本和 profiler 报告的位置。对做过的对照，说明改了什么、实际发生了什么，以及它怎样改变了判断；沿用已有记录，不为每一步另建报告。
+先说明目前找到什么、依据是什么、下一步建议做什么。时间线结论注明选取的轮次、进程和设备；kernel 结论注明输入与目标 launch，关键指标保留名称、数值和单位，并附原始报告位置。缺少标记、指标或调用关联时，说明因此还不能判断什么。
+
+对做过的对照，说明改了什么、实际发生了什么，以及它怎样改变了判断，附复现所需的配置和原始计时样本。工具估计的潜在收益与实际测出的收益分开；沿用应用已有记录，不为每一步另建报告。
 
 把用户需求、实际使用的 Wiki 内容、帮助和待补问题交给统一入口，按[反馈模板](../../references/feedback-template.md)回传一次。
 
