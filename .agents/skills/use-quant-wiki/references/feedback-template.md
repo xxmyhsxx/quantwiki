@@ -7,7 +7,7 @@
 ```markdown
 # 〈具体主题〉
 
-使用能力：〈wiki-query、wiki-research、wiki-kernel-writing 中实际使用的能力〉
+使用能力：〈wiki-query、wiki-research、wiki-performance-analysis、wiki-kernel-writing 中实际使用的能力〉
 
 ## 1. 用户需求与关键讨论
 

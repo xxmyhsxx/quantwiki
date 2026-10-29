@@ -2,6 +2,13 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-29 · 新增推理性能分析能力
+
+- 新增 [wiki-performance-analysis](../.agents/skills/use-quant-wiki/skills/wiki-performance-analysis/SKILL.md) 及设计说明，覆盖目标与负载、可信基线、关键路径、干预归因和原负载复验。复用现有服务评测、测量协议、GPU 分析、调度和并行页面，不复制计时实现或新建 benchmark 框架。
+- 接入 use-quant-wiki 入口、反馈模板和能力清单，补 research 与 kernel-writing 的交接，同步项目中英文介绍及 AGENTS 路由。方案咨询不自动运行实验，诊断不自动授权实现；已有授权和有效记录继续复用。
+- 本地发布 v12，四项能力、19 个载荷文件。临时副本完成发布、完整安装、prepare 及新能力名的 Markdown 反馈回传；构造反馈仅写临时 Wiki。86 处包内 Markdown 目标、入口与新 Skill 元数据/标准章节、差异空白检查通过；原 quick_validate 因系统 Python 缺少 PyYAML 未运行成功，改用标准库核对本次简单 frontmatter。发布与安装工具代码未改，未重复全套生命周期测试。
+- 主代理按仅方案、局部提速而整体不变、多卡等待、环境受阻四类构造场景走查规范，确认执行边界、竞争解释、测量可比性与停止条件；这是文档推演，不是独立 Agent 执行或 GPU 验证。未更新外部能力包安装，未运行模型实验。
+
 ## 2026-10-29 · Strata 0.2.7.1 讲解式 ingest
 
 - 新增 [统一内存与路由取舍](implementation/strata-unified-memory-and-routing.md)，固定源码 `v0.2.7.1` / `46c152a1310f77cd2f0ce2c7cd213962df14fe83`；Release 仍挂 `v0.2.7` 的追加说明单独记获取快照。历史四页保留 0.2.4 依据并接到新页，部署入口、READING 与 SELF 同步更新，新增一条研读记录，总数 367。

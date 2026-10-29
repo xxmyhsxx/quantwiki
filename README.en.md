@@ -38,6 +38,6 @@ See the [review checklist](REVIEW.md) for the scope and progress of content revi
 
 ## Use the Wiki from another project
 
-The [use-quant-wiki](.agents/skills/use-quant-wiki/SKILL.md) skill package provides knowledge queries, research support, and GPU kernel development workflows. Application projects read the original Wiki, keep their code, environments, and run records in their own directories, and send usage feedback to the Wiki.
+The [use-quant-wiki](.agents/skills/use-quant-wiki/SKILL.md) skill package provides knowledge queries, research support, inference performance analysis, and GPU kernel development workflows. Application projects read the original Wiki, keep their code, environments, and run records in their own directories, and send usage feedback to the Wiki.
 
 To integrate the package, specify the destination directory and install the complete package. The workflow prepares a package version, uses the required capability, and returns feedback. See the [package guide](.agents/skills/use-quant-wiki/README.md) for installation and maintenance, and [package.json](.agents/skills/use-quant-wiki/package.json) for the current version and file manifest.

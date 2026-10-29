@@ -24,6 +24,8 @@ Wiki 固定为 `/Users/xiao/Documents/Projects/quantwiki`；涉及实现或实�
 
 查询交给包内 wiki-query，算子开发交给 wiki-kernel-writing。研究负责确定要验证什么，并在算子迭代前准备知识；循环中不追加外部 Wiki 查询，用户指定专家时按入口暂停咨询。
 
+系统性推理性能诊断交给 [wiki-performance-analysis](../wiki-performance-analysis/SKILL.md)，复用已有问题、配置与证据。研究保留开放问题求解和来源核验，不另复制性能诊断流程。
+
 ## 6. 输出设计
 
 答案说明依据、条件、实际验证和剩余未知；需要复现时提供代码、配置和结果位置。猜想保留为开放问题，材料或环境受限时说明已有进展和恢复条件。

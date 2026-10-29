@@ -1,6 +1,6 @@
 ---
 name: use-quant-wiki
-description: "使用量化 Wiki 回答问题、研究方案或开发 GPU 算子；用户指定 Wiki 专家时，支持任务内委派或独立聊天咨询。用户明确要求向项目接入、安装或外派时，安装完整能力包并核验。"
+description: "使用量化 Wiki 回答问题、研究方案、分析推理性能或开发 GPU 算子；用户指定 Wiki 专家时，支持任务内委派或独立聊天咨询。用户明确要求向项目接入、安装或外派时，安装完整能力包并核验。"
 ---
 
 # 使用量化 Wiki
@@ -39,9 +39,12 @@ python3 -B "$quantwiki_package/scripts/package.py" prepare --output "$quantwiki_
 | --- | --- |
 | 定位、解释、比较或分析已有知识 | [wiki-query](skills/wiki-query/SKILL.md) |
 | 查证、推导、研究或验证方案 | [wiki-research](skills/wiki-research/SKILL.md) |
+| 制定推理性能测试、分析测量或定位系统与算子瓶颈 | [wiki-performance-analysis](skills/wiki-performance-analysis/SKILL.md) |
 | 实现或优化 CUDA/Triton 算子 | [wiki-kernel-writing](skills/wiki-kernel-writing/SKILL.md) |
 
 知识读取交给 query，不预读整份 INDEX、SELF、READING 或 LOG。查询不读 raw；研究核验来源时明确范围和版本。
+
+指标概念查询使用 query；系统性性能诊断使用 performance-analysis，复用已有基线和原始记录。确定需要算子实现且已有授权后，携带假设与验收条件转入 kernel-writing；仅询问测试方案不自动运行实验。
 
 公共知识和共享方法的修订交维护端，不调用未下发的维护 Skill。算子知识在迭代前准备，执行中不追加外部 Wiki 查询；用户指定专家咨询时按下节暂停处理。
 
@@ -88,7 +91,7 @@ python3 -B "$quantwiki_package/scripts/package.py" install --project "$quantwiki
 python3 -B "$quantwiki_package/scripts/package.py" publish --version "$quantwiki_version"
 ```
 
-首次发布使用 `--metadata` 提供含 `schema_version: 1`、名称、绑定和能力的 JSON；后续沿用清单。保留三项能力与实际绑定，包内文件变化才升级包。使用端不能发布未知草稿。按 Wiki 约定记录结果；发布不自动安装或推送 Git。
+首次发布或调整能力清单时使用 `--metadata` 提供含 `schema_version: 1`、名称、绑定和能力的 JSON；其余发布沿用清单。保留全部已确认能力与实际绑定，包内文件变化才升级包。使用端不能发布未知草稿。按 Wiki 约定记录结果；发布不自动安装或推送 Git。
 
 ## 输出
 

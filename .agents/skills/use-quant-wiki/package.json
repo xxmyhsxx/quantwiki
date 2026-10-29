@@ -16,21 +16,28 @@
       "purpose": "研究应用中的实际问题，形成方案并按任务要求验证。"
     },
     {
+      "name": "wiki-performance-analysis",
+      "path": "skills/wiki-performance-analysis/SKILL.md",
+      "purpose": "建立推理性能基线，定位系统与算子瓶颈并验证原因和收益"
+    },
+    {
       "name": "wiki-kernel-writing",
       "path": "skills/wiki-kernel-writing/SKILL.md",
       "purpose": "在应用环境实现或优化算子，完成编译、正确性与性能验证。"
     }
   ],
-  "content_sha256": "9a33037b4ffb56a95c0944364fcc3ec7747afc5ad172323d872473b83c39087e",
+  "content_sha256": "828773ad5aac51ff3409a22ca952f5f50f531b65eee9040f6448c4b29fcf0510",
   "files": {
-    "README.md": "e966b10695a2a99615a6160774ef10f82e1832b77a70ffcedb1eefde90696b82",
-    "SKILL.md": "61c538848f30cecd44fa6845eec45b9720aedf4cee014582d182b754cd6a76cb",
+    "README.md": "c82cc8afa4a66273e1696a18538f02742f9a84b303642a708a622741dd5e41db",
+    "SKILL.md": "b634ba7e2be1e8f23f8ff7b9705fea24177fb86524bb627cf03075b4ff1d0e19",
     "agents/wiki-expert.md": "dad39573490363f3d06ecca59817221859486b28a0873289aa86413b4853ca6c",
-    "references/feedback-template.md": "c565c8da0f409d9d05293ad5ff5c4e24a5c094bcf74f80b2bbd7645c100a6f74",
+    "references/feedback-template.md": "d5bb91697e08c50c5bed3ac61716e725dd2bcd2893ae5902407f046560046aa8",
     "scripts/package.py": "eec53ed63dd274e372269edfd70b881f9da26e61a2adcfd70c7d96c4faa1c9bb",
     "scripts/test_package.py": "cd0dabbd5952a289d98dbd484824688ba748ca5e274fe2a63ecd04d15fbe8096",
-    "skills/wiki-kernel-writing/README.md": "8ac0a7a3549a2052011c4185d47c9076ee634210416cb82981f036b5d3b07444",
-    "skills/wiki-kernel-writing/SKILL.md": "550f38915d47d32f3e48036e1b6f895c5133972a71ef5d8411e14bed53199cf7",
+    "skills/wiki-kernel-writing/README.md": "c04328b899fb81764e1f372e0c4853f50a73223f97116f0b18e5247d729dd649",
+    "skills/wiki-kernel-writing/SKILL.md": "631f3d1fc362d689d2f13509ad23425267aec3d68f62682a2073f9a97e5f4a01",
+    "skills/wiki-performance-analysis/README.md": "3f9e7a32210421f9a7afa8918714749093ff396dad9044102ac250132a521aa1",
+    "skills/wiki-performance-analysis/SKILL.md": "179e5233ae75de59ea6a78cd336774516ab084a319bdf6e1a285bda1507272c1",
     "skills/wiki-query/README.md": "68e3e9e7d125263aeb7792b9809026bc6e8616a46b0f51a240cd509d20fb146f",
     "skills/wiki-query/SKILL.md": "cbdddad9e8a0c5a064ee55074e527a8cb51837062e45a150b0f3689012ad866a",
     "skills/wiki-query/references/deployment.md": "83912fddefef325c3052631ac3bfadce6896f6ec63e829752dd86f50ff635ca8",
@@ -38,10 +45,10 @@
     "skills/wiki-query/references/kernels.md": "c3de17a329e950e35a6d4d60949bee239355a28bc2728aec5e5a53f2c69e2d2e",
     "skills/wiki-query/references/models-and-cache.md": "7715ce655628503abe26c493190a594d97082db28474d73b24ea2694f52e4fe2",
     "skills/wiki-query/references/quantization.md": "59947210df5fdf076d4385e0a17f9bb1bd140ed1ea228159bb524fdfb035cd33",
-    "skills/wiki-research/README.md": "d34d4ba2c784313bfd2b3902d057f295d8c6ded3f01cc0aa8fb711dacd01d2d8",
-    "skills/wiki-research/SKILL.md": "f05fd585eec65d39157038e410ad7e8a7052de05791e1e9413eac6f7889449a8"
+    "skills/wiki-research/README.md": "405b0c30c47e31865fb601b5c84ee70cfcc3be56f62da71c966bc14dac858610",
+    "skills/wiki-research/SKILL.md": "8adf044118b09beda1edec2f7b5a4e3a82ea2fda2c5fa6103340700613022b76"
   },
   "name": "use-quant-wiki",
   "schema_version": 1,
-  "version": 11
+  "version": 12
 }

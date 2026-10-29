@@ -36,6 +36,6 @@
 
 ## 对外能力包
 
-[use-quant-wiki](.agents/skills/use-quant-wiki/SKILL.md) 为应用项目提供知识查询、问题研究和算子编写能力。应用直接读取原 Wiki，在自己的目录保存代码、环境和运行记录，并回传使用反馈。
+[use-quant-wiki](.agents/skills/use-quant-wiki/SKILL.md) 为应用项目提供知识查询、问题研究、推理性能分析和算子编写能力。应用直接读取原 Wiki，在自己的目录保存代码、环境和运行记录，并回传使用反馈。
 
 需要接入时，指定实际接收目录，安装完整能力包。使用流程为准备版本、调用所需能力、回传反馈；安装与维护方式见 [能力包设计](.agents/skills/use-quant-wiki/README.md)，当前版本与文件清单见 [package.json](.agents/skills/use-quant-wiki/package.json)。

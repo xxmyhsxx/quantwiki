@@ -16,7 +16,7 @@
 
 | 任务 | 入口 |
 | --- | --- |
-| 使用 Wiki 知识、研究问题、实现或优化 Kernel、向指定项目外派能力包 | [use-quant-wiki](.agents/skills/use-quant-wiki/SKILL.md) |
+| 使用 Wiki 知识、研究问题、分析推理性能、实现或优化 Kernel、向指定项目外派能力包 | [use-quant-wiki](.agents/skills/use-quant-wiki/SKILL.md) |
 | 论文研读与知识入库 | [wiki-ingest](.agents/skills/wiki-ingest/SKILL.md) |
 | 审查 Wiki 内容 | [wiki-review](.agents/skills/wiki-review/SKILL.md) |
 | 精简、合并与去重 | [wiki-prune](.agents/skills/wiki-prune/SKILL.md) |
