@@ -2,6 +2,15 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-10-30 · 顺序入库第3组：视觉评分、区域预算与输出接口
+
+- 按授权顺序完成[RESTORE](methods/restore-vtr.md)、[UHR-BAT](methods/uhr-bat.md)、[GridS](methods/grid-sampler.md)、[LiteLVLM](methods/litelvlm.md)、[SPLIT-VLM](methods/split-vlm.md)的正式版研读与主页面，并在[VLM对象](fundamentals/model/vision-language-model-tokens-and-quantization.md)补评分对象、空间/特征覆盖、预算和输出接口比较；复用已有raw固定PDF及四份作者源码，未新增原件或扩展INDEX。
+- 区分原成员、区域均值摘要、连续插值特征和像素解码prompt；保留RESTORE锚比较方向、首层size及prefill/decode校正差异，UHR-BAT末文本评分/严格均值与前缀截断边界，GridS指令条件化/坐标约定，LiteLVLM论文交集与代码并集/单提示配额，以及SPLIT总额2B与覆盖数不能保证实际选集覆盖。原论文主张、静态源码、教学推导和未核接口分别表述。
+- 新增五篇论文及四份固定代码的研读记录，共393条。首轮两位无上下文student合计覆盖五篇，仅按讲解、正文与必要前置复述，未发现需补猜才能接通的主线断点；反馈不代替来源事实核验。
+- 第二轮另起两位新student，合计覆盖五篇，提出五处有正文依据的深入追问。主代理补RESTORE全key校正的组均倍率条件，UHR分组挽救/稀释/截断的衔接例，SPLIT标准差排序仍会重复占位的7向量例，以及LiteLVLM的局部梯度有限含义和已适配checkpoint→推理选择的时间链；两位定向复读后均无剩余必要问题。
+- 未参与写作与试读的独立审阅者按wiki-review通读五页与公共第7.7节，回查核心公式/算法、代表质量与效率表、来源版本及必要源码，并独立重算SPLIT教学例、定向读比较链接的承接段落；最终结论approve，没有需修复的确认错误或阻塞性解释缺口。SPLIT实现缺失、UHR外部remote code、Lite发布权重/完整视频链及全部实验科学结论未全核，不把review通过表述为模型复现或全结论验证。
+- 检查：7个Wiki文件1285处链接/静态锚点，以及SELF和本组LOG的154处目标无错误或待核；独立审阅另查6个知识页70处正文链接。6页元数据、45次来源登记和393条READING计数对应通过；五篇PDF的SHA-256匹配登记，18个必要源码文件匹配固定树Git blob。CPU核算覆盖softmax/簇大小与组均倍率、前缀截断、双线性值/梯度、覆盖数和标准差top-k反例及代表比例/计时倍率；未调用上游模型。差异空白通过，客户端跳转、训练、GPU和机器人未运行；原有READING改动与query-feedback保留，本组完成后停止。
+
 ## 2026-10-30 · 顺序入库第2组：视频压缩的查询、状态与成本
 
 - 依次研读ICML 2026 / PMLR 306正式版[ProtoKV](methods/protokv.md)、[DSCache](methods/dscache.md)、[TGV-KV](methods/tgv-kv.md)、[EAKV](methods/eakv.md)、[PRIM](methods/prim.md)，新增五个方法页；以[公共比较](research/video-compression-query-state-and-cost.md)和VLM对象第7.6节连接查询依赖、保存对象、位置与生命周期，以及逻辑容量和实际推理成本，未扩展INDEX或启动下一组。

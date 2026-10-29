@@ -38,6 +38,11 @@ sources:
   - raw/papers/2026-10-29/tgv-kv
   - raw/papers/2026-10-29/eakv
   - raw/papers/2026-10-29/prim
+  - raw/papers/2026-10-29/restore-vtr
+  - raw/papers/2026-10-29/uhr-bat
+  - raw/papers/2026-10-29/grid-sampler
+  - raw/papers/2026-10-29/litelvlm
+  - raw/papers/2026-10-29/split-vlm
 updated: 2026-10-30
 ---
 
@@ -279,6 +284,22 @@ FastVLA 的 U 只度量固定 top 子集内部的均匀度，不保留该子集�
 
 [TGV-KV](../../methods/tgv-kv.md)用已知文本选择原KV子集，[EAKV](../../methods/eakv.md)按prompt attention熵分容量并合成残集锚点，[PRIM](../../methods/prim.md)用已知指令融合并压缩音视频与语言层token。少量原成员、统计模式、均值锚和频域新网格不能只按输出行数互换；其查询条件、状态生命周期、位置接口与实际成本见[视频压缩比较](../../research/video-compression-query-state-and-cost.md)。上述机制也不等于给所有KV数值降低位宽。
 
+### 7.7 评分、区域覆盖与输出权重需要分别成立
+
+同样输出少量视觉token，评分可以针对原成员、空间区域、连续坐标或摘要的读取权重；这些对象不能只按“重要性”互换。
+
+| 方法 | 评分和分配服务什么 | 输出及适用条件 |
+| --- | --- | --- |
+| [RESTORE](../../methods/restore-vtr.md) | 基线选原成员，特征代表性选合并锚；簇大小和距离再调attention | 原成员＋平均摘要；免训练，合并仍可能损失OCR细节，特征簇不保证空间均匀 |
+| [UHR-BAT](../../methods/uhr-bat.md) | 低分辨率查询attention跨尺度转移，区域内按均值保留/合并 | 多尺度原成员＋区域摘要；需适配训练，区域优先序截断可能清空后部区域 |
+| [GridS](../../methods/grid-sampler.md) | 动作损失训练连续采样位置，配置给定每视图点数 | 插值特征＋坐标编码；完整视觉encoder先运行，训练任务相关不等于当前指令直接进入采样器 |
+| [LiteLVLM](../../methods/litelvlm.md) | 低图文相似候选与CLS/Value上下文评分共同占预算 | 原成员子集；用于已有像素定位底座，dense像素编码/解码仍在 |
+| [SPLIT-VLM](../../methods/split-vlm.md) | 层间变化指导区域预算，全局相似统计指导区内选点 | 原成员子集；免训练，预算守恒、覆盖论证和位置实现的未核条件见方法页 |
+
+预算守恒、空间区域非空、特征误差小和下游任务正确是递进但不同的判断。区域内先产生一个候选，仍可能在最终截断时消失；每区有足够名额，也需实际选点覆盖不同特征簇。连续插值并不创造视觉encoder未提取的信息，高特征余弦也不证明空间位置覆盖或动作成功。
+
+摘要还有独立的读取问题：均值只保留带成员数的一阶统计，后续attention不会自动把它当作多个原key。RESTORE的簇大小偏置只在相同logit/Value等理想条件下精确合并贡献；距离校正的经验改善不能当作内容可逆。对像素定位，还要确认dense图像特征是否另行送入解码器；对VLA，要区分每次模型调用与整个动作任务完成时间。具体实验表的模型、数据、预算、硬件和计时范围须沿方法页读取。
+
 ## 8. 难量化、不可删除与值得保护不能互相替代
 
 [QAPruner](../../methods/qapruner.md) 把模拟 INT4 重构误差及通道范围与语义分数融合，用来选择保留视觉 token。这个代理直接测数值可量化性，不直接测删除该 token 后的任务损失；若 scale 在每 token 内独立计算，删掉别的 token 也不会在特征固定时改变它的 scale。它为量化与剪枝的联合选择提供实证，不能把难量化自动当成不可删除的定理。
@@ -297,6 +318,8 @@ FastVLA 的 U 只度量固定 top 子集内部的均匀度，不保留该子集�
 CoVisco的短abstract接口经过训练，所选输入patch仍参与视觉encoder；RDTok则保留全部位置，即使零码率重建为均值也不等于删行。减少payload不能直接换算为LLM attention/KV收益，减少送入LLM的视觉长度也不能直接按比例削减先前视觉计算。
 
 ## 来源身份
+
+- 本页第7.7节：RESTORE（cho26b）、UHR-BAT（dang26a）、GridS（feng26x）、LiteLVLM（lee26e）、SPLIT-VLM（lee26ap），均为ICML 2026／PMLR 306正式版；`https://proceedings.mlr.press/v306/cho26b.html`、`https://proceedings.mlr.press/v306/dang26a.html`、`https://proceedings.mlr.press/v306/feng26x.html`、`https://proceedings.mlr.press/v306/lee26e.html`、`https://proceedings.mlr.press/v306/lee26ap.html`。具体算法、证据和未核边界见相应方法页。
 
 - 本页第7.6节：ProtoKV（`minh26a`）、DSCache（`pang26a`）、TGV-KV（`liu26ar`）、EAKV（`hu26ab`）、PRIM（`li26hv`），均为ICML 2026 / PMLR 306正式版；对应登记为 `https://proceedings.mlr.press/v306/minh26a.html`、`https://proceedings.mlr.press/v306/pang26a.html`、`https://proceedings.mlr.press/v306/liu26ar.html`、`https://proceedings.mlr.press/v306/hu26ab.html`、`https://proceedings.mlr.press/v306/li26hv.html`，具体范围与未核边界见各方法页。
 
