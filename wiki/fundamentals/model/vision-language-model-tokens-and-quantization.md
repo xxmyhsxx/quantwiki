@@ -7,6 +7,9 @@ tags:
   - weight-quantization
   - activation-quantization
 sources:
+  - raw/papers/2026-10-21/hierarchical-query-aware
+  - raw/papers/2026-10-21/twinprune
+  - raw/papers/2026-10-26/lore
   - raw/papers/2026-10-21/bifocal
   - raw/papers/2026-10-26/varest
   - raw/papers/2026-10-26/sheafprune
@@ -30,7 +33,7 @@ sources:
   - raw/papers/2026-09-21/mbq
   - raw/papers/2026-09-21/vlmq
   - raw/repositories/2026-09-21/mbq
-updated: 2026-10-28
+updated: 2026-10-30
 ---
 
 # 视觉语言模型中的 token 与量化对象
@@ -257,6 +260,14 @@ FastVLA 的 U 只度量固定 top 子集内部的均匀度，不保留该子集�
 
 位置接口同样依输出语义变化：原成员可沿用自身 position ID；区域摘要可取质心、最高 attention 成员作锚，或增加中心/面积标签。锚定一个位置不等于编码了整个区域形状。比较成本时须同时记录实际逐层长度、结构 token、区域构造/选择/求解开销和 KV 生命周期；这些方法也都不因减少位置数就自动获得低比特数值表示。
 
+### 7.5 输入选择、后置 KV 驱逐与 Value 放大有不同作用
+
+[高分辨率三级剪枝](../../methods/hierarchical-query-aware.md)在语言层前，先按图像复杂度分样本预算、再按问题分裁块预算，最后选 patch。它需要评测集合的复杂度统计；平均比率固定不保证实际 token 数或 FLOPs 精确固定，截断、取整和有效区域都会影响数量。
+
+[TwinPrune](../../methods/twinprune.md)另外区分 prefill 序列压缩与 prefill 后视觉 KV 驱逐。后者不能节省已经完成的预填；若首个答案 logits 在驱逐前已算出，且评分只读这个首步，分数就看不到之后的驱逐损失。这个条件取决于真实评分规则，不能只看基准名或回答长短；prefill 改动本身仍可影响首步。当前固定版本的合并细节和理论附录缺失，不能据概念主线推定完整执行契约。
+
+[LoRe](../../methods/lore.md)则保留全部视觉位置，由模型生成区域框后，一次性放大对应的 V 缓存。固定当前 Q/K 时，attention 概率不变，被读取内容的向量贡献改变；后续 query 才可能间接变化。它不减少缓存位置，也不恢复视觉编码已丢失的细节。因此“保留什么”“缓存里还有什么”“已有内容怎样参与输出”是不同问题，需要分别验证。
+
 ## 8. 难量化、不可删除与值得保护不能互相替代
 
 [QAPruner](../../methods/qapruner.md) 把模拟 INT4 重构误差及通道范围与语义分数融合，用来选择保留视觉 token。这个代理直接测数值可量化性，不直接测删除该 token 后的任务损失；若 scale 在每 token 内独立计算，删掉别的 token 也不会在特征固定时改变它的 scale。它为量化与剪枝的联合选择提供实证，不能把难量化自动当成不可删除的定理。
@@ -275,6 +286,10 @@ FastVLA 的 U 只度量固定 top 子集内部的均匀度，不保留该子集�
 CoVisco的短abstract接口经过训练，所选输入patch仍参与视觉encoder；RDTok则保留全部位置，即使零码率重建为均值也不等于删行。减少payload不能直接换算为LLM attention/KV收益，减少送入LLM的视觉长度也不能直接按比例削减先前视觉计算。
 
 ## 来源身份
+
+- Hierarchical and Query-Aware Visual Token Pruning for High-Resolution LVLMs，arXiv:2610.24102v1，`https://arxiv.org/abs/2610.24102v1`；三级预算与首层前选择。
+- TwinPrune: Density-Aware Two-Phase Token Pruning for Vision-Language Models，arXiv:2610.17530v2，`https://arxiv.org/abs/2610.17530v2`；阶段分工与首步评分条件，缺失附录另列于方法页。
+- Look Before You Reason: Implicit Visual Thinking for Efficient Multimodal Reasoning，arXiv:2610.27341v1，`https://arxiv.org/abs/2610.27341v1`；区域映射与 value-only 干预。
 
 - Bifocal，arXiv:2610.18399v2，`https://arxiv.org/abs/2610.18399v2`；粗细表示与两阶段预算。
 - Varest / Just Respect the Semantics，arXiv:2610.18690v2，`https://arxiv.org/abs/2610.18690v2`；语义分区、区域标签与中层选择。

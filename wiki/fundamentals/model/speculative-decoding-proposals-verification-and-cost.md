@@ -7,8 +7,9 @@ tags:
   - kv-cache
   - performance
 sources:
+  - raw/papers/2026-10-28/dcore
   - raw/articles/2026-09-24/gpu-mode-lecture-materials
-updated: 2026-10-15
+updated: 2026-10-30
 ---
 
 # 推测解码：候选、目标验证与每轮成本
@@ -50,6 +51,14 @@ $T_{\rm round}$应包含提议、目标评分、验证及框架开销。讲义�
 
 高接受率仍可能被昂贵的draft或低效目标评分抵消。批量增大时，普通decode本身能利用更多算力，推测额外工作可用的余量也会变化；讲义第26–28页据batch size选择参与推测的请求，必要时关闭推测。它是负载相关策略，阈值与收益需要在相同模型、长度、batch和服务协议下比较。
 
+### 2.1 接受的增幅要超过完整轮次成本的增幅
+
+[DCore 受控研究](../../research/dcore-acceptance-and-execution-cost.md)将配方比较落到同负载、同并发、兼容计数下的关系：$\mathrm{TPS}_A>\mathrm{TPS}_B$ 当且仅当 $\tau_A/\tau_B>\lambda_{{\rm step},A}/\lambda_{{\rm step},B}$。$\tau$ 是含纠正/bonus 的每轮提交量，$\lambda_{\rm step}$ 包含提议、验证和其余开销；不能只比较草稿前向或接受长度。
+
+该研究区分统一推理重测与共享目标生成数据重训；DCore 用逐草稿层的目标特征混合和训练位置权重改善并行提议，但没有读取本轮先前采样候选的接口。半 AR 为这种因果条件化支付额外成本，在所测采样草稿下更有利；贪心草稿的排序又不同。结论限于其目标、预算和服务条件。
+
+并发图使用以请求时延之和为分母的 token 输出速率，另存总输出 token 数除以整段 wall time 的聚合吞吐，二者分母不同。其预算 8/16 的块模型也分别训练，不是固定 checkpoint 上只调窗口；任务熵驱动自适应预算仍为未验证假设。（v3，§2–5及服务、并发、采样草稿附录。）
+
 ## 3. 输出提交与候选KV的有效范围需要配合
 
 目标评分会为候选输入计算KV。为了保留接受部分、减少下轮重复计算，讲义的lookahead设计让scheduler额外预留KV空间，worker将候选KV写入其中，再保留已接受前缀对应的有效状态。（第25页。）
@@ -61,6 +70,8 @@ Attention接口也会改变评分成本。当时的单query PagedAttention只支
 本页的三阶段、成本和状态关系可用于理解推测执行；当前固定V1的具体分派、采样和KV协议仍须沿对应源码核查，不能把历史讲义的对象名接到普通decode最后一行logit选择上。
 
 ## 来源身份
+
+- When Does Better Acceptance Pay? A Controlled Study of Speculative Decoding，arXiv:2610.24993v3，`https://arxiv.org/abs/2610.24993v3`；接受/完整成本关系、统一协议、并行前缀条件与请求时延分母的token输出速率；固定实现范围见 DCore 页。
 
 | 来源 | 固定身份与时间 | 使用范围 |
 | --- | --- | --- |

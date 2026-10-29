@@ -6,6 +6,7 @@ tags:
   - numerical-error
   - reliability
 sources:
+  - raw/papers/2026-10-26/pope-token-set-audit
   - raw/papers/2026-09-21/qwen3
   - raw/papers/2026-09-21/deepseek-r1
   - raw/papers/2026-09-21/llama-3
@@ -24,7 +25,7 @@ sources:
   - raw/papers/2026-09-21/mmlu-pro
   - raw/papers/2026-09-21/ruler
   - raw/repositories/2026-09-21/lm-evaluation-harness
-updated: 2026-10-26
+updated: 2026-10-30
 ---
 
 # 模型质量评测：PPL、任务协议与选择性预测
@@ -144,6 +145,12 @@ Qwen3 v1评测两模式时还改变采样配方，不能当作只改flag的单�
 LCB v5为2024.10–2025.02，thinking提示去掉“只返回程序”限制；BFCL v3的Qwen3用FC格式、多轮用YaRN部署到64K，部分baseline从排行榜FC/Prompt取较高值，其余按Prompt。提示、输出约束和执行格式共同属于结果身份。预训练119语言不表示每种能力均已评：INCLUDE44语言/MMMLU14语言只抽各10%数据，Belebele评80语言并排42未优化语言。（§4.6、附录A.1.2。）
 
 更多思考也有任务反例。RULER表23用YaRN factor4、thinking budget8192：235B非thinking平均95.0/128K90.6，thinking92.2/86.0；32B93.7/91.0，8B89.1/84.4均是非thinking/thinking均分。作者提出思考“可能干扰检索”，仍是解释假设；这不是量化对照或所有长文任务有效长度证明。对照需固定模型、模式、外推、采样、思考/答案预算与实际tokens。（附录A.1.1、表23。）
+
+### 3.7 候选 token 集合要与实际答案位置匹配
+
+[POPE 提取审计](pope-token-set-audit.md)在固定 NF4 四位 LLaVA-1.5-7B 下，仅更换首步 Yes/No 读出，将 adversarial F1 从 0.7608 改为 0.8221，模型输出没有随之改变。原因是固定两 ID 未覆盖实际生成的大小写与空格形式；候选没有成为 argmax，不等于概率为零或不含信息。
+
+答案集合的最大 logit 比较，只有在全局 argmax 被正确覆盖、两组无混淆且并列规则对齐时，才等价于解析贪心首 token。跨 tokenizer 固定 ID 不能照搬，字符串 parser 也须确认读的是新增答案。这个结果没有确认其他论文采用哪种读出，不能据此替换其 baseline 或推断方法失效；提取修复和模型能力改善分别计账。（该文 v3，§2–6、等价证明与跨模型附录。）
 
 ## 4. 校准与错误排序是两个问题
 
@@ -287,6 +294,8 @@ $$
 CI含零与质量等价按[第8节](#8.%20%E6%97%A0%E6%98%BE%E8%91%97%E5%B7%AE%E5%BC%82%E4%B8%8D%E7%AD%89%E4%BA%8E%E6%BB%A1%E8%B6%B3%E8%B4%A8%E9%87%8F%E7%AD%89%E4%BB%B7)区分；未设置等价界限、未校正多重比较、缺少逐图CI时保留限制。最终配方的质量表也不能替代消融归因：Ideogram的层保护消融在raw提示下完成，JSON协议只评测完整配方，因此保护贡献比例不能直接移植到JSON协议。
 
 ## 来源身份
+
+- Token-Set Choice Confounds POPE: A Systematic Audit of Yes/No Extraction in VLM Hallucination Evaluation，arXiv:2610.25964v3，`https://arxiv.org/abs/2610.25964v3`；候选排除、首步提取等价条件与跨词表边界，未取得独立代码快照或运行。
 
 - Qwen3 Technical Report（`https://arxiv.org/abs/2505.09388v1`），`arXiv:2505.09388v1`；§4.6–4.7与附录A.1.1/A.1.2，模式采样、AIME/Codeforces/BFCL、RULER和语言覆盖条件；未核完整manifest/模板/运行。
 

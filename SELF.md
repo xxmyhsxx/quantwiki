@@ -49,7 +49,7 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 
 ## 5. 当前知识画像
 
-**更新日期：2026-10-29。** 当前知识已连接量化方法、误差分析、模型结构与部分固定实现，覆盖程度见下表。每份来源的版本、实际研读范围和未核分支见[研读目录](wiki/READING.md)，逐批变动见[维护记录](wiki/LOG.md)。
+**更新日期：2026-10-30。** 当前知识已连接量化方法、误差分析、模型结构与部分固定实现，覆盖程度见下表。每份来源的版本、实际研读范围和未核分支见[研读目录](wiki/READING.md)，逐批变动见[维护记录](wiki/LOG.md)。
 
 | 主线 | 已有知识与入口 | 主要不足或范围 |
 | --- | --- | --- |
@@ -66,6 +66,8 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 | GPU 算子与低精度执行 | [CUDA 接入](wiki/implementation/cuda-operator-build-and-integration.md)、[Triton 语义](wiki/fundamentals/operators/triton-language-and-compilation.md)、[反量化内核](wiki/implementation/weight-only-dequant-kernels.md)与[块缩放执行](wiki/implementation/block-scaled-matmul-execution.md)形成基础阅读链；[2:4与继续降位](wiki/research/structured-sparsity-versus-quantization.md)补索引/尺度预算、强制轴、精度下限和质量恢复取舍 | 格式、组长、设备及分支条件留在实现页；backward 与新架构专属优化尚未系统覆盖 |
 | 质量、可靠性与性能 | [模型质量](wiki/implementation/model-quality-evaluation.md)、[服务指标](wiki/implementation/serving-performance-evaluation.md)与诊断已有解释，区分分布、生成行为、计时与资源口径 | 一致性、任务后果与运行成本分别判断；未形成统一实测基准或全部方法排名 |
 
+2026-10-30 新增[高分辨率三级选择](wiki/methods/hierarchical-query-aware.md)、[TwinPrune](wiki/methods/twinprune.md)与[LoRe](wiki/methods/lore.md)，区分集合级预算、prefill压缩、后置KV驱逐和value-only聚焦；[POPE提取审计](wiki/implementation/pope-token-set-audit.md)补候选集合/答案位置与首步评分边界；[DCore受控比较](wiki/research/dcore-acceptance-and-execution-cost.md)连接共享数据、采样前缀与完整成本，定向核训练权重/上下文及以请求时延为分母的token速率实现。TwinPrune缺附录和可执行算法，LoRe/POPE未取得独立固定实现；DCore静态范围不覆盖全部设备核，论文15/24与README18/24分别保留，均未运行模型。
+
 新增 [TensorFold 执行](wiki/implementation/tensorfold-inference-execution.md)，已沿 Nemotron-H Metal 路径连接多行验证、affine 4-bit 矩阵核、MTP 真隐藏条件续接、Mamba lag/replay 与单路 GPU 循环。续补与 vLLM 的真实/候选行成本、分页共享/快照恢复，以及单路 GPU driver/通用异步调度对照，核 MRv1 设备进度和延后 CPU 校正。能够解释各机制省去的成本及配合条件；尚未测量真实收益或证明全部形状的数值一致，CUDA、其他模型及完整策略组合未全核。
 
 2026-10-15 的定向复核发现：部分页面已经积累较多实现细节，但对象的整体作用、组件分工和跨主题联系仍不够集中。已补 MLC-LLM 部署主线、nano-vllm 状态职责和模型结构对照，并调整写作与审查要求；这轮覆盖不代表全库页面均已按新要求复核。上述画像只保留当前能力与主要边界，逐项实现条件和历史进展由正文、READING 与 LOG 承接。
@@ -77,6 +79,8 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 原88条队列与58条历史范围记录均已按实际材料完成处理。各来源的研读范围、承接位置和未核分支见[研读目录](wiki/READING.md)；原历史日期无法还原的，以本轮核读日期建立范围。
 
 后续按实际知识缺口推进：
+
+50篇顺序计划的第1组五篇已完成本轮研读与知识整合，后续按已确认计划进入第2组的ICML 2026/PMLR 306正式版，本组结束后停止。若后续回补本组，优先取得TwinPrune省略的算法附录及匹配实现，因为source到destination的合并规则和合并后score/KV对应直接影响方法复建；没有材料时保留缺口，不从示意图补猜。
 
 2026-10-28 完成 [Bifocal](wiki/methods/bifocal.md) → [Varest](wiki/methods/varest.md) → [SheafPrune](wiki/methods/sheafprune.md) → [FoveaTree](wiki/methods/foveatree.md) → [TTR-Compressor](wiki/methods/ttr-compressor.md) 五讲。三位新学生只听讲直接提问，全程不读条目；补清粗位置/细选择/剩余池化顺序、文字配额与register生命周期、图支持/候选及分数校正、森林叶cap/不可拆回与输出上限，以及回归主/对偶形式、target卷积和GQA共享选块。五页与公共入口经独立编辑逐页复核，教学算术不作为模型实测。下一项建议沿现有 Varest 公开实现核区域构造→REL训练门控/推理删除→逐层KV与位置接入，理由是论文已明确两条执行路径的register差异，现有源码可继续检验方法到接口的对应；无需先扩展新论文或启动GPU实验。SheafPrune补充实现尚缺、跨骨干接口细节未齐，以及FoveaTree实现未取得的边界保留，不从论文或局部代码推定质量/设备收益。原有量化实现缺口继续保留。
 
