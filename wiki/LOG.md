@@ -2,6 +2,14 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-11-19 · 第10组入库与复核 · 动作预测、设备与协同感知
+
+- 顺序研读五篇 ICML 2026 / PMLR 306 正式版。新增 [EcoVLA](methods/ecovla.md)、[AVA-VLA](methods/ava-vla.md)、[SpecPrune-VLA](methods/specprune-vla.md)、[跨设备 VLA 部署](implementation/vla-xpu-characterization.md) 和 [V2V-CCM](methods/v2v-ccm.md)。[VLM 公共页第 14 节](fundamentals/model/vision-language-model-tokens-and-quantization.md#14.%20%E5%8A%A8%E4%BD%9C%E9%A2%84%E6%B5%8B%E5%92%8C%E5%8D%8F%E5%90%8C%E6%84%9F%E7%9F%A5%E7%9A%84%E9%A2%84%E7%AE%97)连接骨干通道、视觉位置、潜更新、动作专家和车车载荷。研读目录新增五篇论文及两个固定仓库记录。
+- 首轮两名学生只读 Wiki，按一次查询复述主流程。补清 EcoVLA 的通道和 head 单位、AVA-VLA 的门与状态先后、SpecPrune-VLA 的注意力方向和历史动作、DP-Cache 复用与状态提交，以及请求车和响应车的职责。定向复读后收紧历史选帧、命中步和本车融合输入的边界。
+- 第二轮由两名新学生覆盖五篇。补入相邻变化累计、局部通道扰动、单步收益与三步标签、注意力子行归一化、视觉/总行数预算、原位置 mask、去噪复用跨度和双阶段等待、固定名额与重复车载证据等推导与算例。复读后补齐算例前提和传输时序。
+- 独立终审逐篇回查结构、关键公式、代表质量与计时、PMLR 版本和固定源码。补齐 EcoVLA 双流的资源依据和 Orin 条件、AVA-VLA 预热与阈值消融、SpecPrune-VLA 的固定 query 窗口与四维 mask 条件、XPU 的估算拐点与前五步安排、V2V 的单车预算与空间项消融。同步修正公共页的采集时序及来源登记，改后定向复核。
+- 五份 PDF 和两份仓库的归档及版本记录与所列 SHA-256 一致，两个 Git 树及九个定向核读文件通过归档核对。检查本组链接、元数据、研读条数和算例。LOG 的三处历史越界链接仍在，本组无新增。EcoVLA 固定树仅含发布说明，AVA-VLA、跨设备 VLA 和 V2V-CCM 仍缺匹配实现。模型、模拟、设备和道路运行结果采用作者报告。
+
 ## 2026-11-19 · 第9组入库与复核 · 长视频的采样、状态与成本
 
 - 顺序研读五篇 ICML 2026 / PMLR 306 正式版。新增 [OmniSIFT](methods/omnisift.md)、[EchoingPixels](methods/echoingpixels.md)、[NKR](methods/neural-knowledge-representations.md)、[VidLaDA](methods/vidlada.md) 和 [VideoBrain](methods/videobrain.md)。[视频压缩比较第 7 节](research/video-compression-query-state-and-cost.md#7.%20%E4%BB%8E%E8%AF%BB%E5%85%A5%E8%A7%86%E9%A2%91%E5%88%B0%E5%AE%8C%E6%88%90%E5%9B%9E%E7%AD%94%EF%BC%8C%E8%8A%82%E7%9C%81%E8%90%BD%E5%9C%A8%E5%93%AA%E4%B8%80%E6%AD%A5)连接音画行、视频权重、扩散刷新和按问题回取画面。

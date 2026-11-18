@@ -7,6 +7,11 @@ tags:
   - weight-quantization
   - activation-quantization
 sources:
+  - raw/papers/2026-10-29/ecovla
+  - raw/papers/2026-10-29/ava-vla
+  - raw/papers/2026-10-29/specprune-vla
+  - raw/papers/2026-10-29/vla-xpu-characterization
+  - raw/papers/2026-10-29/v2v-ccm
   - raw/papers/2026-10-29/payn
   - raw/papers/2026-10-29/wetr
   - raw/papers/2026-10-29/detached-skip-links
@@ -405,7 +410,29 @@ ImgCoT 用码本限制中间推理表征。这里的输入、取证或推理步�
 
 例如文本问答可能只需读出一个词，实例分割还需保留相邻对象的分界。MemOCR 在写稿时控制字形大小，以便缩图后仍能读关键证据。原图 OCR 则需要把已有的笔画信号保留到识别端。
 
+## 14. 动作预测和协同感知的预算
+
+视觉语言动作策略（VLA）把相机、语言、机器人状态等输入转化为动作。一次预测可以给出多步动作供控制器执行，下一次查询再读取新观测。采集新画面与执行当前动作可以重叠。剪枝、早退和缓存改动的是这条链上的不同环节。车辆间协同问答也消费感知特征，还要先通过链路收集其他车辆的证据。
+
+| 方法 | 改变的工作 | 需要保存或传递的信息 |
+| --- | --- | --- |
+| [EcoVLA](../../methods/ecovla.md) | 降低骨干的通道宽度，画面变化时做稠密查询并重选 | 相似度历史、全通道能量历史和下次可用的通道索引 |
+| [AVA-VLA](../../methods/ava-vla.md) | 缩短同一观测下的潜更新循环，再交给连续动作头 | 当次编码观测、每步潜状态与退出分数 |
+| [SpecPrune-VLA](../../methods/specprune-vla.md) | 缩短骨干的视觉序列，并按动作阶段调节选择 | 上次的选点索引、本次新图证据和查询内跨层累计分数 |
+| [跨设备 VLA 部署](../../implementation/vla-xpu-characterization.md) | DP-Cache 复用中段去噪计算，V-AEFusion 重叠新观测编码和动作专家早期去噪 | 本轮去噪中间结果，或上一观测的 K/V 及新旧条件的交接 |
+| [V2V-CCM](../../methods/v2v-ccm.md) | 先交换请求，再筛掉部分要发往融合端的 LiDAR 特征 | 问题意图、覆盖摘要和入选视觉载荷 |
+
+通道宽度和序列长度可以同时缩小，但需要把选择、稠密刷新、布局和设备争用计入时间。早退与去噪缓存要看实际执行的步数及每步代价。用上一观测的 K/V 可让动作专家提前启动，代价是早期动作状态基于旧画面。跨车传输则先看省下多少载荷，再看一轮请求交换是否抵消这笔节省。
+
+比较时从输出倒推计时边界。模型完成一次动作块的时间能估计[动作供给](../../implementation/vla-cpu-action-chunk-execution.md)，而新观测多久能改变动作还受块内执行窗口、采集和排队约束。固定观测下的误差和离线路点碰撞指标各衡量局部输出。闭环模拟会把动作结果反馈为下一次观测，实机任务还会遇到传感、控制和通信延迟。设备推理、模拟闭环与实机的耗时和质量应各自对照原实验。
+
 ## 来源身份
+
+- EcoVLA: Environment-Aware Adaptive Pruning with Interleaved Inference Orchestration for Vision-Language-Action Models，ICML 2026 / PMLR 306，huang26h，§3–4、图 2。`https://proceedings.mlr.press/v306/huang26h.html`。
+- Think Less, Act Early: Reinforced Latent Reasoning with Early Exit in Vision-Language-Action Models，ICML 2026 / PMLR 306，lei26e，§3、表 2。`https://proceedings.mlr.press/v306/lei26e.html`。
+- SpecPrune-VLA: Accelerating Vision-Language-Action Models via Action-Aware Self-Speculative Pruning，ICML 2026 / PMLR 306，wang26jj，§4–6。`https://proceedings.mlr.press/v306/wang26jj.html`。
+- Characterizing Vision-Language-Action Models across XPUs: Constraints and Acceleration for On-Robot Deployment，ICML 2026 / PMLR 306，zhou26e，§3–5。`https://proceedings.mlr.press/v306/zhou26e.html`。
+- Ask Less, See More: Communication-Conditioned Token Pruning for Vehicle-to-Vehicle Cooperative Autonomous Driving with Multimodal Large Language Models，ICML 2026 / PMLR 306，sun26y，§4、表 1–2。`https://proceedings.mlr.press/v306/sun26y.html`。
 
 - PAYN，ICML 2026 / PMLR 306，liu26gt，§3–5。`https://proceedings.mlr.press/v306/liu26gt.html`。
 - WETR，ICML 2026 / PMLR 306，liu26o，§3–4。`https://proceedings.mlr.press/v306/liu26o.html`。
