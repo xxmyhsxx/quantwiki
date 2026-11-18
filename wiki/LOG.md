@@ -2,6 +2,14 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-11-19 · 第8组入库与复核 · 多模态任务的证据与预算
+
+- 顺序研读五篇 ICML 2026 / PMLR 306 正式版。新增 [PAYN](methods/payn.md)、[WETR](methods/wetr.md)、[Detached Skip-Links 与 R-Probe](methods/detached-skip-links.md)、[MemOCR](methods/memocr.md)、[SPROUT](methods/sprout.md)。[VLM 公共页第 13 节](fundamentals/model/vision-language-model-tokens-and-quantization.md#13.%20%E4%BB%BB%E5%8A%A1%E8%BE%93%E5%87%BA%E5%86%B3%E5%AE%9A%E8%A6%81%E4%BF%9D%E7%95%99%E5%93%AA%E7%B1%BB%E8%AF%81%E6%8D%AE) 连接任务输出、证据来源与成本。研读目录登记五份论文和三份固定源码。
+- 首轮两名学生仅用 Wiki 复述主线。补清 PAYN 的分割提示来源、WETR 的查询跨层保留与预算分母、R-Probe 的输入和辅损失边界、MemOCR 的填空与固定渲染，以及 SPROUT 每轮从匹配到停止的状态。两名学生定向复读。
+- 第二轮另两名学生追问五篇的条件与反例。补入 PAYN 错额时 RoPE 多取 88 行、WETR 两类可见性与归一化、Detached Skip-Links 的同融合对照与信噪比条件、MemOCR 的最终网格和逐稿填空、SPROUT 的扫描回退及正负提示冲突。定向复读后收紧探针 MSE 归因和 CRF 输入表述。两轮试读检查解释，事实回查论文和固定代码。
+- 独立终审覆盖五篇全文和公共页第 13 节。回查核心机制、公式、代表质量与成本、正式版本及所列固定代码。修正 PAYN 失配的适用入口和计时口径、WETR 重构维度、R-Probe 的 [UNK] 遮挡条件、MemOCR 的 SEM 与低清处理器入口，以及 SPROUT 的虚拟列、两轮掩码去重与分数、SQ 指标。修改后独立定向复核通过。
+- 五份 PDF 的 SHA-256 与 35 份所选固定文件的 Git blob 核对通过。定向检查正文、导航、表格、来源登记和研读记录。LOG 中保留三处历史越界链接，本组无新增。WETR 和 Detached Skip-Links 仍缺匹配实现。PAYN 其他位置路径、MemOCR 外部服务的实际网格、SPROUT 求解和外部 CRF 的执行边界见各方法页。质量与计时为作者报告。
+
 ## 2026-11-19 · 第7组入库与复核 · 多模态推理与取证
 
 - 顺序研读五篇 ICML 2026 / PMLR 306 正式版。新增 [DREAM-R](methods/dream-r.md)、[HiDe](methods/hide.md)、[ImgCoT](methods/imgcot.md)、[CoRe](methods/core-vision-text-compression.md) 和 [RTAF](methods/rtaf.md)，并在 [VLM 公共页第 12 节](fundamentals/model/vision-language-model-tokens-and-quantization.md#12.%20%E8%AF%BB%E5%85%A5%E3%80%81%E5%8F%96%E8%AF%81%E4%B8%8E%E6%8E%A8%E7%90%86%E7%94%9F%E6%88%90%E7%9A%84%E6%88%90%E6%9C%AC)连接输入、取证和生成的成本。研读目录登记五份论文和两份固定源码。

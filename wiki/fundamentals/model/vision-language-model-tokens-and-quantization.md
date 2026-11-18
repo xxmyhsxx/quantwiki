@@ -7,6 +7,11 @@ tags:
   - weight-quantization
   - activation-quantization
 sources:
+  - raw/papers/2026-10-29/payn
+  - raw/papers/2026-10-29/wetr
+  - raw/papers/2026-10-29/detached-skip-links
+  - raw/papers/2026-10-29/memocr
+  - raw/papers/2026-10-29/sprout
   - raw/papers/2026-10-29/dream-r
   - raw/papers/2026-10-29/hide
   - raw/papers/2026-10-29/imgcot
@@ -386,7 +391,27 @@ ImpQuant把因子乘在误差前，平方目标系数为p²；GRACE的熵门控�
 
 ImgCoT 用码本限制中间推理表征。这里的输入、取证或推理步数指标描述需要处理多少位置或步骤。估算权重、激活和 KV cache 的字节，要分别看张量的形状、数值精度和布局。权重的形状由模型参数决定，激活和缓存还随处理与保留的位置数变化。
 
+## 13. 任务输出决定要保留哪类证据
+
+视觉向量进入下一阶段时，先问输出需要从中读到什么。相同的保留率可以覆盖不同区域，进而影响输出。要判断省下多少成本，还要看哪条路径实际少处理了位置、像素或训练梯度。下表的 SPROUT 直接给视觉分割模型准备点提示，可与经 LLM 生成分割指引的路径对照。
+
+| 任务和方法 | 证据怎样到达输出端 | 质量和成本看哪里 |
+| --- | --- | --- |
+| 指代表达分割 [PAYN](../../methods/payn.md) | 给 LLM 均匀分散的视觉行，保留原位置间隔。分割端仍可读取原图或密集特征 | 用像素掩码 cIoU 评估。压缩主要作用于语言侧序列，整图视觉编码和掩码细化仍有成本 |
+| 视频–文本情感识别 [WETR](../../methods/wetr.md) | 在触发层按两条查询选证据，再缩放幸存者的隐藏向量 | 用对应情感分类或极性指标评估。计时还需包含打分和跨模态重构 |
+| 文字识别 [Detached Skip-Links 与 R-Probe](../../methods/detached-skip-links.md) | 正向融合浅层笔画特征，训练时切掉浅层的直接反传。探针另测哪些像素细节可重建 | 下游识别分数与探针像素 MSE 各有含义。停止梯度改变的是训练路径 |
+| 长历史问答 [MemOCR](../../methods/memocr.md) | 逐块重写 Markdown，最终靠缩图后仍可辨认的标题和正文答题 | 预算约束最终记忆图的视觉 token。总开销包括逐块写稿、渲染、读图和生成 |
+| 病理细胞核实例分割 [SPROUT](../../methods/sprout.md) | 在当前图内找核与背景原型，给同一张图的 SAM 生成正负点 | 每个核需要独立掩码。点提示生成和 SAM 分割需分别计时 |
+
+例如文本问答可能只需读出一个词，实例分割还需保留相邻对象的分界。MemOCR 在写稿时控制字形大小，以便缩图后仍能读关键证据。原图 OCR 则需要把已有的笔画信号保留到识别端。
+
 ## 来源身份
+
+- PAYN，ICML 2026 / PMLR 306，liu26gt，§3–5。`https://proceedings.mlr.press/v306/liu26gt.html`。
+- WETR，ICML 2026 / PMLR 306，liu26o，§3–4。`https://proceedings.mlr.press/v306/liu26o.html`。
+- Detached Skip-Links and R-Probe，ICML 2026 / PMLR 306，yuan26n，§3、§5–6。`https://proceedings.mlr.press/v306/yuan26n.html`。
+- MemOCR，ICML 2026 / PMLR 306，shi26l，§3–4。`https://proceedings.mlr.press/v306/shi26l.html`。
+- SPROUT，ICML 2026 / PMLR 306，zhang26ey，§3–4。`https://proceedings.mlr.press/v306/zhang26ey.html`。
 
 - DREAM-R，ICML 2026 / PMLR 306，hu26ai，§3–4。`https://proceedings.mlr.press/v306/hu26ai.html`。
 - HiDe，ICML 2026 / PMLR 306，liu26bc，§4–5。`https://proceedings.mlr.press/v306/liu26bc.html`。

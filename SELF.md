@@ -86,6 +86,8 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 
 第7组补了[多模态推理与取证的计算路径](wiki/fundamentals/model/vision-language-model-tokens-and-quantization.md#12.%20%E8%AF%BB%E5%85%A5%E3%80%81%E5%8F%96%E8%AF%81%E4%B8%8E%E6%8E%A8%E7%90%86%E7%94%9F%E6%88%90%E7%9A%84%E6%88%90%E6%9C%AC)。[DREAM-R](wiki/methods/dream-r.md)用目标模型验证并替换多 token 推理步骤，[HiDe](wiki/methods/hide.md)从逐 token 热图定位并按横纵顺序重组原图区域，[RTAF](wiki/methods/rtaf.md)从缩略图开始按需取回高清证据。[ImgCoT](wiki/methods/imgcot.md)把码本训练用在生成的中间推理，[CoRe](wiki/methods/core-vision-text-compression.md)让同一模型用文本提示指导文字图像下的推理。现在可以沿输入位置、工具轮次、输出步骤的提交和训练监督核算各案例的成本。DREAM-R 三个公开入口与论文主实验有差别，HiDe 已核到固定的 Qwen2.5-VL 分支。其余三篇仍缺匹配源码，在线码本接入、双视图训练归约和图像工具状态分别留在正文。设备结果按作者报告的设置使用。
 
+第8组补了[多模态任务的证据与预算](wiki/fundamentals/model/vision-language-model-tokens-and-quantization.md#13.%20%E4%BB%BB%E5%8A%A1%E8%BE%93%E5%87%BA%E5%86%B3%E5%AE%9A%E8%A6%81%E4%BF%9D%E7%95%99%E5%93%AA%E7%B1%BB%E8%AF%81%E6%8D%AE)。[PAYN](wiki/methods/payn.md)连接空间采样、原位置和密集掩码，[WETR](wiki/methods/wetr.md)连接情感查询、跨模态重构和隐藏向量缩放，[Detached Skip-Links 与 R-Probe](wiki/methods/detached-skip-links.md)连接浅层梯度控制和 OCR 像素诊断。[MemOCR](wiki/methods/memocr.md)区分逐段改写的 Markdown 状态与最终读图预算，[SPROUT](wiki/methods/sprout.md)连接图内染色原型、部分匹配和 SAM 实例提示。已核所选公开执行路径，保留论文推导条件、后端预算及能否按现有入口执行的边界。
+
 新增 [TensorFold 执行](wiki/implementation/tensorfold-inference-execution.md)，已沿 Nemotron-H Metal 路径连接多行验证、affine 4-bit 矩阵核、MTP 真隐藏条件续接、Mamba lag/replay 与单路 GPU 循环。续补与 vLLM 的真实/候选行成本、分页共享/快照恢复，以及单路 GPU driver/通用异步调度对照，核 MRv1 设备进度和延后 CPU 校正。能够解释各机制省去的成本及配合条件；尚未测量真实收益或证明全部形状的数值一致，CUDA、其他模型及完整策略组合未全核。
 
 2026-10-15 的定向复核发现：部分页面已经积累较多实现细节，但对象的整体作用、组件分工和跨主题联系仍不够集中。已补 MLC-LLM 部署主线、nano-vllm 状态职责和模型结构对照，并调整写作与审查要求；这轮覆盖不代表全库页面均已按新要求复核。上述画像只保留当前能力与主要边界，逐项实现条件和历史进展由正文、READING 与 LOG 承接。
@@ -98,7 +100,9 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 
 后续按实际知识缺口推进：
 
-原 50 篇计划已完成第 1–6 组共 30 篇的研读、学生试读与独立复核。原会话按顺序衔接第 7 组。若回补第 6 组，优先取得 OmniFit 的实验匹配实现与配置。配额超界如何处理、合并代表放在哪个位置、各层如何写 KV 都直接影响同一工作点能否复建。SIVS 的刷新状态和 SAISA 的训练管线也是本组仍需作者材料的部分。
+原 50 篇计划已完成第 1–8 组共 40 篇的研读、学生试读与独立复核。原会话按顺序衔接第 9 组。若回补第 8 组，优先取得 SPROUT 可闭合的部分传输入口与论文配置，因为固定树缺迭代上限，直接影响提示能否产出。MemOCR 的低清训练及极小预算评测仍需匹配入口和服务端图像网格。WETR 的多轮删减与缩放、R-Probe 的重建标签及训练梯度需作者实现进一步核对。
+
+若回补第 6 组，优先取得 OmniFit 的实验匹配实现与配置。配额超界如何处理、合并代表放在哪个位置、各层如何写 KV 都直接影响同一工作点能否复建。SIVS 的刷新状态和 SAISA 的训练管线也是本组仍需作者材料的部分。
 
 若回补第5组，优先取得VGS可执行trainer与Align-TI的IVA/TPA训练实现：前者决定四分布的梯度与状态衔接，后者决定视觉KL概率空间、采样和ribbon位置契约，均不能从占位或评测骨架补猜；ImpQuant原生W4A8后端、GRACE论文匹配配置和ZwZ协议差异继续按方法页保留。
 
