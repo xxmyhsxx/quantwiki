@@ -12,12 +12,18 @@ sources:
   - raw/papers/2026-10-29/tgv-kv
   - raw/papers/2026-10-29/eakv
   - raw/papers/2026-10-29/prim
-updated: 2026-10-30
+  - raw/papers/2026-10-29/omnisift
+  - raw/papers/2026-10-29/echoingpixels
+  - raw/papers/2026-10-29/neural-knowledge-representations
+  - raw/papers/2026-10-29/vidlada
+  - raw/papers/2026-10-29/videobrain
+  - raw/repositories/2026-10-29/omnisift
+updated: 2026-11-19
 ---
 
 # 视频压缩：查询依赖、历史状态与推理成本
 
-视频压缩首先要确定：**做决定时问题是否已知，留下的是哪种历史，何时付出构造与读取成本。** 原KV的子集、统计原型、重算的近期KV、混合锚点和频域新特征，即使行数相同也不是同一种信息。以下比较依据五篇ICML 2026 / PMLR 306正式版及各方法页列出的固定代码范围，没有跨论文重跑统一排名。
+做视频压缩时，先看**何时能看到问题、保留什么表示、在哪个阶段付出构造和读取成本**。例如选出的原 KV 可保留少数位置的细节，固定统计可概括一段历史，逐视频权重则从教师描述和问答学习可复用的内容。前六节从视频 KV 与局部音画融合讲起。第 7 节进一步比较语言输入前筛选、逐视频建模、扩散刷新和按问题取帧。本文以 ICML 2026 / PMLR 306 正式版为主，另核 OmniSIFT 的内部计时，其他实现细节见相应方法页。
 
 ## 1. 查询时序决定哪些信息能够参与选择
 
@@ -66,9 +72,27 @@ $f$ 分别是每秒到达帧数和查询数，$R$ 为每次生成长度；这是
 
 ## 6. 比较结论的有效范围
 
-五篇没有共同的输入、模型、视频采样、问题类型、生成长度和硬件口径，不能用各自主表形成方法排名。ProtoKV延迟扫描还筛掉答案会变化的实时题，DSCache主实验恰重视实时近期信息；TGV-KV包括图像VQA和长生成，PRIM含音视频融合，EAKV最终配置增加输入帧数。这些差异关系到任务目标，而不只是实验噪声。
+前五项使用各自的输入、模型、视频采样、问题类型、生成长度和硬件口径。ProtoKV 延迟扫描筛掉了答案会变化的实时题，DSCache 主实验重视实时近期信息。TGV-KV 包括图像 VQA 和长生成，PRIM 含音视频融合，EAKV 最终配置增加输入帧数。质量与速度的比较需保留这些任务条件。
 
-本轮可确认的是各方法的对象、主过程、可成立的代数与作者报告。ProtoKV实现仍为占位，K/PQ旋转坐标未闭合；DSCache/TGV-KV只核指定静态路径，存在论文/代码细节差异；EAKV评分key域、历史预算、跨块索引与最优性主张未闭合；PRIM融合权重/时间轴、若干选择/预算和位置接口未报告。它们影响复建或一般保证，不应在公共概述中被简化成“均已证明固定容量且无损加速”。
+前五项的实现仍有边界。ProtoKV 实现为占位，K/PQ 旋转坐标未闭合。DSCache 和 TGV-KV 已核所选静态路径，和论文有细节差异。EAKV 的评分 key 域、历史预算、跨块索引与最优性主张未闭合。PRIM 的融合权重、时间轴、部分选择与预算、位置接口未报告。复建时要保留各方法形成有限容量与实际加速的条件。
+
+## 7. 从读入视频到完成回答，节省落在哪一步
+
+| 方法 | 当前问题何时参与 | 保留或复用的表示 | 主要成本 |
+| --- | --- | --- | --- |
+| [OmniSIFT](../methods/omnisift.md) | 问题进入语言骨干。两个筛选器使用局部音画特征 | 幸存位置的原编码特征，生成时用短语言序列的缓存 | 编码已采样媒体、局部筛选、短序列预填充与生成 |
+| [EchoingPixels](../methods/echoingpixels.md) | 筛选前，问题与全片音画一起做双向编码 | 幸存的上下文化状态及原位置 ID，因果解码器建立短缓存 | 全长输入的浅层融合、联合筛选、短序列预填充与生成 |
+| [NKR](../methods/neural-knowledge-representations.md) | 逐视频适配器先训练好，在线输入用户问题 | 每部视频一份低秩权重，可供多个问题加载或复用 | 一次性的教师数据合成与训练，在线切换权重及生成文本 |
+| [VidLaDA](../methods/vidlada.md) | 问题参与双向状态构造，回答内容在降噪中更新 | 同一回答内按层和模态刷新上下文状态，复用全局锚索引 | 首轮全局前向、后续扩散步数、刷新轮的局部与锚注意力 |
+| [VideoBrain](../methods/videobrain.md) | 问题和已读证据决定下一次工具调用 | 本题逐轮累积实取图像与文字，原视频供随机访问 | 候选帧解码与检索、选中帧编码、工具交互及多轮生成 |
+
+OmniSIFT、EchoingPixels 和前面提到的 PRIM 都处理同请求的音画特征。OmniSIFT 让视频幸存位置参与局部音频评分，音画名额分别给定。EchoingPixels 让全片音画共同竞争名额，问题也能改变选集。PRIM 还会在片段融合后用 DCT 构造新网格。即使交给语言骨干的行数相同，三者留下的媒体证据、时间几何和前置计算仍可能差很多。原帧号、秒、媒体位置 ID 和语言缓存槽分别由采样、位置编码与运行时使用。
+
+同一段视频换一个问题时，若媒体采样、位置布局和档位一致，OmniSIFT 可以留下相同媒体行，跨问复用 K/V 仍取决于前缀、位置、mask 和缓存接口。EchoingPixels 即使选出同一组行，行里的上下文也可能随问题变化。NKR 可以直接复用该视频的适配器，每个独立问题仍建立自己的文本上下文。VidLaDA 的状态按同一次回答内的扩散步管理。前文的 ProtoKV 则在问题到来前持续更新远期统计。
+
+若最初均匀取帧漏了一个短暂事件，VideoBrain 可以回原视频重找，成功取决于候选间隔、检索词和帧区间。VidLaDA 的双向注意力在已输入帧之间传播信息，刷新也在这批帧上进行。NKR 能否回答取决于教师是否把事件线索写进训练文本，以及适配器能否在回答时用到这些线索。
+
+性能要从计时起点读起。EchoingPixels 报带选择器的语言前向。OmniSIFT 表 3 另列预填充与端到端，固定 `modeling_qwen2_5_omni.py` 的 Thinker `forward` 内部时钟覆盖媒体编码到语言骨干返回。VidLaDA 的约 12 倍对应同模型 CoT 扩散生成吞吐，准确率由 59.8% 到 59.7%，首 token 则有独立的模型侧计时。NKR 每问 0.33 秒依赖逐视频准备已经完成。VideoBrain 在 LVBench 报告平均 21.6 帧，端到端 30.5 秒。32 帧和 256 帧直答分别为 5.1 和 90.4 秒，各自质量见方法页。比较全过程时，保留原始时长和采样上限，核语言骨干接收的媒体行和检索候选，按具体方法核扩散前向与刷新轮数，或逐轮文本生成和工具用时。一次性准备还要按查询次数摊销，再和逐问墙钟对应。
 
 ## 来源身份
 
@@ -77,3 +101,9 @@ $f$ 分别是每秒到达帧数和查询数，$R$ 为每次生成长度；这是
 - TGV-KV，ICML 2026 / PMLR 306，`liu26ar`，`https://proceedings.mlr.press/v306/liu26ar.html`。
 - EAKV，ICML 2026 / PMLR 306，`hu26ab`，`https://proceedings.mlr.press/v306/hu26ab.html`。
 - PRIM，ICML 2026 / PMLR 306，`li26hv`，`https://proceedings.mlr.press/v306/li26hv.html`。
+- OmniSIFT，ICML 2026 / PMLR 306，`ding26e`，`https://proceedings.mlr.press/v306/ding26e.html`。
+- EchoingPixels，ICML 2026 / PMLR 306，`gong26g`，`https://proceedings.mlr.press/v306/gong26g.html`。
+- From Content to Knowledge，ICML 2026 / PMLR 306，`guan26c`，`https://proceedings.mlr.press/v306/guan26c.html`。
+- VidLaDA，ICML 2026 / PMLR 306，`he26c`，`https://proceedings.mlr.press/v306/he26c.html`。
+- VideoBrain，ICML 2026 / PMLR 306，`zou26h`，`https://proceedings.mlr.press/v306/zou26h.html`。
+- dingyue772/OmniSIFT，固定 commit `055fdd272657caad7859d5238dc8a244fa9876e3`，`https://github.com/dingyue772/OmniSIFT/tree/055fdd272657caad7859d5238dc8a244fa9876e3`。引用范围为 Thinker 内部时钟。

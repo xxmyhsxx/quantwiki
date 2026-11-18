@@ -2,6 +2,14 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-11-19 · 第9组入库与复核 · 长视频的采样、状态与成本
+
+- 顺序研读五篇 ICML 2026 / PMLR 306 正式版。新增 [OmniSIFT](methods/omnisift.md)、[EchoingPixels](methods/echoingpixels.md)、[NKR](methods/neural-knowledge-representations.md)、[VidLaDA](methods/vidlada.md) 和 [VideoBrain](methods/videobrain.md)。[视频压缩比较第 7 节](research/video-compression-query-state-and-cost.md#7.%20%E4%BB%8E%E8%AF%BB%E5%85%A5%E8%A7%86%E9%A2%91%E5%88%B0%E5%AE%8C%E6%88%90%E5%9B%9E%E7%AD%94%EF%BC%8C%E8%8A%82%E7%9C%81%E8%90%BD%E5%9C%A8%E5%93%AA%E4%B8%80%E6%AD%A5)连接音画行、视频权重、扩散刷新和按问题回取画面。
+- 首轮两名学生只读 Wiki 后复述主线。补清音画名额的取整单位、20% 保留率与实际行数、VidLaDA 的视觉可见范围和 VideoBrain 失败教师轨迹的未核边界。两名学生定向复读通过。
+- 第二轮另两名学生覆盖五篇和公共解释。补入空间行序与媒体预算算例、答案标签与 softmax 梯度、相位跨度及缓存槽、视频权重切换和摊销、扩散刷新与跨层锚、逐轮帧数和奖励反例。定向复读后收紧论文档位、漏采事件与首 token 时间的表述。
+- 独立终审逐篇核结构、关键推导、代表质量与计时、正式版本及固定代码，并核公共页受影响段落。修正 OmniSIFT 的纯视频分支和 Thinker 参数转发、EchoingPixels 的 Sync-RoPE 使用范围、VidLaDA 的缓存对象与中间推理预算、VideoBrain 的第六轮工具执行和三种检索器配置。补公共页的固定代码登记及短序列语言成本，改后定向复核。
+- 五份 PDF 的 SHA-256、四个固定版本的树对象与 27 个所选仓库文件核对通过。定向检查来源登记、链接、表格、研读计数和提交差异。LOG 中三处历史越界链接仍在，本组无新增。NKR 暂无可确认的作者实现，VidLaDA 归档缺匹配 MARS-Cache 路径，VideoBrain 固定检索配置与论文不同。设备与训练数据均沿用作者报告。
+
 ## 2026-11-19 · 第8组入库与复核 · 多模态任务的证据与预算
 
 - 顺序研读五篇 ICML 2026 / PMLR 306 正式版。新增 [PAYN](methods/payn.md)、[WETR](methods/wetr.md)、[Detached Skip-Links 与 R-Probe](methods/detached-skip-links.md)、[MemOCR](methods/memocr.md)、[SPROUT](methods/sprout.md)。[VLM 公共页第 13 节](fundamentals/model/vision-language-model-tokens-and-quantization.md#13.%20%E4%BB%BB%E5%8A%A1%E8%BE%93%E5%87%BA%E5%86%B3%E5%AE%9A%E8%A6%81%E4%BF%9D%E7%95%99%E5%93%AA%E7%B1%BB%E8%AF%81%E6%8D%AE) 连接任务输出、证据来源与成本。研读目录登记五份论文和三份固定源码。
