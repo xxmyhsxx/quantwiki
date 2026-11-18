@@ -2,6 +2,14 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-11-19 · 顺序入库第6组：多模态计算组织与预算
+
+- 增写 [SIVS](methods/sivs.md)、[LiME](methods/lime.md)、[Skip-It?](theory/vision-language-layer-skipping-conditions.md)、[SAISA](methods/saisa.md) 和 [OmniFit](methods/omnifit.md)。在 [VLM 公共页](fundamentals/model/vision-language-model-tokens-and-quantization.md) 第 11 节连接适配参数、语言层执行和解码视觉读取。研读目录登记五份 PMLR 306 正式版和 LiME、SAISA 两份固定源码。
+- 首轮两位学生分别试读五篇，补清 SIVS 当步刷新及归因向量空间、LiME 整窗共享的因果条件、Skip-It? 的共同估计参照和早退实验口径、OmniFit 的名额与评分/合并流程，随后定向复读。
+- 第二轮另两位学生只读讲解与必要前置页。追问促成 SIVS 历史 KV 与候选排序例、LiME 共享行及梯度/全张量归约例、Skip-It? 的平滑性和 V0/V1 误差例、SAISA 的训练梯度和首词/位置接口、OmniFit 的预算可行性及固定排序、因果合并和分层缓存例。必要答复写入正文，定向复读确认衔接。学生均未读原件或作者代码。
+- 独立终审另读五篇与公共第 11 节，从原件核核心公式、推导、代表质量与成本、来源版本及两份所用固定入口。按反馈更正 LiME 定理 B.1 的定位与 LoRA 设置，区分 SAISA 训练预算的基线和初始化消融，按 §4.4 与附录分项重算 FLOPs 并注明附录总式差异，补视觉逐行更新、单图 SDPA 与边界。还补 SIVS 相对成绩的聚合方式、Skip-It? 无视觉对照、OmniFit 单样本有效秩及预算公式与伪码分歧。修改后独立定向复核。
+- 核五份 PDF 的 SHA-256 与正文使用的 12 个源码和说明文件的 Git blob 及祖先树。定向核新增链接、来源、表格、研读条数和提交差异。教学算例与部分论文比例用算术复核。SIVS 的探针和 KV 续接、Skip-It? 的移除实现、OmniFit 的预算/合并/分层缓存，以及 SAISA 的完整训练链仍缺匹配证据。本组未运行模型、训练或 设备性能测试。
+
 ## 2026-10-30 · 顺序入库第5组：重要性量化与多模态蒸馏
 
 - 按计划顺序研读ICML 2026 / PMLR 306正式版[ImpQuant](methods/impquant.md)、[GRACE](methods/grace-vlm.md)、[ZwZ](methods/zooming-without-zooming.md)、[VGS](methods/decomposed-opd-vlm.md)、[Align-TI](methods/token-interaction-distillation.md)，新增五个方法主页面；在[VLM对象第10节](fundamentals/model/vision-language-model-tokens-and-quantization.md#10.%20%E4%BF%9D%E6%8A%A4%E9%87%8D%E8%A6%81%E4%BF%A1%E6%81%AF%EF%BC%8C%E8%BF%98%E8%A6%81%E8%AF%B4%E6%98%8E%E7%9B%91%E7%9D%A3%E5%AF%B9%E8%B1%A1%E4%B8%8E%E6%88%90%E6%9C%AC%E5%8F%91%E7%94%9F%E5%9C%A8%E5%93%AA%E4%B8%AA%E9%98%B6%E6%AE%B5)与[后训练第4.2节](fundamentals/model/reasoning-post-training-and-distillation.md#4.2%20%E5%A4%9A%E6%A8%A1%E6%80%81%E8%92%B8%E9%A6%8F%E8%A6%81%E5%8C%BA%E5%88%86%E8%A7%82%E5%AF%9F%E3%80%81%E7%9B%AE%E6%A0%87%E5%92%8C%E5%89%8D%E7%BC%80)连接量化对象、师生观察、目标/前缀、离线成本与推理收益，未扩展INDEX。

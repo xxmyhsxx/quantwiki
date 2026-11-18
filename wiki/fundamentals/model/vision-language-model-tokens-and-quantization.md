@@ -7,6 +7,11 @@ tags:
   - weight-quantization
   - activation-quantization
 sources:
+  - raw/papers/2026-10-29/sivs
+  - raw/papers/2026-10-29/lime
+  - raw/papers/2026-10-29/skip-it
+  - raw/papers/2026-10-29/saisa
+  - raw/papers/2026-10-29/omnifit
   - raw/papers/2026-10-29/impquant
   - raw/papers/2026-10-29/grace-vlm
   - raw/papers/2026-10-29/zooming-without-zooming
@@ -52,7 +57,7 @@ sources:
   - raw/papers/2026-10-29/grid-sampler
   - raw/papers/2026-10-29/litelvlm
   - raw/papers/2026-10-29/split-vlm
-updated: 2026-10-30
+updated: 2026-11-19
 ---
 
 # 视觉语言模型中的 token 与量化对象
@@ -350,7 +355,27 @@ ImpQuant把因子乘在误差前，平方目标系数为p²；GRACE的熵门控�
 
 同样，“蒸馏后更快”要区分学生变小、数值位宽下降，以及推理流程减少工具循环。训练需要教师或更多候选不表示推理也执行这些分支；推理不再调用教师也不表示离线成本为零。比较须分别记录数据制作/校准、学生训练与部署的实际模型、长度、硬件和后端；三项时延不能合成一个没有口径的加速倍数。不同监督与前缀的关系见[后训练与蒸馏](reasoning-post-training-and-distillation.md#4.2%20%E5%A4%9A%E6%A8%A1%E6%80%81%E8%92%B8%E9%A6%8F%E8%A6%81%E5%8C%BA%E5%88%86%E8%A7%82%E5%AF%9F%E3%80%81%E7%9B%AE%E6%A0%87%E5%92%8C%E5%89%8D%E7%BC%80)。
 
+## 11. 多模态模型的计算预算落在哪里
+
+沿训练适配器、编码媒体、预填充每层和解码每步查看一项改动，可以找到它实际省掉的工作。
+
+| 方法 | 改在哪一步 | 什么工作减少 | 计量收益还要看什么 |
+| --- | --- | --- | --- |
+| [SIVS](../../methods/sivs.md) | 解码每隔若干步，用下一词候选方向刷新视觉选集 | 刷新间少读一部分视觉 K/V | 每次刷新需要视觉探针和候选，活动读取量与候选存储量分别计量 |
+| [LiME](../../methods/lime.md) | 目标层把输入相关的缩放向量乘在共享 PEFT 增量上 | 独立适配器参数和重复的适配器计算 | 冻结底座照常执行，路由和混合仍在线，作者训练效率使用特定 GLUE 设置 |
+| [Skip-It?](../../theory/vision-language-layer-skipping-conditions.md) | 视觉行跳过语言骨干的连续头部或尾部区间 | 选定层少更新视觉行 | 文字与视觉的依赖决定是否可跳，尾层冻结仍可留有视觉读取 |
+| [SAISA](../../methods/saisa.md) | 各层从同一视觉特征得到自己的视觉 K/V | 免算视觉 query、attention 输出投影和语言 FFN | 各层投影及视觉 K/V 保留，首轮 FLOPs、首 token 延迟和逐步读取的成本各有口径 |
+| [OmniFit](../../methods/omnifit.md) | 输入经过语言骨干时逐层缩短音画序列 | 后继层处理较少的媒体行 | 核文本下限、每种模态的存活 token 数、锚点和合并成本，再检查分层缓存与位置 |
+
+例如想减轻长图像 prompt 的首轮负担，要看各层实际执行的视觉行和算子。只在生成期切换活动选集，首轮的视觉计算仍然存在。想减轻持续解码的设备负担，则要看每个 query 实际读取的 K/V 字节。即使某层只对文本发出 query，它仍可读到全部视觉 K/V。逐层缩短输入能同时改变两项成本，前提是实际执行短序列并按层建立缓存。若权重、位置或缓存布局也随方法改变，需在同一设备上固定对照条件后分别计时。
+
 ## 来源身份
+
+- SIVS，ICML 2026 / PMLR 306，wang26ej，算法 1。`https://proceedings.mlr.press/v306/wang26ej.html`。
+- LiME，ICML 2026 / PMLR 306，kowsher26a，§3。`https://proceedings.mlr.press/v306/kowsher26a.html`。
+- Skip-It?，ICML 2026 / PMLR 306，hartman26a，§4。`https://proceedings.mlr.press/v306/hartman26a.html`。
+- SAISA，ICML 2026 / PMLR 306，yuan26c，§4。`https://proceedings.mlr.press/v306/yuan26c.html`。
+- OmniFit，ICML 2026 / PMLR 306，wang26kd，§5 和附录 D。`https://proceedings.mlr.press/v306/wang26kd.html`。
 
 - ImpQuant，ICML 2026 / PMLR 306，zhou26c；`https://proceedings.mlr.press/v306/zhou26c.html`。
 - GRACE，ICML 2026 / PMLR 306，chen26am；`https://proceedings.mlr.press/v306/chen26am.html`。
