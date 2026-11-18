@@ -84,6 +84,8 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 
 第6组补了[多模态计算预算](wiki/fundamentals/model/vision-language-model-tokens-and-quantization.md)。[SIVS](wiki/methods/sivs.md)按生成阶段刷新活动视觉 K/V，[LiME](wiki/methods/lime.md)共享适配器并路由通道缩放，[Skip-It?](wiki/theory/vision-language-layer-skipping-conditions.md)把视觉状态漂移与文本读取变化连接到晚进入和早退出，[SAISA](wiki/methods/saisa.md)逐层投影视觉特征供文本读取，[OmniFit](wiki/methods/omnifit.md)按深度与模态分配音画行数。现在可以沿训练参数、逐层算子和每步读取解释这几项收益的来源。SIVS 的探针缓存、Skip-It? 的实际移除接口、OmniFit 的预算与合并实现仍缺匹配代码。LiME 和 SAISA 已核公开的所选入口，训练与设备数字保留作者设置。
 
+第7组补了[多模态推理与取证的计算路径](wiki/fundamentals/model/vision-language-model-tokens-and-quantization.md#12.%20%E8%AF%BB%E5%85%A5%E3%80%81%E5%8F%96%E8%AF%81%E4%B8%8E%E6%8E%A8%E7%90%86%E7%94%9F%E6%88%90%E7%9A%84%E6%88%90%E6%9C%AC)。[DREAM-R](wiki/methods/dream-r.md)用目标模型验证并替换多 token 推理步骤，[HiDe](wiki/methods/hide.md)从逐 token 热图定位并按横纵顺序重组原图区域，[RTAF](wiki/methods/rtaf.md)从缩略图开始按需取回高清证据。[ImgCoT](wiki/methods/imgcot.md)把码本训练用在生成的中间推理，[CoRe](wiki/methods/core-vision-text-compression.md)让同一模型用文本提示指导文字图像下的推理。现在可以沿输入位置、工具轮次、输出步骤的提交和训练监督核算各案例的成本。DREAM-R 三个公开入口与论文主实验有差别，HiDe 已核到固定的 Qwen2.5-VL 分支。其余三篇仍缺匹配源码，在线码本接入、双视图训练归约和图像工具状态分别留在正文。设备结果按作者报告的设置使用。
+
 新增 [TensorFold 执行](wiki/implementation/tensorfold-inference-execution.md)，已沿 Nemotron-H Metal 路径连接多行验证、affine 4-bit 矩阵核、MTP 真隐藏条件续接、Mamba lag/replay 与单路 GPU 循环。续补与 vLLM 的真实/候选行成本、分页共享/快照恢复，以及单路 GPU driver/通用异步调度对照，核 MRv1 设备进度和延后 CPU 校正。能够解释各机制省去的成本及配合条件；尚未测量真实收益或证明全部形状的数值一致，CUDA、其他模型及完整策略组合未全核。
 
 2026-10-15 的定向复核发现：部分页面已经积累较多实现细节，但对象的整体作用、组件分工和跨主题联系仍不够集中。已补 MLC-LLM 部署主线、nano-vllm 状态职责和模型结构对照，并调整写作与审查要求；这轮覆盖不代表全库页面均已按新要求复核。上述画像只保留当前能力与主要边界，逐项实现条件和历史进展由正文、READING 与 LOG 承接。

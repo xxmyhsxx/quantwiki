@@ -2,6 +2,14 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-11-19 · 第7组入库与复核 · 多模态推理与取证
+
+- 顺序研读五篇 ICML 2026 / PMLR 306 正式版。新增 [DREAM-R](methods/dream-r.md)、[HiDe](methods/hide.md)、[ImgCoT](methods/imgcot.md)、[CoRe](methods/core-vision-text-compression.md) 和 [RTAF](methods/rtaf.md)，并在 [VLM 公共页第 12 节](fundamentals/model/vision-language-model-tokens-and-quantization.md#12.%20%E8%AF%BB%E5%85%A5%E3%80%81%E5%8F%96%E8%AF%81%E4%B8%8E%E6%8E%A8%E7%90%86%E7%94%9F%E6%88%90%E7%9A%84%E6%88%90%E6%9C%AC)连接输入、取证和生成的成本。研读目录登记五份论文和两份固定源码。
+- 首轮两名学生只读 Wiki 正文与必要前置。补清 DREAM-R 启动备选的时刻和失败草稿的掩码、HiDe 的逐 token 成框、ImgCoT 的码本反馈、CoRe 的 RL 更新与输入倍率、RTAF 的采样与交互轮数。两名学生定向复读确认衔接。
+- 第二轮另两名学生试读五篇及公共页新增段落。补写 DREAM-R 通过与提交分母及空判定词、HiDe 的零正残差与轴向次序、ImgCoT 的向量接口和平均分盲点、CoRe 的视觉证据条件、RTAF 的取图观测与组内同分反例。定向复读后收紧公共页的权重、激活和缓存计量说明。试读用于检查解释，证据由原件和固定源码核对。
+- 独立终审核五篇全文和公共第 12 节，覆盖整体流程、关键公式与推导、代表质量/成本、所列固定代码路径和来源身份。修正 HiDe 层号，补 DREAM-R 外层任务取消及超时分支，限定 CoRe 文本 GRPO 重评分与视觉前向复用，并列 RTAF 两处 Ground-R1 奖励描述。ImgCoT 增同为 8 位的重建对照，公共页用两篇的 HRBench 直答分数说明各自对照条件。修改后独立定向复核。
+- 核五份 PDF 的 SHA-256，另核十二份固定源码或说明文件的 Git blob 与祖先树。定向核新链接、来源、表格、记录数和提交差异。DREAM-R 的论文训练接线和设备端取消、HiDe 其他适配路径、其余三篇的匹配实现仍待核。设备结果来自作者，未运行模型、训练或设备测速。
+
 ## 2026-11-19 · 顺序入库第6组：多模态计算组织与预算
 
 - 增写 [SIVS](methods/sivs.md)、[LiME](methods/lime.md)、[Skip-It?](theory/vision-language-layer-skipping-conditions.md)、[SAISA](methods/saisa.md) 和 [OmniFit](methods/omnifit.md)。在 [VLM 公共页](fundamentals/model/vision-language-model-tokens-and-quantization.md) 第 11 节连接适配参数、语言层执行和解码视觉读取。研读目录登记五份 PMLR 306 正式版和 LiME、SAISA 两份固定源码。

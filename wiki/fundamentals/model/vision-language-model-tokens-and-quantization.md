@@ -7,6 +7,11 @@ tags:
   - weight-quantization
   - activation-quantization
 sources:
+  - raw/papers/2026-10-29/dream-r
+  - raw/papers/2026-10-29/hide
+  - raw/papers/2026-10-29/imgcot
+  - raw/papers/2026-10-29/core-vision-text-compression
+  - raw/papers/2026-10-29/rtaf
   - raw/papers/2026-10-29/sivs
   - raw/papers/2026-10-29/lime
   - raw/papers/2026-10-29/skip-it
@@ -369,7 +374,25 @@ ImpQuant把因子乘在误差前，平方目标系数为p²；GRACE的熵门控�
 
 例如想减轻长图像 prompt 的首轮负担，要看各层实际执行的视觉行和算子。只在生成期切换活动选集，首轮的视觉计算仍然存在。想减轻持续解码的设备负担，则要看每个 query 实际读取的 K/V 字节。即使某层只对文本发出 query，它仍可读到全部视觉 K/V。逐层缩短输入能同时改变两项成本，前提是实际执行短序列并按层建立缓存。若权重、位置或缓存布局也随方法改变，需在同一设备上固定对照条件后分别计时。
 
+## 12. 读入、取证与推理生成的成本
+
+[CoRe](../../methods/core-vision-text-compression.md)把要读入的长文档排成图，用同一模型的文本视图指导图像视图后训练。推理时仍要编码文字图，再生成文本答案。[ImgCoT](../../methods/imgcot.md)则用参考推理的版面图训练码本，任务输入为文本问题，语言模型在回答前自回归地生成少量码本向量。两者的 token 数分别对应读入的提示和生成的中间推理，不能拿一个输入压缩比去估计另一个方法的生成延迟。
+
+对原生图像，[HiDe](../../methods/hide.md)先从图文 attention 提取区域并重组，再把原图和紧凑图一起给模型回答。[RTAF](../../methods/rtaf.md)从更小的整图开始，让模型选择直接答、回原图取局部或提高所见分辨率。HiDe 在重组图上保留框间左右、上下次序，RTAF 在多次交互中按需要加入新视图。两者需要原图像素可取。固定原图时，问题的变化仍可改变要看的局部。计量整次问答要纳入定位、图像处理、工具轮次、视觉编码和新增上下文。
+
+两篇都列出 Qwen2.5-VL 7B 在 HRBench 4K 上直接答题，但 HiDe 表 1 的基线为 71.8%，RTAF 表 3 则为 68.2%。阅读论文中的准确率变化时，应各自对照同一篇的基线。
+
+当瓶颈是长推理的串行生成，[DREAM-R](../../methods/dream-r.md)让两个模型读取题目和图像，由目标验证并在必要时替换草稿写的一段文字。端到端耗时取决于每步的草稿、验证、备选生成、提交和回滚，额外候选工作即使被并行隐藏也可能占用设备。步骤接受率要结合有效提交的文本长度和完整轮次成本解读。
+
+ImgCoT 用码本限制中间推理表征。这里的输入、取证或推理步数指标描述需要处理多少位置或步骤。估算权重、激活和 KV cache 的字节，要分别看张量的形状、数值精度和布局。权重的形状由模型参数决定，激活和缓存还随处理与保留的位置数变化。
+
 ## 来源身份
+
+- DREAM-R，ICML 2026 / PMLR 306，hu26ai，§3–4。`https://proceedings.mlr.press/v306/hu26ai.html`。
+- HiDe，ICML 2026 / PMLR 306，liu26bc，§4–5。`https://proceedings.mlr.press/v306/liu26bc.html`。
+- ImgCoT，ICML 2026 / PMLR 306，chen26gy，§3–4。`https://proceedings.mlr.press/v306/chen26gy.html`。
+- Awakening Visual Reasoning / CoRe，ICML 2026 / PMLR 306，xi26c，§2–3。`https://proceedings.mlr.press/v306/xi26c.html`。
+- Reason with Thumbnails, Answer with Focus，ICML 2026 / PMLR 306，wang26hh，§3–4。`https://proceedings.mlr.press/v306/wang26hh.html`。
 
 - SIVS，ICML 2026 / PMLR 306，wang26ej，算法 1。`https://proceedings.mlr.press/v306/wang26ej.html`。
 - LiME，ICML 2026 / PMLR 306，kowsher26a，§3。`https://proceedings.mlr.press/v306/kowsher26a.html`。
