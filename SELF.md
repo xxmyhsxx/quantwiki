@@ -51,6 +51,8 @@ SELF 保留当前判断与少量优先方向，具体知识和详细历史由上
 
 **更新日期：2026-11-19。** 当前知识已连接量化方法、误差分析、模型结构与部分固定实现，覆盖程度见下表。每份来源的版本、实际研读范围和未核分支见[研读目录](wiki/READING.md)，逐批变动见[维护记录](wiki/LOG.md)。
 
+两位权重量化现有一条从校准到补偿的[排查路径](wiki/research/low-bit-representation-design.md#8.%20%E4%B8%A4%E4%BD%8D%E9%87%8D%E5%BB%BA%E8%AF%AF%E5%B7%AE%E9%99%8D%E4%BA%86%E4%BD%86%E4%BB%BB%E5%8A%A1%E6%B2%A1%E6%81%A2%E5%A4%8D%E6%97%B6%E6%80%8E%E6%A0%B7%E6%8E%92%E6%9F%A5)。[FragCal-DC](wiki/methods/fragcal-dc.md)补共同参考与有效样本的控制，[H_Z-PTQ](wiki/methods/hz-ptq.md)补权重和激活共用的输出 Fisher，[CoS-VQ](wiki/methods/cos-vq.md)补共享尺度下固定码本的联合搜索，[ROCOB](wiki/methods/rocob.md)补量化后两种残差方向与参数预算分配。若用在图文模型，优先在同一实际 W2 主体和新增参数预算下，比较目标域保留集、文本控制与真实图文任务。当前纯文本证据和发布实现的范围见各方法页。
+
 | 主线 | 已有知识与入口 | 主要不足或范围 |
 | --- | --- | --- |
 | 模型与数值基础 | [自回归主干与模型差异](wiki/fundamentals/model/transformer-autoregressive-inference.md)、[MoE 路由](wiki/fundamentals/model/mixture-of-experts-and-routing.md)、[MLA 缓存](wiki/fundamentals/model/multi-head-latent-attention.md)连接结构与量化对象；已有所选框架和设备实现 | 结构说明与固定实现分别保留；其他 sparse、并行和特殊格式分支仍按具体版本核查 |

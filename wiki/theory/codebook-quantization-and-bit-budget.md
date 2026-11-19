@@ -27,7 +27,8 @@ sources:
   - raw/repositories/2026-09-21/quip-sharp
   - raw/repositories/2026-09-21/spqr
   - raw/papers/2026-10-26/lowbit-ngram
-updated: 2026-10-28
+  - raw/papers/2026-11-19/cos-vq
+updated: 2026-11-19
 ---
 
 # 码本量化：标量、向量、加性表示与位宽预算
@@ -261,7 +262,21 @@ XOR-Trellis 对16个带标签值作四路秩交错，包含数值相同但标签
 
 $g=4$、每组 256 个中心意味着索引 8 bit，即主体 2 bit/元素；中心表、每 token RMS scale、保护带和共享变换另计。码本随模型固定而缓存随长度/批量增长，两种开销的摊销不同。TurboQuant 的混合位宽示例还存在 2.25 与标称 2.5 的算术差别，不能仅从表格标签推算存储。
 
+## 10. 共享尺度约束与码率怎样分别核对
+
+[CoS-VQ](../methods/cos-vq.md) 展示了三个可以单独改变的量。码字维度 $d$ 和表项数 $K$ 决定紧凑索引的主体成本。每个尺度覆盖的权重个数 $g$ 决定尺度成本。同一组一次允许改动的索引数 $m$ 决定搜索自由度。增大 $m$ 时，各位置依旧从旧码本选一个索引。每组沿用原有尺度字段，数值可以重拟合。即使某位置的索引冻结，更新共享尺度也会改变它解出的值，故重建目标要计入整组。
+
+对真正保存的 $P$ 个原权重，记实际索引数 $I$、尺度数 $S$。紧凑存储的总码率为
+
+$$b_{\rm eff}=\frac{I\lceil\log_2K\rceil+S b_s+B_{\rm tables}+B_{\rm aux}}{P}.$$
+
+$b_s$ 为尺度位数，$B_{\rm tables}$ 按实际共享的码本张数和中心值 dtype 计，$B_{\rm aux}$ 计入行列尺度或其他辅助字段。理想紧凑布局下，$d=6,K=4096,g=128,b_s=16$ 给出索引加尺度 $2+0.125=2.125$ bit/weight。若按行独立铺码或每个尺度组各自补齐向量，要按实际向上取整后的 $I,S$ 计账。例如一行 384 个权重有 3 个尺度。向量连续跨组铺码时 64 个索引，索引加尺度共 816 bit。若组内独立补齐，每组 22 个索引，共 840 bit，即 2.1875 bit/weight。两者是假设布局的计数。
+
+只比较指定量化层时，分母为这些层的原权重数。比较整模型时，分母为同一原模型的权重数，未量化层也需进入存储分子。实际 checkpoint 还要计字段对齐与容器，额外低秩旁路的两侧因子也要加到同一账上。等预算质量对照的做法见[低比特表示设计](../research/low-bit-representation-design.md)。
+
 ## 来源身份
+
+- *Coordinated Shared-Scale Vector Quantization for Large Language Models*，arXiv:2610.37336v1，`https://arxiv.org/abs/2610.37336v1`。§3、§5.1、附录 A.4 的存储和共享尺度约束。
 
 - 固定SpQR实现（`https://github.com/Vahe1994/SpQR/tree/543d10e56f921e5eeb10d5f0aaaccd30b6662d0e`），543d10e56f921e5eeb10d5f0aaaccd30b6662d0e；§5.2核绝对保护/相加及64bit物理格式，算例和预算为教学展开。
 

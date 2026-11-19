@@ -2,6 +2,15 @@
 
 记录修改、原因、检查结果与遗留影响，同批变动合并记录。各条范围与计数对应当时版本；规则见 [README](README.md)，阅读入口见 [INDEX](INDEX.md)。
 
+## 2026-11-19 · 低比特校准、码本与误差补偿
+
+- 顺序研读第 3/4 组。[FragCal-DC](methods/fragcal-dc.md) 解释任务训练文本和同参考对照，[H_Z-PTQ](methods/hz-ptq.md) 解释输出 Fisher 与 W/A 求解，[CoS-VQ](methods/cos-vq.md) 解释共享尺度下的搜索和实际验收，[ROCOB](methods/rocob.md) 解释固定主体的低秩补偿与预算。公共解释补入[校准与范围](theory/calibration-and-range-selection.md)、[曲率加权误差](theory/curvature-weighted-quantization-error.md)和[码本预算](theory/codebook-quantization-and-bit-budget.md)，在[低比特表示设计](research/low-bit-representation-design.md)接入两位重建下降而任务未恢复的排查。
+- 首轮一位无历史学生只读讲解、正文和指定前置，逐篇复述。修订了 W2G16 选任务到 W2G128 试量的交接、Fisher 因子搬运与实际激活候选打分、组内残差提交，以及从分秩谱到最终 PAC 再到 OGC 的顺序。定向复读确认这些步骤可以由正文接起来。
+- 第二轮两位新学生以固定补偿预算的两位图文场景试读，逐处引用正文追问。补入同格式异域校准、同候选重打分、匹配位置权重和同一参考前缀的 KL、从小扰动到实际 W2 的代理分解、小组枚举、主体回放与同 Gram 对照、相同实耗和保持证据的转录控制。两位分别复读，再核了位置权重、候选同分和参考前缀。
+- 独立审阅者按 wiki-review 覆盖四篇方法、四处公共解释及六条研读记录，核对关键公式、版本、指标和固定代码。按反馈补 W2 的优化器反例、GPTQ 回退计量、Fisher 的归一化和 tile 顺序、V19 选组与选码先后、int32 索引和稠密评估，以及同候选、同实存字节和设备侧旁路的对照条件。两次定向复核确认实质发现已处理。
+- 研读目录新增四篇论文和两个固定仓库共六条。13 个登记原件、96 个展开 TeX 文件、22 个定向核读的仓库文件通过身份和字节核对。核算了共享尺度、码率、Fisher 分解和低秩方向的教学例。FragCal 的独立生成材料与 XPU 补丁、H_Z-PTQ 的独立实现未取得。CoS-VQ 与 ROCOB 的发布入口和对应论文设置有具体差异，作者设备与模型数值保留各自口径。本组没有运行模型或 GPU。
+- 本组正文和研读入口的链接与来源检查及差异检查通过。全库检查仍有 12 个旧错误和 8 项导航提示，含 LOG 的三条历史越界链接。
+
 ## 2026-11-19 · 第10组入库与复核 · 动作预测、设备与协同感知
 
 - 顺序研读五篇 ICML 2026 / PMLR 306 正式版。新增 [EcoVLA](methods/ecovla.md)、[AVA-VLA](methods/ava-vla.md)、[SpecPrune-VLA](methods/specprune-vla.md)、[跨设备 VLA 部署](implementation/vla-xpu-characterization.md) 和 [V2V-CCM](methods/v2v-ccm.md)。[VLM 公共页第 14 节](fundamentals/model/vision-language-model-tokens-and-quantization.md#14.%20%E5%8A%A8%E4%BD%9C%E9%A2%84%E6%B5%8B%E5%92%8C%E5%8D%8F%E5%90%8C%E6%84%9F%E7%9F%A5%E7%9A%84%E9%A2%84%E7%AE%97)连接骨干通道、视觉位置、潜更新、动作专家和车车载荷。研读目录新增五篇论文及两个固定仓库记录。
